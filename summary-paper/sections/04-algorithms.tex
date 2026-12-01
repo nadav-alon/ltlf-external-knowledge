@@ -12,13 +12,15 @@ Method~1 uses an NFA for $\varphi$, Method~2 a DFA, and Method~3.1 builds the DF
 \subsubsection{From \texorpdfstring{$\LTLf$}{LTLf} to a Small NFA}
 \guide{Formula mirror, reversal; size theorem.}
 We build the NFA for $\varphi$ in three steps.
-First, we take the \emph{mirror} $\mirror{\varphi}$, the past-$\LTLf$ formula obtained by replacing each operator of $\varphi$ with its past counterpart, so that $w \models \varphi$ if and only if $\rev{w}$ satisfies $\mirror{\varphi}$ at its last position.
-Second, we translate $\mirror{\varphi}$ to a DFA $D$, which accepts the reverse language $\{\rev{w} : w \models \varphi\}$.
-Third, we reverse every edge of $D$, starting from $D$'s accepting states and accepting only in $D$'s initial state, which yields an NFA $N$ with $L(N) = L(\varphi)$.
+\begin{enumerate}
+\item We take the \emph{mirror} $\mirror{\varphi}$, the past-$\LTLf$ formula obtained by replacing each operator of $\varphi$ with its past counterpart, so that $w \models \varphi$ if and only if $\rev{w}$ satisfies $\mirror{\varphi}$ at its last position.
+\item We translate $\mirror{\varphi}$ to a DFA $D$, which accepts the reverse language $\{\rev{w} : w \models \varphi\}$.
+\item We reverse every edge of $D$, starting from $D$'s accepting states and accepting only in $D$'s initial state, which yields an NFA $N$ with $L(N) = L(\varphi)$.
+\end{enumerate}
 
 \subsubsection{Product Construction}
 \guide{Product of the Goal NFA with $\Tin$, $\Tout$; how consistency prunes.}
-The product $P$ runs $N$, $\Tin$ and $\Tout$ in lockstep, so its states are triples $(q, s, t)$ with $q$ a state of $N$, $s \in \Sin$ and $t \in \Sout$.
+The product $P$ is the product automaton of $N$, $\Tin$ and $\Tout$, so its states are triples $(q, s, t)$ with $q$ a state of $N$, $s \in \Sin$ and $t \in \Sout$.
 On a letter $v \in 2^{\mathcal{V}}$, $P$ moves from $(q, s, t)$ to $(q', \delta_{\Tin}(s, v), \delta_{\Tout}(t, v))$ for every $q' \in \delta_N(q, v)$, but only if $v$ agrees with both transducers' outputs, that is, $\lambda_{\Tin}(s, v|_{\Ifree}) = v|_{\Iknown}$ and $\lambda_{\Tout}(t, v|_{\mathcal{I} \cup \Ofree}) = v|_{\Oknown}$.
 
 Letters that disagree with the transducers have no transition in $P$, so $L(P)$ is exactly the set of traces in $L(\varphi)$ that are consistent with $\Tin$ and $\Tout$ (\cref{def:consistency}).
