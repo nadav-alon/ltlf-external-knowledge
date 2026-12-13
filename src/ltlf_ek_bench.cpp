@@ -306,7 +306,10 @@ std::vector<const BenchSubject*> SelectSubjects(const std::string& csv) {
 // with them once it returns) -- no longer the process-lifetime requirement
 // the detach-based strategy imposed; callers still keep every instantiated
 // BenchCase in a std::deque, but that is no longer load-bearing for this
-// function.  Test-only: the child's crash/nonzero-exit path can be forced
+// function.  A case that dies is reported as a failure of kind `mem` (a
+// bad_alloc / length_error, or a SIGKILL the bench did not send) or `fail`
+// (everything else), recorded as FAILED_mem / FAILED_fail with the detail in
+// failure_message.  Test-only: the child's `fail`/`mem` paths can be forced
 // via LTLF_EK_BENCH_FAULT_INJECT (see MaybeInjectFault, below) without any
 // production code path being able to trigger it.
 // ---------------------------------------------------------------------------
@@ -580,6 +583,18 @@ TimedRunResult RunCaseWithTimeout(const BenchCase* case_ptr,
   }
   close(pipefd[0]);
 
+  auto failed = [&](FailureKind kind, std::string detail) {
+    TimedRunResult r;
+    r.outcome = RunOutcome::kFailed;
+    r.failure_detail = std::move(detail);
+    r.failure_kind = kind;
+    const auto ns = std::chrono::duration_cast<std::chrono::nanoseconds>(
+                        std::chrono::steady_clock::now() - started)
+                        .count();
+    r.failure_ns = ns > 0 ? static_cast<std::uint64_t>(ns) : 1;
+    return r;
+  };
+
   if (timed_out || poll_error) {
     // Kill the whole group (covers the direct child and any MONA
     // grandchild it shelled out to, see the child's setpgid comment above),
@@ -598,30 +613,11 @@ TimedRunResult RunCaseWithTimeout(const BenchCase* case_ptr,
     int status = 0;
     waitpid(pid, &status, 0);  // blocking reap -- never leave a zombie
     if (timed_out) return TimedRunResult{RunOutcome::kTimedOut, {}, ""};
-    return TimedRunResult{
-        RunOutcome::kFailed, {}, "pipe read error", FailureKind::kFail,
-        static_cast<std::uint64_t>(
-            std::max<std::int64_t>(1, std::chrono::duration_cast<
-                                          std::chrono::nanoseconds>(
-                                          std::chrono::steady_clock::now() -
-                                          started)
-                                          .count()))};
+    return failed(FailureKind::kFail, "pipe read error");
   }
 
   int status = 0;
   waitpid(pid, &status, 0);
-
-  auto failed = [&](FailureKind kind, std::string detail) {
-    TimedRunResult r;
-    r.outcome = RunOutcome::kFailed;
-    r.failure_detail = std::move(detail);
-    r.failure_kind = kind;
-    const auto ns = std::chrono::duration_cast<std::chrono::nanoseconds>(
-                        std::chrono::steady_clock::now() - started)
-                        .count();
-    r.failure_ns = ns > 0 ? static_cast<std::uint64_t>(ns) : 1;
-    return r;
-  };
 
   if (WIFSIGNALED(status)) {
     // The bench's own kill (timeout / poll error) returned above, so any
@@ -698,8 +694,8 @@ struct RepeatedResult {
   std::uint64_t median_wall_total = 0;  // median over successes of that run's stage sum
   int successes = 0;
   int timeouts = 0;
-  int failures = 0;               // died by signal, nonzero exit, or truncated
-                                  // payload (fork-isolation crash/OOM path)
+  int failures = 0;               // `fail` or `mem` failures: died by signal,
+                                  // nonzero exit, or truncated payload
   std::string last_failure_detail;  // failure_message of the last failure
   FailureKind last_failure_kind = FailureKind::kFail;
   int mem_failures = 0;
@@ -729,6 +725,15 @@ RepeatedResult RunCaseRepeated(const BenchCase* case_ptr,
     }
     if (tr.outcome == RunOutcome::kFailed) {
       ++result.failures;
+      const auto n_it = case_ptr->params.find("n");
+      const auto r_it = case_ptr->params.find("realizable");
+      std::cerr << "ltlf-ek-bench: FAILED_" << FailureKindName(tr.failure_kind)
+                << " family=" << case_ptr->family << " n="
+                << (n_it != case_ptr->params.end() ? n_it->second : 0)
+                << " realizable="
+                << (r_it != case_ptr->params.end() ? r_it->second : 0)
+                << " subject=" << subject_ptr->name() << " repeat=" << i + 1
+                << "/" << repeat << ": " << tr.failure_detail << "\n";
       result.last_failure_detail = tr.failure_detail;
       result.last_failure_kind = tr.failure_kind;
       (tr.failure_kind == FailureKind::kMem ? result.mem_failures
@@ -1133,15 +1138,6 @@ int main(int argc, char** argv) {
 
             failed_mem_count += rr.mem_failures;
             failed_fail_count += rr.fail_failures;
-            if (rr.failures > 0) {
-              std::cerr << "ltlf-ek-bench: FAILED_"
-                        << FailureKindName(rr.last_failure_kind)
-                        << " family=" << family->name() << " n=" << n
-                        << " realizable=" << (realizable ? 1 : 0)
-                        << " subject=" << subject->name() << ": "
-                        << rr.last_failure_detail << "\n";
-            }
-
             if (rr.successes == 0) {
               // Every repeat timed out and/or crashed: a marker row (PRD
               // "Edge cases" "Timeout (Phase 2)" and "Phase 2 (cont. II)"),
@@ -1155,7 +1151,7 @@ int main(int argc, char** argv) {
                     true});
               }
               if (rr.failures > 0) {
-                // Fork-isolation crash/OOM path: the child died by signal,
+                // `fail` / `mem` failure: the child died by signal,
                 // exited nonzero, or wrote a truncated payload. B2 rule 1 --
                 // a failed cell yields a marker row, never a zero-valued
                 // metric -- so this follows the "TIMEOUT" row's shape

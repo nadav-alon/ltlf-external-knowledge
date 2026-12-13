@@ -651,7 +651,7 @@ TEST(BenchRunnerIsolation, TheTimedOutCellIsMarkedAndEveryOtherCellCarriesRealMe
 // unconditionally (no MONA_FOUND guard).
 // ---------------------------------------------------------------------------
 
-void ExpectCompleteCrashMarksFailedAndOthersStayReal(
+void ExpectFailedCellIsMarkedAndOthersStayReal(
     const std::string& fault_spec, const std::string& expected_stage,
     const std::string& expected_message_part, int expected_exit_code,
     const std::string& label) {
@@ -756,32 +756,32 @@ void ExpectCompleteCrashMarksFailedAndOthersStayReal(
 }
 
 TEST(BenchRunnerIsolation, ASignalKilledChildIsMarkedFailedFailWithSignal11AndOthersStayReal) {
-  ExpectCompleteCrashMarksFailedAndOthersStayReal(
+  ExpectFailedCellIsMarkedAndOthersStayReal(
       "segv:2", "FAILED_fail", "signal_11", 1, "fault_segv");
 }
 
 TEST(BenchRunnerIsolation, ANonzeroExitChildIsMarkedFailedFailWithExit1AndOthersStayReal) {
-  ExpectCompleteCrashMarksFailedAndOthersStayReal(
+  ExpectFailedCellIsMarkedAndOthersStayReal(
       "exit1:2", "FAILED_fail", "exit_1", 1, "fault_exit1");
 }
 
 TEST(BenchRunnerIsolation, AChildThrowingRuntimeErrorIsMarkedFailedFailWithTypeAndWhat) {
-  ExpectCompleteCrashMarksFailedAndOthersStayReal(
+  ExpectFailedCellIsMarkedAndOthersStayReal(
       "throw_runtime:2", "FAILED_fail", "runtime_error: x", 1, "fault_rt");
 }
 
 TEST(BenchRunnerIsolation, AChildThrowingBadAllocIsMarkedFailedMemAndTheRunStaysZero) {
-  ExpectCompleteCrashMarksFailedAndOthersStayReal(
+  ExpectFailedCellIsMarkedAndOthersStayReal(
       "throw_bad_alloc:2", "FAILED_mem", "bad_alloc", 0, "fault_ba");
 }
 
 TEST(BenchRunnerIsolation, AChildThrowingLengthErrorIsMarkedFailedMem) {
-  ExpectCompleteCrashMarksFailedAndOthersStayReal(
+  ExpectFailedCellIsMarkedAndOthersStayReal(
       "throw_length_error:2", "FAILED_mem", "length_error", 0, "fault_le");
 }
 
 TEST(BenchRunnerIsolation, AChildKilledBySigkillItWasNotSentIsMarkedFailedMemWithSignal9) {
-  ExpectCompleteCrashMarksFailedAndOthersStayReal(
+  ExpectFailedCellIsMarkedAndOthersStayReal(
       "kill:2", "FAILED_mem", "signal_9", 0, "fault_kill");
 }
 
@@ -881,6 +881,30 @@ TEST(BenchRunnerIsolation, APartialFailureIsMarkedPartialFailedAndKeepsTheSucces
       << "the rows-still-valid guarantee extends to structural rows too "
         "--- a partial failure must not blank out the successful repeats' "
         "structural measurements";
+}
+
+TEST(BenchRunnerIsolation, APartialMemFailureLeavesTheExitCodeZeroAndCountsAsMem) {
+  const SweepRun run = RunFaultInjectedSweep(
+      "throw_bad_alloc:2",
+      {"--families=cons-prunes", "--subjects=dfa-product", "--n-min=2",
+       "--n-max=2", "--repeat=3"},
+      "fault_partial_mem");
+  EXPECT_EQ(run.cli.exit_code, 0)
+      << "`mem` alone must not change the exit code; stderr=["
+      << run.cli.stderr_text << "]";
+  EXPECT_NE(run.cli.stderr_text.find("FAILED_mem"), std::string::npos);
+  ASSERT_TRUE(run.json_parsed);
+  const JsonValue& prov = run.report.object_fields.at("provenance");
+  EXPECT_EQ(prov.object_fields.at("failed_mem_count").number_value, 1.0);
+  EXPECT_EQ(prov.object_fields.at("failed_fail_count").number_value, 0.0);
+  bool marker_found = false;
+  for (const JsonValue* row : MatchingRows(
+           run.report.object_fields.at("timings"),
+           {{"family", "cons-prunes"}, {"subject", "dfa-product"}},
+           {{"n", 2}}))
+    if (row->object_fields.at("stage").string_value == "PARTIAL_FAILED_1_of_3")
+      marker_found = true;
+  EXPECT_TRUE(marker_found) << "expected a PARTIAL_FAILED_1_of_3 marker row";
 }
 
 // ---------------------------------------------------------------------------
