@@ -71,7 +71,7 @@ part="part-${SLURM_ARRAY_TASK_ID}.json"
 inner="ulimit -v ${MEM_KIB:-8388608}; export TMPDIR=\$(mktemp -d);
 /src/build/ltlf-ek-bench --families=$families --subjects=$subjects \
   --n-min=1 --n-max=${N_MAX:-6} --repeat=5 --timeout=20 --budget=4000000000 \
-  --ltlfsynt=\$(readlink -f /usr/local/bin/ltlfsynt) --out=/src/sweep-out/$part"
+  --ltlfsynt=\$(readlink -f /usr/local/bin/ltlfsynt) --out=/src/sweep-out/$part.new"
 
 cmd=(apptainer exec --cleanenv --bind "$out_dir:/src/sweep-out" "$image" bash -c "$inner")
 if [[ -n "${EK_DRY_RUN:-}" ]]; then
@@ -88,18 +88,24 @@ mkdir -p "$out_dir"
 # The gold6130 tag is a label, not hardware proof: record what actually ran.
 hostname
 lscpu
-# Exit 3 (a verdict finding), or any status with the part written, is a finished
-# sweep: keep the part and end the task with the bench's status so the finding
-# is loud. No part means the sweep did not finish.
-rm -f -- "$out_dir/$part"
+# Exit 3 is a finished sweep with a verdict finding: the part is kept and the
+# task ends 0, so Slurm records COMPLETED and the finding is the FINDING line in
+# the log, not an infrastructure failure. Any other non-zero status, or a part
+# that does not parse, aborts with the bench's status. The bench writes to a
+# fresh path moved over the part only for a finished sweep, so a requeue never
+# loses an earlier part.
+# TODO[#433]: the `fail`-kind exit status is not named yet; it joins 3 once it is.
+new_part="$out_dir/$part.new"
+rm -f -- "$new_part"
 bench_rc=0
 "${cmd[@]}" || bench_rc=$?
-if [[ $bench_rc -ne 0 && ! -s "$out_dir/$part" ]]; then
-  echo "sweep.sbatch: bench exited $bench_rc without writing $part" >&2
+if [[ $bench_rc -ne 0 ]] && { [[ $bench_rc -ne 3 ]] || ! python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$new_part" 2>/dev/null; }; then
+  echo "sweep.sbatch: bench exited $bench_rc without a finished sweep" >&2
+  rm -f -- "$new_part"
   exit "$bench_rc"
 fi
+mv -f -- "$new_part" "$out_dir/$part"
 echo "part: $out_dir/$part"
 if [[ $bench_rc -ne 0 ]]; then
   echo "sweep.sbatch: FINDING: bench exited $bench_rc; the part is complete" >&2
-  exit "$bench_rc"
 fi
