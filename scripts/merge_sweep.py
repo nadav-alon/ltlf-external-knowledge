@@ -29,7 +29,7 @@ import sys
 
 SAME = ("cpu_model", "cmake_build_type", "spot_version", "repo_commit", "repeat", "timeout_seconds",
         "n_min", "n_max", "subjects", "budget_seconds", "spot_resolved_path")
-# Provenance counts of cells that ran out of memory / crashed; absent in sweeps from before the bench wrote them.
+# Provenance counts of cells that ran out of memory / crashed; absent when a part does not record them.
 FAILED_COUNTS = ("failed_mem_count", "failed_fail_count")
 
 

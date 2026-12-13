@@ -6,7 +6,8 @@
 Every figure is a median over the cells it names. A speedup counts only cells where both sides
 finished; the lower-bound column also counts cells where EK finished and the other side timed out,
 at timeout / EK median, so it never hides a timed-out cell. A formula cell that ran out of memory
-(`mem`) or crashed (`fail`) gives neither a speedup nor a bound; it is counted as `failed`.
+(`mem`) or crashed (`fail`) gives neither a speedup nor a bound; it is counted as `failed`,
+whether or not the EK side finished. A cell with no finished row and no marker is counted nowhere.
 """
 import argparse
 import json
@@ -16,7 +17,7 @@ import sys
 from collections import defaultdict
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from sweep_report import (FAIL_MARKER, PRODUCT_MTDFA_ROOTS, TIMEOUT_MARKER, _metric_by_cell,  # noqa: E402
+from sweep_report import (PRODUCT_MTDFA_ROOTS, TIMEOUT_MARKER, _metric_by_cell,  # noqa: E402
                           cell_markers, family_group, finished_wall, worst_marker)
 
 
@@ -39,24 +40,24 @@ def build_rows(sweep, ek, formula, arms=False):
         c = acc[(fam if arms else family_group(fam), n)]
         c["cells"].append(1)
         e = wall.get(key + (ek,))
+        f = wall.get(key + (formula,))
+        # A cell with no finished row and no marker stays unclassified: it is counted nowhere.
+        marker = None if f or key not in raced else markers.get(key + (formula,))
+        if marker:
+            c["formula_markers"].append(marker)
+            if marker != TIMEOUT_MARKER:
+                c["failed"].append(1)
         if not e:
-            c["ek_markers"].append(markers.get(key + (ek,), FAIL_MARKER))
+            c["ek_markers"].append(markers.get(key + (ek,)))
             continue
         c["ek"].append(e[1])
-        f = wall.get(key + (formula,))
-        if key in raced:
-            if f:
-                c["formula"].append(f[1])
-                c["speedup"].append(f[1] / e[1])
-                c["bound"].append(f[1] / e[1])
-            else:
-                marker = markers.get(key + (formula,), FAIL_MARKER)
-                c["formula_markers"].append(marker)
-                if marker == TIMEOUT_MARKER:
-                    c["unfinished"].append(1)
-                    c["bound"].append(timeout_ns / e[1])
-                else:
-                    c["failed"].append(1)
+        if f and key in raced:
+            c["formula"].append(f[1])
+            c["speedup"].append(f[1] / e[1])
+            c["bound"].append(f[1] / e[1])
+        elif marker == TIMEOUT_MARKER:
+            c["unfinished"].append(1)
+            c["bound"].append(timeout_ns / e[1])
         if roots_ek.get(key) and roots_f.get(key):
             c["roots"].append(roots_ek[key] / roots_f[key])
         row = lt.get(key)
@@ -91,6 +92,9 @@ def render(sweep, ek, formula, arms=False):
     rows = build_rows(sweep, ek, formula, arms)
     out = [
         f"EK `{ek}` vs formula `{formula}`, both timed in process; ltlfsynt is its summed `--verbose` stage time.",
+        "",
+        "- markers: `t/o` timed out, `mem` ran out of memory, `fail` crashed; `failed` counts formula cells that "
+        "ended `mem` or `fail`, which give neither a speedup nor a bound",
         "",
         "| family | N | cells (EK finished / all) | EK med (ms) | formula med (ms) | speedup, cells both finished | "
         "speedup lower bound, t/o at timeout | formula cells failed (mem or fail, excluded) | "

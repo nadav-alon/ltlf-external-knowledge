@@ -93,7 +93,7 @@ def rq2(sweep):
         knowledge = _fmt_ms(p["ek_ms"])
         no_knowledge = _fmt_ms(p["formula_ms"])
         if p["ek_finished"] < p["cells"]:
-            knowledge = p["ek_marker"]
+            knowledge = p["ek_marker"] or "n/a"
             speedup = "n/a"
             # formula_ms covers only cells where knowledge finished, so it is never printed here.
             no_knowledge = p["formula_marker"] or "n/a"
@@ -115,7 +115,8 @@ def rq1(sweep):
     """Per family at the sweep's largest N: each variant's median wall time with / without knowledge.
 
     A variant reads `t/o`, `mem` or `fail` (the worst of its cells) when any of the family's cells
-    has an unfinished repeat, so a median is always over every cell the family ran; one the family never ran (no psi_in, so no -nk subject)
+    has an unfinished repeat, so a median is always over every cell the family ran. A variant the
+    family never ran (no psi_in, so no -nk subject), or with an unfinished cell that has no marker,
     reads `n/a`.
     The last column is the family's ltlfsynt verdict mismatches, over every N.
     """
@@ -142,7 +143,7 @@ def rq1(sweep):
         if (g, subject) not in cells_ran:
             return "n/a"
         if len(meds[(g, subject)]) < cells_ran[(g, subject)]:
-            return sweep_report.worst_marker(cell_marker[(g, subject)]) or sweep_report.FAIL_MARKER
+            return sweep_report.worst_marker(cell_marker[(g, subject)]) or "n/a"
         return _fmt_ms(_med(meds[(g, subject)]))
 
     rows = [[g] + [f"{cell(g, k)} / {cell(g, nk)}" for _, k, nk in RQ1_VARIANTS] + [str(mismatches[g])]

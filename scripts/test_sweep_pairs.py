@@ -64,6 +64,23 @@ class SweepPairs(unittest.TestCase):
             timing("fam", 2, False, EK, 0, None, stage="FAILED_mem")]), EK, F)
         self.assertEqual(rows[("fam", 2)]["ek_marker"], "mem")
 
+    def test_a_failed_formula_cell_is_counted_when_the_ek_cell_failed_too(self):
+        rows = sp.build_rows(sweep(timings=[
+            timing("fam", 2, True, EK, 0, None, stage="FAILED_exit_1"),
+            timing("fam", 2, True, F, 0, None, stage="FAILED_mem")]), EK, F)
+        r = rows[("fam", 2)]
+        self.assertEqual((r["ek_finished"], r["failed"], r["unfinished"]), (0, 1, 0))
+        self.assertEqual((r["ek_marker"], r["formula_marker"]), ("fail", "mem"))
+
+    def test_a_cell_with_no_finished_row_and_no_marker_is_left_unclassified(self):
+        rows = sp.build_rows(sweep(timings=[
+            timing("fam", 2, True, EK, 0, None, stage="WEIRD"),
+            timing("fam", 2, False, EK, 10, 10), timing("fam", 2, False, F, 0, None, stage="WEIRD")]), EK, F)
+        r = rows[("fam", 2)]
+        self.assertEqual((r["failed"], r["unfinished"]), (0, 0))
+        self.assertIsNone(r["ek_marker"])
+        self.assertIsNone(r["formula_marker"])
+
     def test_no_bound_is_printed_when_every_cell_finished(self):
         rows = sp.build_rows(sweep(timings=[
             timing("fam", 2, True, EK, 10, 10), timing("fam", 2, True, F, 40, 40)]), EK, F)
