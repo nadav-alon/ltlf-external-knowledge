@@ -255,13 +255,19 @@ struct SweepRun {
   int exit_code = -1;
 };
 
+// Runs the sweep with LTLF_EK_BENCH_* set to `env` ("NAME=value", or empty).
 SweepRun RunSweepWithEnv(const std::string& tag, const std::string& env,
-                         const std::string& flags) {
+                         const std::string& flags,
+                         const std::string& ltlfsynt = "/nonexistent") {
   const std::string base = std::string(LTLF_EK_REPO_ROOT) + "/build/benchout/" + tag;
-  const std::string cmd = env + " timeout 120s " + LTLF_EK_BENCH_BINARY + " " +
-                          flags + " --ltlfsynt=/nonexistent --out=" + base +
+  const std::string cmd = std::string("timeout 120s ") + LTLF_EK_BENCH_BINARY + " " +
+                          flags + " --ltlfsynt=" + ltlfsynt + " --out=" + base +
                           ".json >/dev/null 2>" + base + ".err";
+  const auto eq = env.find('=');
+  if (eq != std::string::npos)
+    ::setenv(env.substr(0, eq).c_str(), env.substr(eq + 1).c_str(), /*overwrite=*/1);
   const int rc = std::system(cmd.c_str());
+  if (eq != std::string::npos) ::unsetenv(env.substr(0, eq).c_str());
   SweepRun run;
   run.exit_code = WIFEXITED(rc) ? WEXITSTATUS(rc) : -1;
   for (const char* ext : {".json", ".err"}) {
@@ -285,7 +291,7 @@ const std::string kTwoPolarities =
 
 }  // namespace
 
-TEST(BenchSweepVerdicts, EveryFinishedCellCarriesItsVerdictAndAgreesWithTheDeclaredOne) {
+TEST(BenchSweepVerdicts, EveryFinishedCellAgreesWithTheDeclaredVerdict) {
   const SweepRun r = RunSweepWithEnv(
       "bench_verdict_clean", "", kTwoPolarities + "--subjects=dfa-product --repeat=1");
   EXPECT_EQ(r.exit_code, 0) << r.stderr_text;
@@ -324,7 +330,7 @@ TEST(BenchSweepVerdicts, TwoSubjectsThatDisagreeAreFlaggedAsACrossMethodDisagree
   EXPECT_NE(r.stderr_text.find("cross-method verdict disagreement"), std::string::npos);
 }
 
-TEST(BenchSweepVerdicts, TheUnprunedBaselineIsNeverComparedNorCheckedAgainstTheDeclaredVerdict) {
+TEST(BenchSweepVerdicts, TheUnprunedBaselineIsNeverComparedAcrossMethods) {
   const SweepRun r = RunSweepWithEnv(
       "bench_verdict_unpruned", "LTLF_EK_BENCH_FLIP_VERDICT=dfa-product-unpruned",
       kTwoPolarities + "--subjects=dfa-product,dfa-product-unpruned --repeat=1");
@@ -334,6 +340,37 @@ TEST(BenchSweepVerdicts, TheUnprunedBaselineIsNeverComparedNorCheckedAgainstTheD
   EXPECT_NE(r.json.find("\"subject\":\"dfa-product-unpruned\",\"verdict\":"),
             std::string::npos)
       << "its verdict is still recorded";
+}
+
+TEST(BenchSweepVerdicts, TheUnprunedBaselineIsNotCheckedAgainstTheDeclaredVerdict) {
+  const SweepRun r = RunSweepWithEnv(
+      "bench_verdict_unpruned_declared", "LTLF_EK_BENCH_FLIP_VERDICT=dfa-product-unpruned",
+      kTwoPolarities + "--subjects=dfa-product-unpruned --repeat=1");
+  EXPECT_EQ(r.exit_code, 0) << r.stderr_text;
+  EXPECT_NE(r.json.find("\"declared_verdict_mismatch_count\":0"), std::string::npos);
+}
+
+// A stub ltlfsynt that answers UNREALIZABLE (exit 1) for every instance.
+TEST(BenchSweepVerdicts, LtlfsyntTakesPartInTheCrossMethodComparison) {
+  const std::string stub = WriteStubLtlfsynt("verdict_unreal.sh", "echo UNREALIZABLE\nexit 1\n");
+  const SweepRun r = RunSweepWithEnv(
+      "bench_verdict_ltlfsynt_cross", "",
+      kTwoPolarities + "--subjects=dfa-product --repeat=1", stub);
+  std::remove(stub.c_str());
+  EXPECT_EQ(r.exit_code, 3) << r.stderr_text;
+  EXPECT_NE(r.json.find("\"cross_method_disagreement_count\":1"), std::string::npos);
+  EXPECT_NE(r.stderr_text.find("ltlfsynt=UNREALIZABLE"), std::string::npos);
+}
+
+TEST(BenchSweepVerdicts, LtlfsyntDisagreeingWithTheDeclaredVerdictFailsTheRunAlone) {
+  const std::string stub = WriteStubLtlfsynt("verdict_unreal_alone.sh", "echo UNREALIZABLE\nexit 1\n");
+  const SweepRun r = RunSweepWithEnv(
+      "bench_verdict_ltlfsynt_alone", "LTLF_EK_BENCH_FAULT_INJECT=exit1",
+      kTwoPolarities + "--subjects=dfa-product --repeat=1", stub);
+  std::remove(stub.c_str());
+  EXPECT_EQ(r.exit_code, 3) << r.stderr_text;
+  EXPECT_NE(r.json.find("\"verdicts\":[]"), std::string::npos);
+  EXPECT_NE(r.json.find("\"verdict_mismatch_count\":1"), std::string::npos);
 }
 
 TEST(BenchSweepVerdicts, RepetitionsOfOneCellThatDisagreeAreFlagged) {

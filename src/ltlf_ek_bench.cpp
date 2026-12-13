@@ -461,7 +461,7 @@ void MaybeInjectFault(std::uint64_t case_index) {
 // Test-only: LTLF_EK_BENCH_FLIP_VERDICT="<subject>[,<subject>...]" inverts the
 // verdict the named subjects report, so a test can force a subject to disagree
 // with the declared verdict, another subject, or (suffix ":odd") only on every
-// second repetition. Read only in the forked child; absent: no-op.
+// second run (the process-wide fork counter, not a repetition index). Read only in the forked child; absent: no-op.
 void MaybeFlipVerdict(const BenchSubject& subject, std::vector<BenchRow>& rows,
                       std::uint64_t case_index) {
   const char* spec = std::getenv("LTLF_EK_BENCH_FLIP_VERDICT");
@@ -475,7 +475,7 @@ void MaybeFlipVerdict(const BenchSubject& subject, std::vector<BenchRow>& rows,
     list.resize(list.size() - suffix.size());
   }
   if (odd_only && case_index % 2 == 0) return;
-  if ((SplitCsv(list)).count(subject.name()) == 0) return;
+  if (SplitCsv(list).count(subject.name()) == 0) return;
   for (BenchRow& row : rows)
     if (row.key == ltlf_ek::kVerdictMetric) row.value = row.value ? 0 : 1;
 }
@@ -1257,13 +1257,15 @@ int main(int argc, char** argv) {
               VerdictRow vr{family->name(), n, realizable, subject->name(),
                             std::nullopt, VerdictWord(c->expected_realizable)};
               const bool first = rr.verdicts.front();
+              // The unpruned baseline ignores knowledge and decides a different
+              // game, so the declared (knowledge-game) verdict does not apply.
+              const bool own_game = subject->name() != kUnprunedSubject;
               for (const bool v : rr.verdicts) {
                 if (v != first) vr.repetition_disagreement = true;
-                if (v != c->expected_realizable) vr.declared_mismatch = true;
+                if (own_game && v != c->expected_realizable)
+                  vr.declared_mismatch = true;
               }
               if (!vr.repetition_disagreement) vr.verdict = VerdictWord(first);
-              const bool own_game = subject->name() != kUnprunedSubject;
-              if (!own_game) vr.declared_mismatch = false;  // a different game
               if (vr.repetition_disagreement) {
                 ++repetition_disagreement_count;
                 std::cerr << "*** repetition verdict disagreement (Stop-list "
@@ -1365,7 +1367,10 @@ int main(int argc, char** argv) {
               }
             }
           }
-          if (stopped_early) break;
+          if (stopped_early) {
+            check_cross_method();  // finished subjects may already disagree
+            break;
+          }
 
           // --- the ltlfsynt T1 race (PRD "The ltlfsynt T1 race") ---
           if (c->tier != ComparabilityTier::t1) {
@@ -1721,9 +1726,11 @@ int main(int argc, char** argv) {
     if (failed_fail_count > 0) return 1;
     // A verdict finding is a theory finding, not a crash: the sweep above ran
     // to its end and the report is written; only the exit code says so.
-    if (declared_mismatch_count + repetition_disagreement_count > 0 ||
+    if (mismatch_count + declared_mismatch_count + repetition_disagreement_count > 0 ||
         !disagreements.empty()) {
-      std::cerr << "ltlf-ek-bench: " << declared_mismatch_count
+      std::cerr << "ltlf-ek-bench: " << mismatch_count
+                << " ltlfsynt verdict(s) differ from the declared verdict, "
+                << declared_mismatch_count
                 << " subject verdict(s) differ from the declared verdict, "
                 << disagreements.size() << " cross-method disagreement(s), "
                 << repetition_disagreement_count

@@ -5,6 +5,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <spot/tl/parse.hh>
@@ -1326,12 +1327,19 @@ void record_verdict(bool realizable) {
   record_size_metric(kVerdictMetric, realizable ? 1 : 0);
 }
 
+// Runs `method.synthesize(args...)` and records its verdict, so a subject
+// cannot run its method without recording one.
+template <class Method, class... Args>
+void RunAndRecordVerdict(Method& method, Args&&... args) {
+  record_verdict(method.synthesize(std::forward<Args>(args)...).has_value());
+}
+
 class DfaProductSubject final : public BenchSubject {
  public:
   std::string name() const override { return "dfa-product"; }
   void run(const BenchCase& c) const override {
     DfaProduct method;
-    record_verdict(method.synthesize(c.phi, c.vars, c.t_in, c.t_out).has_value());
+    RunAndRecordVerdict(method, c.phi, c.vars, c.t_in, c.t_out);
   }
 };
 
@@ -1344,7 +1352,7 @@ class NfaProductSubject final : public BenchSubject {
     // harvest empty for this (case, subject), read as absent, not zero.
     if (!mona_available()) return;
     NfaProduct method;
-    record_verdict(method.synthesize(c.phi, c.vars, c.t_in, c.t_out).has_value());
+    RunAndRecordVerdict(method, c.phi, c.vars, c.t_in, c.t_out);
   }
 };
 
@@ -1353,7 +1361,7 @@ class MtdfaProductSubject final : public BenchSubject {
   std::string name() const override { return "mtdfa-product"; }
   void run(const BenchCase& c) const override {
     MtdfaProduct method;
-    record_verdict(method.synthesize(c.phi, c.vars, c.t_in, c.t_out).has_value());
+    RunAndRecordVerdict(method, c.phi, c.vars, c.t_in, c.t_out);
   }
 };
 
@@ -1363,7 +1371,7 @@ class MtnfaProductSubject final : public BenchSubject {
   void run(const BenchCase& c) const override {
     if (!mona_available()) return;  // same MONA gate as NfaProductSubject.
     MtnfaProduct method;
-    record_verdict(method.synthesize(c.phi, c.vars, c.t_in, c.t_out).has_value());
+    RunAndRecordVerdict(method, c.phi, c.vars, c.t_in, c.t_out);
   }
 };
 
@@ -1377,7 +1385,7 @@ class OtfMtdfaProductSubject final : public BenchSubject {
   std::string name() const override { return name_; }
   void run(const BenchCase& c) const override {
     OtfMtdfaProduct method(otf_solve_, simplify_formula_);
-    record_verdict(method.synthesize(c.phi, c.vars, c.t_in, c.t_out).has_value());
+    RunAndRecordVerdict(method, c.phi, c.vars, c.t_in, c.t_out);
   }
 
  private:
@@ -1456,7 +1464,7 @@ class DfaProductNkSubject final : public BenchSubject {
     const auto nk = build_nk_case(c);
     if (!nk) return;
     DfaProduct method;
-    record_verdict(method.synthesize(nk->goal, nk->vars, nk->t_in, nk->t_out).has_value());
+    RunAndRecordVerdict(method, nk->goal, nk->vars, nk->t_in, nk->t_out);
   }
 };
 
@@ -1469,7 +1477,7 @@ class NfaProductNkSubject final : public BenchSubject {
     const auto nk = build_nk_case(c);
     if (!nk) return;
     NfaProduct method;
-    record_verdict(method.synthesize(nk->goal, nk->vars, nk->t_in, nk->t_out).has_value());
+    RunAndRecordVerdict(method, nk->goal, nk->vars, nk->t_in, nk->t_out);
   }
 };
 
@@ -1480,7 +1488,7 @@ class MtdfaProductNkSubject final : public BenchSubject {
     const auto nk = build_nk_case(c);
     if (!nk) return;
     MtdfaProduct method;
-    record_verdict(method.synthesize(nk->goal, nk->vars, nk->t_in, nk->t_out).has_value());
+    RunAndRecordVerdict(method, nk->goal, nk->vars, nk->t_in, nk->t_out);
   }
 };
 
@@ -1493,7 +1501,7 @@ class MtnfaProductNkSubject final : public BenchSubject {
     const auto nk = build_nk_case(c);
     if (!nk) return;
     MtnfaProduct method;
-    record_verdict(method.synthesize(nk->goal, nk->vars, nk->t_in, nk->t_out).has_value());
+    RunAndRecordVerdict(method, nk->goal, nk->vars, nk->t_in, nk->t_out);
   }
 };
 
@@ -1509,7 +1517,7 @@ class OtfMtdfaProductNkSubject final : public BenchSubject {
     const auto nk = build_nk_case(c);
     if (!nk) return;
     OtfMtdfaProduct method(otf_solve_, simplify_formula_);
-    record_verdict(method.synthesize(nk->goal, nk->vars, nk->t_in, nk->t_out).has_value());
+    RunAndRecordVerdict(method, nk->goal, nk->vars, nk->t_in, nk->t_out);
   }
 
  private:
@@ -1533,7 +1541,7 @@ class DfaProductUnprunedSubject final : public BenchSubject {
   void run(const BenchCase& c) const override {
     const NkCase bare = build_knowledge_free_case(c, c.phi);
     DfaProduct method;
-    record_verdict(method.synthesize(bare.goal, bare.vars, bare.t_in, bare.t_out).has_value());
+    RunAndRecordVerdict(method, bare.goal, bare.vars, bare.t_in, bare.t_out);
   }
 };
 

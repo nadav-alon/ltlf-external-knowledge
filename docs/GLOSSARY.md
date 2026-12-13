@@ -1465,8 +1465,14 @@ states](#minimized-product-states), the *minimized nk-product ratio*.
   verdict is recorded, never compared) and against the cell's other repetitions; a disagreement is
   recorded in the report, printed on stderr and ends the run with exit status 3.
 - **C++:** `kVerdictMetric` (`"verdict_realizable"`, `include/ltlf_ek/bench_suite.hpp`), the row a
-  subject reports it under; the report's `verdicts` and `cross_method_disagreements` arrays.
-- **Do not call it:** [ltlfsynt verdict](#ltlfsynt-verdict), which is ltlfsynt's alone.
+  subject reports it under; the report's `verdicts` array, whose entries carry `declared_verdict`,
+  `declared_mismatch` (the verdict differs from the declared one) and `repetition_disagreement` (the
+  cell's repetitions disagree); the `cross_method_disagreements` array; and the counts
+  `declared_verdict_mismatch_count`, `cross_method_disagreement_count` and
+  `repetition_disagreement_count`.
+- **Do not call it:** [ltlfsynt verdict](#ltlfsynt-verdict), which is ltlfsynt's alone. Nor
+  `verdict_mismatch_count`, which counts only ltlfsynt's disagreements with the declared verdict;
+  `declared_verdict_mismatch_count` counts the EK and NK subjects'.
 
 ### ltlfsynt internal speedup
 - **`main.tex`:** none (implementation-only: a benchmark report column).
