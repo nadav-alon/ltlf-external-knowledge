@@ -33,6 +33,37 @@ class SweepPairs(unittest.TestCase):
             timing("fam", 2, True, F, 0, None, stage="PARTIAL_TIMEOUT_3_of_5")]), EK, F)
         self.assertEqual(rows[("fam", 2)]["unfinished"], 1)
 
+    def test_a_mem_or_fail_formula_cell_gives_neither_a_speedup_nor_a_bound_and_is_counted_failed(self):
+        rows = sp.build_rows(sweep(timings=[
+            timing("fam", 2, True, EK, 10, 10), timing("fam", 2, True, F, 40, 40),
+            timing("fam", 2, False, EK, 1e9, 1e9), timing("fam", 2, False, F, 0, None, stage="FAILED_exit_1")]), EK, F)
+        r = rows[("fam", 2)]
+        self.assertEqual((r["both"], r["unfinished"], r["failed"]), (1, 0, 1))
+        self.assertEqual(r["speedup"], 4.0)
+        self.assertIsNone(r["bound"])
+        self.assertEqual(r["formula_marker"], "fail")
+
+    def test_failed_cells_stay_out_of_the_bound_beside_timed_out_ones(self):
+        rows = sp.build_rows(sweep(timings=[
+            timing("fam", 2, True, EK, 10, 10), timing("fam", 2, True, F, 0, None, stage="TIMEOUT"),
+            timing("fam", 2, False, EK, 1e9, 1e9), timing("fam", 2, False, F, 0, None, stage="FAILED_mem")]), EK, F)
+        r = rows[("fam", 2)]
+        self.assertEqual((r["unfinished"], r["failed"]), (1, 1))
+        self.assertEqual(r["bound"], 20e9 / 10)
+        self.assertEqual(r["formula_marker"], "mem")
+
+    def test_a_partial_failure_is_failed_not_unfinished(self):
+        rows = sp.build_rows(sweep(timings=[
+            timing("fam", 2, True, EK, 10, 10), timing("fam", 2, True, F, 40, 40),
+            timing("fam", 2, True, F, 0, None, stage="PARTIAL_FAILED_1_of_5")]), EK, F)
+        self.assertEqual((rows[("fam", 2)]["unfinished"], rows[("fam", 2)]["failed"]), (0, 1))
+
+    def test_an_ek_cell_that_did_not_finish_reports_its_worst_marker(self):
+        rows = sp.build_rows(sweep(timings=[
+            timing("fam", 2, True, EK, 0, None, stage="TIMEOUT"),
+            timing("fam", 2, False, EK, 0, None, stage="FAILED_mem")]), EK, F)
+        self.assertEqual(rows[("fam", 2)]["ek_marker"], "mem")
+
     def test_no_bound_is_printed_when_every_cell_finished(self):
         rows = sp.build_rows(sweep(timings=[
             timing("fam", 2, True, EK, 10, 10), timing("fam", 2, True, F, 40, 40)]), EK, F)
