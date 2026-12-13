@@ -23,6 +23,7 @@
 #include "ltlf_ek/detail/util.hpp"
 #include "ltlf_ek/dfa_product.hpp"
 #include "ltlf_ek/ltlf_to_dfa.hpp"
+#include "ltlf_ek/nfa_product.hpp"
 #include "ltlf_ek/output_labeled_transducer.hpp"
 #include "ltlf_ek/synthesis.hpp"
 #include "ltlf_ek/variables.hpp"
@@ -644,4 +645,18 @@ TEST(SlipperyWorldLtlfsyntRace, ReportsZeroVerdictMismatchesForBothArmsAtNEquals
   EXPECT_EQ(CountOccurrences(race_rows, "\"ltlfsynt_verdict\":null"), 0u)
       << "every ok row must carry ltlfsynt's verdict; rows=[" << race_rows
       << "]";
+}
+
+// #426: slippery-onehot n = 5 has 69 IO variables, past the width of
+// std::size_t, so the letter enumeration used to wrap and return a wrong
+// UNREALIZABLE. It must throw instead.
+TEST(SlipperyWorldLetterOverflow, NfaProductThrowsOnOnehotFiveInsteadOfAVerdict) {
+#ifndef MONA_FOUND
+  GTEST_SKIP() << "mona not found; NfaProduct needs it via ltlf_to_nfa";
+#endif
+  const BenchCase c =
+      FamilyNamed("slippery-onehot").instantiate(Params(5, true));
+  ltlf_ek::NfaProduct method;
+  EXPECT_THROW(method.synthesize(c.phi, c.vars, c.t_in, c.t_out),
+               std::length_error);
 }
