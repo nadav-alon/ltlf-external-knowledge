@@ -415,7 +415,7 @@ SweepRun RunFaultInjectedSweep(const std::string& fault_spec,
   args.push_back("--out=" + r.out_path);
   r.cli = RunCli(LTLF_EK_BENCH_BINARY, args, /*timeout_secs=*/30);
   ::unsetenv("LTLF_EK_BENCH_FAULT_INJECT");
-  if (r.cli.exit_code == 0) {
+  {
     std::ifstream in(r.out_path);
     std::ostringstream ss;
     ss << in.rdbuf();
@@ -653,13 +653,14 @@ TEST(BenchRunnerIsolation, TheTimedOutCellIsMarkedAndEveryOtherCellCarriesRealMe
 
 void ExpectCompleteCrashMarksFailedAndOthersStayReal(
     const std::string& fault_spec, const std::string& expected_stage,
+    const std::string& expected_message_part, int expected_exit_code,
     const std::string& label) {
   const SweepRun run = RunFaultInjectedSweep(
       fault_spec,
       {"--families=cons-prunes", "--subjects=dfa-product", "--n-min=2",
        "--n-max=3", "--repeat=1"},
       label);
-  ASSERT_EQ(run.cli.exit_code, 0)
+  ASSERT_EQ(run.cli.exit_code, expected_exit_code)
       << "a crashed child must not kill the sweep; stdout=["
       << run.cli.stdout_text << "] stderr=[" << run.cli.stderr_text << "]";
   ASSERT_TRUE(run.json_parsed)
@@ -683,13 +684,16 @@ void ExpectCompleteCrashMarksFailedAndOthersStayReal(
         << "the faulted child must be marked by its failure detail";
     const auto timed_out_it = row->object_fields.find("timed_out");
     ASSERT_NE(timed_out_it, row->object_fields.end());
-    EXPECT_TRUE(timed_out_it->second.bool_value);
+    EXPECT_FALSE(timed_out_it->second.bool_value);
     const auto ns_it = row->object_fields.find("ns");
     ASSERT_NE(ns_it, row->object_fields.end());
-    EXPECT_EQ(ns_it->second.number_value, 0.0)
-        << "a FAILED_ marker row itself carries ns=0 by construction (same "
-          "shape as the TIMEOUT marker) --- this is the marker's own "
-          "encoding, not the metrics-absence property checked below";
+    EXPECT_GT(ns_it->second.number_value, 0.0)
+        << "a FAILED_ row carries the shortest time to failure";
+    const auto msg_it = row->object_fields.find("failure_message");
+    ASSERT_NE(msg_it, row->object_fields.end());
+    EXPECT_NE(msg_it->second.string_value.find(expected_message_part),
+              std::string::npos)
+        << "failure_message=[" << msg_it->second.string_value << "]";
   }
   EXPECT_TRUE(found) << "expected a " << expected_stage
                      << " row for the faulted cell (n=2, realizable=true)";
@@ -751,14 +755,51 @@ void ExpectCompleteCrashMarksFailedAndOthersStayReal(
   }
 }
 
-TEST(BenchRunnerIsolation, ASignalKilledChildIsMarkedFailedSignal11AndOthersStayReal) {
-  ExpectCompleteCrashMarksFailedAndOthersStayReal("segv:2", "FAILED_signal_11",
-                                                  "fault_segv");
+TEST(BenchRunnerIsolation, ASignalKilledChildIsMarkedFailedFailWithSignal11AndOthersStayReal) {
+  ExpectCompleteCrashMarksFailedAndOthersStayReal(
+      "segv:2", "FAILED_fail", "signal_11", 1, "fault_segv");
 }
 
-TEST(BenchRunnerIsolation, ANonzeroExitChildIsMarkedFailedExit1AndOthersStayReal) {
-  ExpectCompleteCrashMarksFailedAndOthersStayReal("exit1:2", "FAILED_exit_1",
-                                                  "fault_exit1");
+TEST(BenchRunnerIsolation, ANonzeroExitChildIsMarkedFailedFailWithExit1AndOthersStayReal) {
+  ExpectCompleteCrashMarksFailedAndOthersStayReal(
+      "exit1:2", "FAILED_fail", "exit_1", 1, "fault_exit1");
+}
+
+TEST(BenchRunnerIsolation, AChildThrowingRuntimeErrorIsMarkedFailedFailWithTypeAndWhat) {
+  ExpectCompleteCrashMarksFailedAndOthersStayReal(
+      "throw_runtime:2", "FAILED_fail", "runtime_error: x", 1, "fault_rt");
+}
+
+TEST(BenchRunnerIsolation, AChildThrowingBadAllocIsMarkedFailedMemAndTheRunStaysZero) {
+  ExpectCompleteCrashMarksFailedAndOthersStayReal(
+      "throw_bad_alloc:2", "FAILED_mem", "bad_alloc", 0, "fault_ba");
+}
+
+TEST(BenchRunnerIsolation, AChildThrowingLengthErrorIsMarkedFailedMem) {
+  ExpectCompleteCrashMarksFailedAndOthersStayReal(
+      "throw_length_error:2", "FAILED_mem", "length_error", 0, "fault_le");
+}
+
+TEST(BenchRunnerIsolation, AChildKilledBySigkillItWasNotSentIsMarkedFailedMemWithSignal9) {
+  ExpectCompleteCrashMarksFailedAndOthersStayReal(
+      "kill:2", "FAILED_mem", "signal_9", 0, "fault_kill");
+}
+
+TEST(BenchRunnerIsolation, FailuresAreReportedOnStderrAndCountedInProvenanceByKind) {
+  const SweepRun run = RunFaultInjectedSweep(
+      "throw_runtime:2",
+      {"--families=cons-prunes", "--subjects=dfa-product", "--n-min=2",
+       "--n-max=2", "--repeat=1"},
+      "fault_stderr");
+  EXPECT_EQ(run.cli.exit_code, 1);
+  for (const char* part : {"cons-prunes", "n=2", "realizable=1",
+                           "dfa-product", "runtime_error: x"})
+    EXPECT_NE(run.cli.stderr_text.find(part), std::string::npos)
+        << "stderr=[" << run.cli.stderr_text << "] lacks " << part;
+  ASSERT_TRUE(run.json_parsed);
+  const JsonValue& prov = run.report.object_fields.at("provenance");
+  EXPECT_EQ(prov.object_fields.at("failed_fail_count").number_value, 1.0);
+  EXPECT_EQ(prov.object_fields.at("failed_mem_count").number_value, 0.0);
 }
 
 // ---------------------------------------------------------------------------
@@ -778,9 +819,9 @@ TEST(BenchRunnerIsolation, APartialFailureIsMarkedPartialFailedAndKeepsTheSucces
       {"--families=cons-prunes", "--subjects=dfa-product", "--n-min=2",
        "--n-max=2", "--repeat=3"},
       "fault_partial");
-  ASSERT_EQ(run.cli.exit_code, 0)
-      << "stdout=[" << run.cli.stdout_text << "] stderr=["
-      << run.cli.stderr_text << "]";
+  ASSERT_EQ(run.cli.exit_code, 1)
+      << "a partial `fail` makes the run exit non-zero; stdout=["
+      << run.cli.stdout_text << "] stderr=[" << run.cli.stderr_text << "]";
   ASSERT_TRUE(run.json_parsed) << "raw text=[" << run.report_text << "]";
   const JsonValue& timings = run.report.object_fields.at("timings");
   const JsonValue& structural = run.report.object_fields.at("structural");
@@ -800,6 +841,9 @@ TEST(BenchRunnerIsolation, APartialFailureIsMarkedPartialFailedAndKeepsTheSucces
       // realizable=false: the faulted cell (calls #1-3).
       if (stage_it->second.string_value == "PARTIAL_FAILED_1_of_3") {
         marker_found = true;
+        const auto msg_it = row->object_fields.find("failure_message");
+        ASSERT_NE(msg_it, row->object_fields.end());
+        EXPECT_EQ(msg_it->second.string_value, "exit_1");
         const auto timed_out_it = row->object_fields.find("timed_out");
         ASSERT_NE(timed_out_it, row->object_fields.end());
         EXPECT_TRUE(timed_out_it->second.bool_value);
