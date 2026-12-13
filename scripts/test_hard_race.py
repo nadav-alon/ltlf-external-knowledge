@@ -98,6 +98,14 @@ class HardRace(unittest.TestCase):
                  dict(got, instance="shift-21", wall_s=1.0)]
         self.assertFalse(hr.bar(cells, 60, {}, [])["met"])
 
+    def test_the_bar_speedup_uses_medians_and_reports_the_range_of_the_fixed_time(self):
+        cells = [dict(cell("mux-16", "nk", "REALIZABLE"), wall_s=10.0, wall_s_min=1.0, wall_s_max=99.0),
+                 dict(cell("mux-16", "ltlfsynt", "REALIZABLE"), wall_s=8.0),
+                 dict(cell("mux-16", "ek-compact-fixed", "REALIZABLE"), wall_s=2.0, wall_s_min=1.0, wall_s_max=4.0)]
+        e = hr.bar(cells, 60, {}, [])["evidence"][0]
+        self.assertAlmostEqual(e["speedup_geomean"], 4.0)
+        self.assertEqual([round(x, 6) for x in e["speedup_geomean_range"]], [2.0, 8.0])
+
     def test_the_bar_ignores_instances_below_the_hard_range(self):
         cells = [dict(cell("mux-8", "nk", "REALIZABLE"), wall_s=10.0), dict(cell("mux-8", "ltlfsynt", "REALIZABLE"), wall_s=10.0),
                  dict(cell("mux-8", "ek-compact-fixed", "REALIZABLE"), wall_s=0.1)]

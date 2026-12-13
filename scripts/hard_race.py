@@ -252,10 +252,13 @@ def is_checked(fixed, base_cells):
 def bar(cells, timeout, mismatches, failures):
     """Whether the bar is met, with the evidence per (fixed arm, hard family).
 
-    speedup of an instance = min(NK wall, ltlfsynt wall) / fixed wall, a timed-out baseline counting as
+    speedup of an instance = min(NK wall, ltlfsynt wall) / fixed wall, every wall a cell's median over its
+    repetitions, a timed-out baseline counting as
     `timeout` and an instance with an errored baseline left out. An instance is checked when a finished
     NK or ltlfsynt verdict agrees with the fixed arm's, or its controller was verified; otherwise it is
-    unchecked. Per evidence, `instances` = `checked` + `unchecked`; `speedup_geomean` is the geometric mean
+    unchecked. `speedup_geomean_range` is [low, high] of the same geometric mean with each instance's
+    fixed time taken at its slowest (max) and its fastest (min) repetition against the baseline's median.
+    Per evidence, `instances` = `checked` + `unchecked`; `speedup_geomean` is the geometric mean
     over all of them and `checked_speedup_geomean` over the checked ones (None when there are none). Only
     the checked ones count towards `met`. `unverifiable` counts the evidence instances whose controller
     the verifier could not finish (a crash or usage error included), and `fixed_unfinished` the family's
@@ -283,14 +286,18 @@ def bar(cells, timeout, mismatches, failures):
                 base = [b["wall_s"] if b["status"] == "ok" else timeout for b in base_cells]
                 unverifiable += fixed.get("controller") == "unverifiable"
                 speedup = min(base) / max(fixed["wall_s"], 1e-3)
-                speedups.append((speedup, is_checked(fixed, base_cells)))
+                fastest, slowest = (fixed.get(k) or fixed["wall_s"] for k in ("wall_s_min", "wall_s_max"))
+                speedups.append((speedup, is_checked(fixed, base_cells), min(base) / max(slowest, 1e-3),
+                                 min(base) / max(fastest, 1e-3)))
             if speedups:
-                all_speedups = [x for x, _ in speedups]
-                checked_speedups = [x for x, ok in speedups if ok]
+                all_speedups = [x for x, *_ in speedups]
+                checked_speedups = [x for x, ok, *_ in speedups if ok]
                 evidence.append({"arm": arm, "family": family, "instances": len(speedups),
                                  "checked": len(checked_speedups),
                                  "unchecked": len(speedups) - len(checked_speedups),
                                  "speedup_geomean": geomean(all_speedups),
+                                 "speedup_geomean_range": [geomean([lo for *_, lo, _ in speedups]),
+                                                           geomean([hi for *_, hi in speedups])],
                                  "checked_speedup_geomean": geomean(checked_speedups) if checked_speedups else None,
                                  "unverifiable": unverifiable, "fixed_unfinished": unfinished})
     met = not mismatches and not failures and any(
