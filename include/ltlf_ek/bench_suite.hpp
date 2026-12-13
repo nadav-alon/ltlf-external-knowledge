@@ -96,6 +96,11 @@ std::uint64_t formula_node_count(const spot::formula& f);
 inline constexpr const char* kTInStatesMetric = "t_in_states";
 inline constexpr const char* kPsiInSizeMetric = "psi_in_size";
 
+// The label under which a subject reports the verdict it computed (1 iff
+// `synthesize` returned a controller). A subject that computes none (it skips,
+// or runs no method) records nothing.
+inline constexpr const char* kVerdictMetric = "verdict_realizable";
+
 const std::vector<std::unique_ptr<BenchFamily>>& bench_families();
 const std::vector<std::unique_ptr<BenchSubject>>& bench_subjects();
 

@@ -103,6 +103,11 @@ class UsageError : public std::runtime_error {
 // name; recorded in the PRD's Developer comments.
 // ---------------------------------------------------------------------------
 
+// Exit status when the sweep finished but a subject's verdict disagreed with the
+// declared one, with another method's, or with itself across repetitions
+// (1 is an internal error, 2 a usage error).
+constexpr int kExitVerdictFinding = 3;
+
 struct CliArgs {
   std::string families = "all";
   std::string subjects = "all";
@@ -453,6 +458,28 @@ void MaybeInjectFault(std::uint64_t case_index) {
   }
 }
 
+// Test-only: LTLF_EK_BENCH_FLIP_VERDICT="<subject>[,<subject>...]" inverts the
+// verdict the named subjects report, so a test can force a subject to disagree
+// with the declared verdict, another subject, or (suffix ":odd") only on every
+// second repetition. Read only in the forked child; absent: no-op.
+void MaybeFlipVerdict(const BenchSubject& subject, std::vector<BenchRow>& rows,
+                      std::uint64_t case_index) {
+  const char* spec = std::getenv("LTLF_EK_BENCH_FLIP_VERDICT");
+  if (!spec || !*spec) return;
+  std::string list(spec);
+  bool odd_only = false;
+  const std::string suffix = ":odd";
+  if (list.size() >= suffix.size() &&
+      list.compare(list.size() - suffix.size(), suffix.size(), suffix) == 0) {
+    odd_only = true;
+    list.resize(list.size() - suffix.size());
+  }
+  if (odd_only && case_index % 2 == 0) return;
+  if ((SplitCsv(list)).count(subject.name()) == 0) return;
+  for (BenchRow& row : rows)
+    if (row.key == ltlf_ek::kVerdictMetric) row.value = row.value ? 0 : 1;
+}
+
 TimedRunResult RunCaseWithTimeout(const BenchCase* case_ptr,
                                   const BenchSubject* subject_ptr,
                                   std::chrono::seconds timeout) {
@@ -526,6 +553,7 @@ TimedRunResult RunCaseWithTimeout(const BenchCase* case_ptr,
     } catch (...) {
       report(false, "unknown exception");
     }
+    MaybeFlipVerdict(*subject_ptr, local, case_index);  // test-only
     const std::string payload = SerializeRows(local);
     if (!WriteAll(pipefd[1], payload.data(), payload.size())) _exit(1);
     close(pipefd[1]);
@@ -692,6 +720,7 @@ struct RepeatedResult {
   std::map<std::string, std::uint64_t> min_values;  // key -> min over successes
   std::map<std::string, std::uint64_t> median_values;  // key -> median over successes
   std::uint64_t median_wall_total = 0;  // median over successes of that run's stage sum
+  std::vector<bool> verdicts;  // one per success that computed one: realizable?
   int successes = 0;
   int timeouts = 0;
   int failures = 0;               // `fail` or `mem` failures: died by signal,
@@ -745,6 +774,10 @@ RepeatedResult RunCaseRepeated(const BenchCase* case_ptr,
     ++result.successes;
     std::uint64_t wall_total = 0;
     for (const BenchRow& row : tr.rows) {
+      if (row.key == ltlf_ek::kVerdictMetric) {
+        result.verdicts.push_back(row.value != 0);  // a verdict, not a measurement
+        continue;
+      }
       samples[row.key].push_back(row.value);
       if (CanonicalStageNames().count(row.key)) wall_total += row.value;
       auto it = result.min_values.find(row.key);
@@ -782,6 +815,36 @@ struct StructuralRow {
   std::string metric;
   std::uint64_t value;
 };
+
+// What one finished cell's subject computed, beside its timings. `verdict` is
+// absent iff the cell's repetitions disagreed among themselves.
+struct VerdictRow {
+  std::string family;
+  std::int64_t n;
+  bool realizable;
+  std::string subject;
+  std::optional<std::string> verdict;
+  std::string declared_verdict;   // the family's expected_realizable
+  bool declared_mismatch = false;       // some repetition differs from the declared verdict
+  bool repetition_disagreement = false; // the repetitions differ from each other
+};
+
+// An instance on which finished methods computed different verdicts.
+struct CrossMethodDisagreement {
+  std::string family;
+  std::int64_t n;
+  bool realizable;
+  std::vector<std::string> realizable_by;
+  std::vector<std::string> unrealizable_by;
+};
+
+const char* VerdictWord(bool realizable) {
+  return realizable ? "REALIZABLE" : "UNREALIZABLE";
+}
+
+// The one subject whose verdict is not the case's: it ignores the knowledge
+// and so decides a different game (bench_suite.cpp). Recorded, never compared.
+constexpr const char* kUnprunedSubject = "dfa-product-unpruned";
 
 struct LtlfsyntRow {
   std::string family;
@@ -1095,6 +1158,9 @@ int main(int argc, char** argv) {
     std::vector<TimingRow> timing_rows;
     std::vector<StructuralRow> structural_rows;
     std::vector<LtlfsyntRow> ltlfsynt_rows;
+    std::vector<VerdictRow> verdict_rows;
+    std::vector<CrossMethodDisagreement> disagreements;
+    int declared_mismatch_count = 0, repetition_disagreement_count = 0;
     std::map<std::pair<std::string, std::string>, SubjectProgress> progress;  // (family, subject)
 
     auto stage_sum = [](const std::map<std::string, std::uint64_t>& mv,
@@ -1126,6 +1192,23 @@ int main(int argc, char** argv) {
 
           case_store.push_back(family->instantiate(params));
           const BenchCase* c = &case_store.back();
+
+          // Verdicts of this instance's finished cells, for the cross-method check.
+          std::vector<std::pair<std::string, bool>> instance_verdicts;
+          auto check_cross_method = [&] {
+            CrossMethodDisagreement d{family->name(), n, realizable, {}, {}};
+            for (const auto& [name, verdict] : instance_verdicts)
+              (verdict ? d.realizable_by : d.unrealizable_by).push_back(name);
+            if (d.realizable_by.empty() || d.unrealizable_by.empty()) return;
+            std::string who;
+            for (const auto& x : d.realizable_by) who += " " + x + "=REALIZABLE";
+            for (const auto& x : d.unrealizable_by) who += " " + x + "=UNREALIZABLE";
+            std::cerr << "*** cross-method verdict disagreement (Stop-list "
+                         "item 4, theory finding): family=" << d.family
+                      << " n=" << n << " realizable=" << realizable << who
+                      << " ***\n";
+            disagreements.push_back(std::move(d));
+          };
 
           // --- the five-method subjects (or whichever --subjects picked) ---
           for (const BenchSubject* subject : subjects) {
@@ -1168,6 +1251,40 @@ int main(int argc, char** argv) {
               // the subject cleanly skipped every repeat (MONA absent, PRD
               // "Edge cases") -- absence, not a row (B2 rule 1).
               continue;
+            }
+
+            if (!rr.verdicts.empty()) {
+              VerdictRow vr{family->name(), n, realizable, subject->name(),
+                            std::nullopt, VerdictWord(c->expected_realizable)};
+              const bool first = rr.verdicts.front();
+              for (const bool v : rr.verdicts) {
+                if (v != first) vr.repetition_disagreement = true;
+                if (v != c->expected_realizable) vr.declared_mismatch = true;
+              }
+              if (!vr.repetition_disagreement) vr.verdict = VerdictWord(first);
+              const bool own_game = subject->name() != kUnprunedSubject;
+              if (!own_game) vr.declared_mismatch = false;  // a different game
+              if (vr.repetition_disagreement) {
+                ++repetition_disagreement_count;
+                std::cerr << "*** repetition verdict disagreement (Stop-list "
+                             "item 4, theory finding): family=" << family->name()
+                          << " n=" << n << " realizable=" << realizable
+                          << " subject=" << subject->name() << " ***\n";
+              }
+              if (vr.declared_mismatch) {
+                ++declared_mismatch_count;
+                std::cerr << "*** subject verdict differs from the declared "
+                             "verdict (Stop-list item 4, theory finding): family="
+                          << family->name() << " n=" << n
+                          << " realizable=" << realizable
+                          << " subject=" << subject->name()
+                          << " declared=" << vr.declared_verdict
+                          << " computed="
+                          << (vr.verdict ? *vr.verdict : "INCONSISTENT") << " ***\n";
+              }
+              if (own_game && !vr.repetition_disagreement)
+                instance_verdicts.emplace_back(subject->name(), first);
+              verdict_rows.push_back(std::move(vr));
             }
 
             // Bucket the min-of-K values into timing (Stage) vs structural
@@ -1257,6 +1374,7 @@ int main(int argc, char** argv) {
                 std::string(comparability_tier_name(c->tier)), c->psi_in,
                 "n/a -- by expressibility", std::nullopt, std::nullopt,
                 std::nullopt, std::nullopt, false});
+            check_cross_method();
             continue;
           }
           LtlfsyntRow row{family->name(),      n,  realizable,
@@ -1267,6 +1385,7 @@ int main(int argc, char** argv) {
           if (ltlfsynt_binary.empty()) {
             row.status = "skipped";
             ltlfsynt_rows.push_back(row);
+            check_cross_method();
             continue;
           }
           const std::string phi_str = spot::str_psl(c->phi);
@@ -1356,6 +1475,7 @@ int main(int argc, char** argv) {
             if (!any_timeout && !internal_missing)
               row.ltlfsynt_internal_ns = Median(internal_samples_ns);
             row.ltlfsynt_verdict = *synt_realizable ? "REALIZABLE" : "UNREALIZABLE";
+            instance_verdicts.emplace_back("ltlfsynt", *synt_realizable);
             // Stop-list item 4: a verdict disagreement is an O5-class
             // theory finding, recorded prominently, never "fixed" here.
             if (*synt_realizable != c->expected_realizable) {
@@ -1369,6 +1489,7 @@ int main(int argc, char** argv) {
             }
           }
           ltlfsynt_rows.push_back(row);
+          check_cross_method();
         }
       }
     }
@@ -1452,6 +1573,9 @@ int main(int argc, char** argv) {
     json << ",\"verdict_mismatch_count\":" << mismatch_count;
     json << ",\"failed_mem_count\":" << failed_mem_count;
     json << ",\"failed_fail_count\":" << failed_fail_count;
+    json << ",\"declared_verdict_mismatch_count\":" << declared_mismatch_count;
+    json << ",\"cross_method_disagreement_count\":" << disagreements.size();
+    json << ",\"repetition_disagreement_count\":" << repetition_disagreement_count;
     json << "}";
 
     json << ",\"timings\":[";
@@ -1482,6 +1606,41 @@ int main(int argc, char** argv) {
       json << ",\"subject\":"; WriteJsonString(json, r.subject);
       json << ",\"metric\":"; WriteJsonString(json, r.metric);
       json << ",\"value\":" << r.value << "}";
+    }
+    json << "]";
+
+    json << ",\"verdicts\":[";
+    for (std::size_t i = 0; i < verdict_rows.size(); ++i) {
+      const VerdictRow& r = verdict_rows[i];
+      if (i) json << ",";
+      json << "{\"family\":"; WriteJsonString(json, r.family);
+      json << ",\"n\":" << r.n << ",\"realizable\":" << (r.realizable ? "true" : "false");
+      json << ",\"subject\":"; WriteJsonString(json, r.subject);
+      json << ",\"verdict\":"; WriteJsonOptStr(json, r.verdict);
+      json << ",\"declared_verdict\":"; WriteJsonString(json, r.declared_verdict);
+      json << ",\"declared_mismatch\":" << (r.declared_mismatch ? "true" : "false");
+      json << ",\"repetition_disagreement\":" << (r.repetition_disagreement ? "true" : "false");
+      json << "}";
+    }
+    json << "]";
+
+    json << ",\"cross_method_disagreements\":[";
+    for (std::size_t i = 0; i < disagreements.size(); ++i) {
+      const CrossMethodDisagreement& d = disagreements[i];
+      if (i) json << ",";
+      json << "{\"family\":"; WriteJsonString(json, d.family);
+      json << ",\"n\":" << d.n << ",\"realizable\":" << (d.realizable ? "true" : "false");
+      json << ",\"realizable_by\":[";
+      for (std::size_t j = 0; j < d.realizable_by.size(); ++j) {
+        if (j) json << ",";
+        WriteJsonString(json, d.realizable_by[j]);
+      }
+      json << "],\"unrealizable_by\":[";
+      for (std::size_t j = 0; j < d.unrealizable_by.size(); ++j) {
+        if (j) json << ",";
+        WriteJsonString(json, d.unrealizable_by[j]);
+      }
+      json << "]}";
     }
     json << "]";
 
@@ -1559,7 +1718,19 @@ int main(int argc, char** argv) {
     }
 
     // A `fail` (full or partial) fails the run; `mem` alone does not.
-    return failed_fail_count > 0 ? 1 : 0;
+    if (failed_fail_count > 0) return 1;
+    // A verdict finding is a theory finding, not a crash: the sweep above ran
+    // to its end and the report is written; only the exit code says so.
+    if (declared_mismatch_count + repetition_disagreement_count > 0 ||
+        !disagreements.empty()) {
+      std::cerr << "ltlf-ek-bench: " << declared_mismatch_count
+                << " subject verdict(s) differ from the declared verdict, "
+                << disagreements.size() << " cross-method disagreement(s), "
+                << repetition_disagreement_count
+                << " cell(s) with disagreeing repetitions\n";
+      return kExitVerdictFinding;
+    }
+    return 0;
   } catch (const UsageError& e) {
     std::cerr << "usage error: " << e.what() << "\n";
     return 2;

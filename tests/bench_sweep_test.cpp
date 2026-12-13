@@ -25,13 +25,21 @@
 // JSON parser.
 namespace {
 
-std::string RunSweep(const std::string& tag, const std::string& flags) {
+// `tolerate_verdict_finding`: a stub ltlfsynt that answers one verdict for both
+// polarities contradicts the other polarity's declared verdict, which the
+// sweep reports with exit status 3; a test of the stub's timing columns is not
+// about that.
+std::string RunSweep(const std::string& tag, const std::string& flags,
+                     bool tolerate_verdict_finding = false) {
   const std::string out = std::string(LTLF_EK_REPO_ROOT) + "/build/benchout/" +
                           tag + ".json";
   const std::string cmd = std::string("timeout 120s ") + LTLF_EK_BENCH_BINARY +
                           " " + flags + " --out=" + out + " >/dev/null 2>&1";
   const int rc = std::system(cmd.c_str());
-  EXPECT_TRUE(WIFEXITED(rc) && WEXITSTATUS(rc) == 0) << cmd;
+  EXPECT_TRUE(WIFEXITED(rc) &&
+              (WEXITSTATUS(rc) == 0 ||
+               (tolerate_verdict_finding && WEXITSTATUS(rc) == 3)))
+      << cmd;
   std::ifstream in(out);
   std::ostringstream ss;
   ss << in.rdbuf();
@@ -139,7 +147,8 @@ std::string LtlfsyntRowsWith(const std::string& tag, const std::string& body,
   const std::string json = RunSweep(
       "bench_sweep_" + tag,
       "--families=cons-prunes --subjects=dfa-product --n-min=2 --n-max=2 "
-      "--repeat=1 --timeout=" + timeout + " --ltlfsynt=" + stub);
+      "--repeat=1 --timeout=" + timeout + " --ltlfsynt=" + stub,
+      /*tolerate_verdict_finding=*/true);
   std::remove(stub.c_str());
   const std::size_t at = json.find("\"ltlfsynt\":[");
   return at == std::string::npos ? "" : json.substr(at);
@@ -232,3 +241,115 @@ TEST(BenchSweep, ProvenanceRecordsTheCpuModelBesideTheMachine) {
 }
 
 }  // namespace
+
+// ---------------------------------------------------------------------------
+// Each subject's own verdict: recorded per cell, checked against the declared
+// verdict, across methods and across repetitions. A finding does not stop the
+// sweep; it is counted, reported on stderr, and turns the exit code to 3.
+// ---------------------------------------------------------------------------
+namespace {
+
+struct SweepRun {
+  std::string json;
+  std::string stderr_text;
+  int exit_code = -1;
+};
+
+SweepRun RunSweepWithEnv(const std::string& tag, const std::string& env,
+                         const std::string& flags) {
+  const std::string base = std::string(LTLF_EK_REPO_ROOT) + "/build/benchout/" + tag;
+  const std::string cmd = env + " timeout 120s " + LTLF_EK_BENCH_BINARY + " " +
+                          flags + " --ltlfsynt=/nonexistent --out=" + base +
+                          ".json >/dev/null 2>" + base + ".err";
+  const int rc = std::system(cmd.c_str());
+  SweepRun run;
+  run.exit_code = WIFEXITED(rc) ? WEXITSTATUS(rc) : -1;
+  for (const char* ext : {".json", ".err"}) {
+    std::ifstream in(base + ext);
+    std::ostringstream ss;
+    ss << in.rdbuf();
+    (std::string(ext) == ".json" ? run.json : run.stderr_text) = ss.str();
+    std::remove((base + ext).c_str());
+  }
+  return run;
+}
+
+std::size_t Count(const std::string& hay, const std::string& needle) {
+  std::size_t n = 0;
+  for (auto p = hay.find(needle); p != std::string::npos; p = hay.find(needle, p + 1)) ++n;
+  return n;
+}
+
+const std::string kTwoPolarities =
+    "--families=cons-prunes --n-min=2 --n-max=2 --timeout=20 ";
+
+}  // namespace
+
+TEST(BenchSweepVerdicts, EveryFinishedCellCarriesItsVerdictAndAgreesWithTheDeclaredOne) {
+  const SweepRun r = RunSweepWithEnv(
+      "bench_verdict_clean", "", kTwoPolarities + "--subjects=dfa-product --repeat=1");
+  EXPECT_EQ(r.exit_code, 0) << r.stderr_text;
+  // One verdict per polarity, equal to the declared verdict, none flagged.
+  const std::regex cell(
+      "\"realizable\":(true|false),\"subject\":\"dfa-product\",\"verdict\":"
+      "\"([A-Z]+)\",\"declared_verdict\":\"([A-Z]+)\",\"declared_mismatch\":false,"
+      "\"repetition_disagreement\":false");
+  std::size_t seen = 0;
+  for (auto it = std::sregex_iterator(r.json.begin(), r.json.end(), cell);
+       it != std::sregex_iterator(); ++it, ++seen) {
+    EXPECT_EQ((*it)[2], (*it)[3]);
+    EXPECT_EQ((*it)[2], (*it)[1] == "true" ? "REALIZABLE" : "UNREALIZABLE");
+  }
+  EXPECT_EQ(seen, 2u);
+}
+
+TEST(BenchSweepVerdicts, ASubjectDisagreeingWithTheDeclaredVerdictIsFlaggedAndFailsTheRun) {
+  const SweepRun r = RunSweepWithEnv(
+      "bench_verdict_declared", "LTLF_EK_BENCH_FLIP_VERDICT=dfa-product",
+      kTwoPolarities + "--subjects=dfa-product --repeat=1");
+  EXPECT_EQ(r.exit_code, 3);
+  EXPECT_EQ(Count(r.json, "\"declared_mismatch\":true"), 2u);
+  EXPECT_NE(r.json.find("\"declared_verdict_mismatch_count\":2"), std::string::npos);
+  EXPECT_NE(r.stderr_text.find("differs from the declared verdict"), std::string::npos);
+  EXPECT_NE(r.json.find("\"timings\":[{"), std::string::npos)
+      << "the sweep still ran and wrote its report";
+}
+
+TEST(BenchSweepVerdicts, TwoSubjectsThatDisagreeAreFlaggedAsACrossMethodDisagreement) {
+  const SweepRun r = RunSweepWithEnv(
+      "bench_verdict_cross", "LTLF_EK_BENCH_FLIP_VERDICT=mtdfa-product",
+      kTwoPolarities + "--subjects=dfa-product,mtdfa-product --repeat=1");
+  EXPECT_EQ(r.exit_code, 3);
+  EXPECT_NE(r.json.find("\"cross_method_disagreement_count\":2"), std::string::npos);
+  EXPECT_NE(r.stderr_text.find("cross-method verdict disagreement"), std::string::npos);
+}
+
+TEST(BenchSweepVerdicts, TheUnprunedBaselineIsNeverComparedNorCheckedAgainstTheDeclaredVerdict) {
+  const SweepRun r = RunSweepWithEnv(
+      "bench_verdict_unpruned", "LTLF_EK_BENCH_FLIP_VERDICT=dfa-product-unpruned",
+      kTwoPolarities + "--subjects=dfa-product,dfa-product-unpruned --repeat=1");
+  EXPECT_EQ(r.exit_code, 0) << r.stderr_text;
+  EXPECT_NE(r.json.find("\"cross_method_disagreement_count\":0"), std::string::npos);
+  EXPECT_NE(r.json.find("\"declared_verdict_mismatch_count\":0"), std::string::npos);
+  EXPECT_NE(r.json.find("\"subject\":\"dfa-product-unpruned\",\"verdict\":"),
+            std::string::npos)
+      << "its verdict is still recorded";
+}
+
+TEST(BenchSweepVerdicts, RepetitionsOfOneCellThatDisagreeAreFlagged) {
+  const SweepRun r = RunSweepWithEnv(
+      "bench_verdict_reps", "LTLF_EK_BENCH_FLIP_VERDICT=dfa-product:odd",
+      kTwoPolarities + "--subjects=dfa-product --repeat=2");
+  EXPECT_EQ(r.exit_code, 3);
+  EXPECT_NE(r.json.find("\"repetition_disagreement_count\":2"), std::string::npos);
+  EXPECT_NE(r.json.find("\"verdict\":null"), std::string::npos);
+}
+
+TEST(BenchSweepVerdicts, AFailedCellCarriesNoVerdictAndIsNotAMismatch) {
+  const SweepRun r = RunSweepWithEnv(
+      "bench_verdict_failed", "LTLF_EK_BENCH_FAULT_INJECT=exit1",
+      kTwoPolarities + "--subjects=dfa-product --repeat=1");
+  EXPECT_EQ(r.exit_code, 0) << r.stderr_text;
+  EXPECT_NE(r.json.find("\"verdicts\":[]"), std::string::npos);
+  EXPECT_NE(r.json.find("FAILED_exit_1"), std::string::npos);
+}
