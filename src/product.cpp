@@ -2,6 +2,9 @@
 
 #include <cassert>
 #include <cstddef>
+#include <limits>
+#include <stdexcept>
+#include <string>
 #include <map>
 #include <queue>
 #include <set>
@@ -24,6 +27,8 @@ namespace {
 // all_letters, docs/prd/architecture-cleanup.md).
 std::vector<bdd> all_letters(const std::vector<int>& io_vars) {
   const std::size_t n = io_vars.size();
+  if (n >= std::numeric_limits<std::size_t>::digits)
+    throw std::length_error("LetterAlphabet: 2^" + std::to_string(n) + " letters");
   std::vector<bdd> letters;
   letters.reserve(std::size_t{1} << n);
   for (std::size_t k = 0; k < (std::size_t{1} << n); ++k) {

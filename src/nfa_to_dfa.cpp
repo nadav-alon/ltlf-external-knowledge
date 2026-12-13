@@ -2,8 +2,11 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <limits>
 #include <map>
 #include <queue>
+#include <stdexcept>
+#include <string>
 #include <vector>
 
 #include <bddx.h>
@@ -21,6 +24,8 @@ namespace {
 // partition-agnostic).  Empty ap_vars => {bddtrue} (size 1).
 std::vector<bdd> all_minterms(const std::vector<int>& ap_vars) {
   const std::size_t n = ap_vars.size();
+  if (n >= std::numeric_limits<std::size_t>::digits)
+    throw std::length_error("nfa_to_dfa: 2^" + std::to_string(n) + " letters");
   std::vector<bdd> minterms;
   minterms.reserve(std::size_t{1} << n);
   for (std::size_t k = 0; k < (std::size_t{1} << n); ++k) {

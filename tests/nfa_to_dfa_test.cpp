@@ -1,4 +1,6 @@
 #include <optional>
+#include <stdexcept>
+#include <string>
 #include <vector>
 
 #include <bddx.h>
@@ -263,3 +265,18 @@ TEST(NfaToDfa, AcceptingDeadEndGetsDefensiveBddfalseSelfLoopCarryingFinalMark) {
 }
 
 }  // namespace
+
+TEST(NfaToDfaGuard, SixtyFourApsThrowLengthErrorNamingTheCount) {
+  spot::bdd_dict_ptr dict = spot::make_bdd_dict();
+  spot::twa_graph_ptr n = spot::make_twa_graph(dict);
+  for (int i = 0; i < 64; ++i) n->register_ap("p" + std::to_string(i));
+  n->set_buchi();
+  n->new_state();
+  try {
+    nfa_to_dfa(n);
+    FAIL() << "expected std::length_error";
+  } catch (const std::length_error& e) {
+    EXPECT_NE(std::string(e.what()).find("2^64"), std::string::npos)
+        << e.what();
+  }
+}
