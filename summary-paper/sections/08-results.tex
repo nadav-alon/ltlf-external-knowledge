@@ -30,7 +30,7 @@ Generated corpus & 256 & 256 / 256 & all compared & all \\
 All methods return the same verdict on every benchmark instance and every generated case.
 The unpruned product is excluded, since it ignores the knowledge and so decides a different game.
 
-Against \tool{ltlfsynt} on $\psiin\rightarrow\varphi$ there is no mismatch; the timing sweep, too, counts no verdict mismatch on any family (\cref{tab:times}).
+Against \tool{ltlfsynt} on $\psiin\rightarrow\varphi$ there is no mismatch; the timing sweep finds \tool{ltlfsynt} agreeing with every family's declared verdict (\cref{tab:times}).
 The instances it skips are not comparable: some families have no $\psiin$, and \tool{ltlfsynt} times out on large \texttt{co-generated}.
 
 \subsubsection{Controller Verification}
@@ -55,7 +55,7 @@ All timings are of \tool{otf-solve-simp}, our on-the-fly DFA product (\cref{sec:
 \centering
 \small
 \input{tables/rq1}
-\caption{Median wall time in ms at the largest $n$; each cell is \emph{with knowledge} / \emph{without knowledge} (\tool{-nk}), \tool{t/o} timed out (20\,s), \tool{mem} ran out of memory, \tool{fail} crashed in some cell of the family (a median is only ever over every cell; where cells differ, the worst of \tool{fail}, \tool{mem}, \tool{t/o} is shown), and \tool{n/a} where the family has no knowledge. \tool{otf-solve-simp} and \tool{nk-otfsolve-simp} abbreviate the sweep subjects \tool{otf-mtdfa-product-otfsolve-simp} and \tool{otf-mtdfa-product-nk-otfsolve-simp}. The last column counts verdict mismatches against \tool{ltlfsynt} over every $n$.}\label{tab:times}
+\caption{Median wall time in ms at the largest $n$; each cell is \emph{with knowledge} / \emph{without knowledge} (\tool{-nk}), \tool{t/o} timed out (20\,s), \tool{mem} ran out of memory, \tool{fail} crashed in some cell of the family (a median is only ever over every cell; where cells differ, the worst of \tool{fail}, \tool{mem}, \tool{t/o} is shown), and \tool{n/a} where the family has no knowledge. \tool{otf-solve-simp} and \tool{nk-otfsolve-simp} abbreviate the sweep subjects \tool{otf-mtdfa-product-otfsolve-simp} and \tool{otf-mtdfa-product-nk-otfsolve-simp}. The last column counts \tool{ltlfsynt} verdicts that differ from the family's declared verdict, over every $n$.}\label{tab:times}
 \end{table}
 
 \subsubsection{Product Size}

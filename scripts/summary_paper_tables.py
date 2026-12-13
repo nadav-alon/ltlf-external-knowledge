@@ -118,7 +118,7 @@ def rq1(sweep):
     has an unfinished repeat, so a median is always over every cell the family ran. A variant the
     family never ran (no psi_in, so no -nk subject), or with an unfinished cell that has no marker,
     reads `n/a`.
-    The last column is the family's ltlfsynt verdict mismatches, over every N.
+    The last column counts the family's ltlfsynt verdicts that differ from its declared verdict, over every N.
     """
     n = sweep["provenance"]["n_max"]
     groups = sorted({family_group(r["family"]) for r in sweep["timings"]})
@@ -148,7 +148,7 @@ def rq1(sweep):
 
     rows = [[g] + [f"{cell(g, k)} / {cell(g, nk)}" for _, k, nk in RQ1_VARIANTS] + [str(mismatches[g])]
             for g in groups]
-    head = ["family"] + [name for name, _, _ in RQ1_VARIANTS] + ["mismatches"]
+    head = ["family"] + [name for name, _, _ in RQ1_VARIANTS] + ["ltlfsynt vs declared"]
     return _tabular(head, rows)
 
 

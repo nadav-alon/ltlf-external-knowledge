@@ -129,6 +129,11 @@ class Rq1(unittest.TestCase):
         row = [l for l in spt.rq1(s).splitlines() if l.startswith("zeta ")][0]
         self.assertTrue(row.endswith("& 1 \\\\"))
 
+    def test_rq1_last_column_is_headed_by_what_it_counts(self):
+        s = hpc_sweep(timings=[timing("zeta", 2, True, K, 1e6, 1e6)])
+        header = [l for l in spt.rq1(s).splitlines() if l.startswith("family ")][0]
+        self.assertTrue(header.endswith("& ltlfsynt vs declared \\\\"))
+
 
 class Figures(unittest.TestCase):
     def test_speedup_series_is_ltlfsynt_full_synthesis_over_the_knowledge_subject_per_n(self):
