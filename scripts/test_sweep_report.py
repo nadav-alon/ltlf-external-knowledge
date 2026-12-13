@@ -72,6 +72,20 @@ class Markers(unittest.TestCase):
         self.assertEqual(got, {("f", 1, True, EK): "mem"})
 
 
+class MarkersInReport(unittest.TestCase):
+    def test_the_report_counts_ek_cells_without_a_figure_by_marker(self):
+        s = sweep(timings=[timing("fam", 2, True, EK, 0, None, stage="TIMEOUT"),
+                           timing("fam", 2, False, EK, 0, None, stage="FAILED_mem")])
+        self.assertEqual(sr.build_rows(s)["fam"][2]["ek_unfinished"], "1 mem, 1 t/o")
+        md = sr.render(s)
+        self.assertIn("| EK unfinished |", md)
+        self.assertIn("`t/o` timed out (20 s), `mem` ran out of memory, `fail` crashed", md)
+
+    def test_a_cell_that_finished_has_no_unfinished_note(self):
+        s = sweep(timings=[timing("fam", 2, True, EK, 10, 10)])
+        self.assertEqual(sr.build_rows(s)["fam"][2]["ek_unfinished"], "-")
+
+
 class SweepReport(unittest.TestCase):
     def test_every_slippery_arm_is_one_family(self):
         rows = sr.build_rows(sweep(

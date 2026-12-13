@@ -136,6 +136,7 @@ def build_rows(sweep, subject=EK_SUBJECT):
         if r["status"].startswith("n/a")
     }
 
+    markers = cell_markers(sweep["timings"])
     cells = defaultdict(lambda: defaultdict(lambda: defaultdict(list)))
     keys = {(r["family"], r["n"], r["realizable"]) for r in sweep["timings"]}
     for fam, n, real in sorted(keys):
@@ -157,6 +158,8 @@ def build_rows(sweep, subject=EK_SUBJECT):
         if ek:
             c["ek_min"].append(ek[0])
             c["ek_med"].append(ek[1])
+        elif key + (subject,) in markers:
+            c["ek_marker_" + markers[key + (subject,)]].append(1)
         if row:
             c["lt_min"].append(row["ltlfsynt_ns"])
             c["lt_med"].append(row["ltlfsynt_median_ns"])
@@ -187,10 +190,17 @@ def build_rows(sweep, subject=EK_SUBJECT):
                   "nk_bounded": len(by_n[n]["inproc_bound"]),
                   "lt_errors": len(by_n[n]["lt_error"]),
                   "lt_na": len(by_n[n]["lt_na"]),
+                  "ek_unfinished": _unfinished_note({m: len(by_n[n]["ek_marker_" + m]) for m in _SEVERITY}),
                   "internal_missing": len(by_n[n]["internal_missing"])}
             for n in sorted(by_n)}
         for g, by_n in cells.items()
     }
+
+
+def _unfinished_note(counts):
+    """'1 t/o, 2 fail' for the EK cells without a figure, worst marker first; '-' when none."""
+    parts = [f"{counts[m]} {m}" for m in sorted(counts, key=_SEVERITY.__getitem__, reverse=True) if counts[m]]
+    return ", ".join(parts) or "-"
 
 
 def _fmt(x, fmt):
@@ -296,6 +306,8 @@ def render(sweep, subject=EK_SUBJECT):
         f"`{OTF_NK}`, whatever --subject says; n/a for a family without a psi_in",
         "- a family's figure at N is the median over its cells (arm x realizable); "
         "all slippery-* arms are one family",
+        f"- markers: `t/o` timed out ({prov['timeout_seconds']} s), `mem` ran out of memory, `fail` crashed; "
+        "a column that covers several cells shows the worst (`fail` > `mem` > `t/o`)",
         "- a cell with any timed-out or failed repeat, on either side, is left out "
         "(its median would cover the surviving repeats only)",
         "- ltlfsynt internal speedup: the sum of the stage times `ltlfsynt --verbose` prints, "
@@ -313,14 +325,15 @@ def render(sweep, subject=EK_SUBJECT):
                     "and the largest N rows are partial.**", ""]
     for group in sorted(rows):
         out += [f"## {group}", ""]
-        out += ["| N | cells | raced | prune ratio | nk-product ratio | minimized nk-product ratio | EK med (ms) | EK min (ms) | "
+        out += ["| N | cells | raced | prune ratio | nk-product ratio | minimized nk-product ratio | EK unfinished | EK med (ms) | EK min (ms) | "
                 "ltlfsynt med (ms) | speedup (med) | speedup (min) | in-process speedup | explored-roots ratio | ltlfsynt internal speedup |",
-                "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+                "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
         for n, r in rows[group].items():
             out.append(
                 f"| {n} | {r['cells']} | {r['both']} | {_fmt(r.get('prune'), '{:.3f}')} "
                 f"| {_fmt(r.get('prune_nk'), '{:.3f}')} "
                 f"| {_fmt(r.get('nk_ratio_min'), '{:.3f}')} "
+                f"| {r['ek_unfinished']} "
                 f"| {_fmt(r.get('ek_med') and r['ek_med'] / 1e6, '{:.2f}')} "
                 f"| {_fmt(r.get('ek_min') and r['ek_min'] / 1e6, '{:.2f}')} "
                 f"| {_fmt(r.get('lt_med') and r['lt_med'] / 1e6, '{:.2f}')} "
