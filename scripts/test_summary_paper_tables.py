@@ -132,7 +132,7 @@ class Rq1(unittest.TestCase):
     def test_rq1_last_column_is_headed_by_what_it_counts(self):
         s = hpc_sweep(timings=[timing("zeta", 2, True, K, 1e6, 1e6)])
         header = [l for l in spt.rq1(s).splitlines() if l.startswith("family ")][0]
-        self.assertTrue(header.endswith("& ltlfsynt vs declared \\\\"))
+        self.assertTrue(header.endswith("& \\tool{ltlfsynt} vs declared \\\\"))
 
 
 class Figures(unittest.TestCase):

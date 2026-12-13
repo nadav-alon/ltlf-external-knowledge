@@ -148,7 +148,7 @@ def rq1(sweep):
 
     rows = [[g] + [f"{cell(g, k)} / {cell(g, nk)}" for _, k, nk in RQ1_VARIANTS] + [str(mismatches[g])]
             for g in groups]
-    head = ["family"] + [name for name, _, _ in RQ1_VARIANTS] + ["ltlfsynt vs declared"]
+    head = ["family"] + [name for name, _, _ in RQ1_VARIANTS] + ["\\tool{ltlfsynt} vs declared"]
     return _tabular(head, rows)
 
 
