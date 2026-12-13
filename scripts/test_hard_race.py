@@ -153,6 +153,28 @@ class HardRace(unittest.TestCase):
         self.assertEqual((timed_out["status"], timed_out["wall_s_median"], timed_out["wall_s"]), ("timeout", None, 60.5))
         self.assertEqual(hr.unstable_cells([dict(mixed, instance="a")]), ["a:nk"])
 
+    def test_a_stray_error_keeps_the_finished_repetitions_but_an_unsafe_controller_errors_the_cell(self):
+        def reps(*cells):
+            return [dict(cell("a", "ek-compact-fixed", v, s), wall_s=w, **x) for v, s, w, x in cells]
+        stray = hr.aggregate(reps(("REALIZABLE", "ok", 1.0, {}), (None, "error", 2.0, {"rc": 9}),
+                                  ("REALIZABLE", "ok", 3.0, {})), 3)
+        self.assertEqual((stray["status"], stray["wall_s"], stray["verdict"]), ("ok", 2.0, "REALIZABLE"))
+        self.assertIn("unstable", stray)
+        unsafe = hr.aggregate(reps(("REALIZABLE", "ok", 1.0, {"controller": "unsafe"})), 1)
+        self.assertEqual(unsafe["status"], "error")
+
+    def test_a_cell_with_fewer_repetitions_than_asked_is_unstable_and_unstable_cells_fail_the_bar(self):
+        short = hr.aggregate([dict(cell("a", "nk", "REALIZABLE"), wall_s=1.0)], 3)
+        self.assertIn("unstable", short)
+        self.assertNotIn("unstable", hr.aggregate([dict(cell("a", "nk", "REALIZABLE"), wall_s=1.0)], 1))
+        cells = [dict(cell("mux-16", "nk", "REALIZABLE"), wall_s=10.0),
+                 dict(cell("mux-16", "ltlfsynt", "REALIZABLE"), wall_s=8.0),
+                 dict(cell("mux-16", "ek-compact-fixed", "REALIZABLE"), wall_s=1.0)]
+        self.assertTrue(hr.bar(cells, 60, {}, [])["met"])
+        got = hr.bar(cells, 60, {}, [], ["mux-16:nk"])
+        self.assertFalse(got["met"])
+        self.assertEqual(got["unstable"], 1)
+
     def test_model_check_runs_once_per_fixed_cell_not_per_repetition(self):
         seen = []
 
