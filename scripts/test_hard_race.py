@@ -114,12 +114,43 @@ class HardRace(unittest.TestCase):
                  cell("c", "ek-derived-fixed", "REALIZABLE")]
         self.assertEqual(hr.fixed_failures(cells), ["a:ek-compact-fixed"])
 
+    def test_repetitions_interleave_across_arms_and_each_arm_keeps_every_wall(self):
+        seen = []
+
+        def fake_round(name, *rest):
+            seen.append(len(seen))
+            w = 1.0 + 10 * len(seen)
+            return [dict(cell(name, a, "REALIZABLE"), wall_s=w) for a in ("nk", "ltlfsynt")]
+        real, hr.race_round = hr.race_round, fake_round
+        try:
+            got = hr.race_instance("mux-16", "", "", "", 60, 3)
+        finally:
+            hr.race_round = real
+        self.assertEqual([c["arm"] for c in got], ["nk", "ltlfsynt"])
+        nk = got[0]
+        self.assertEqual([r["wall_s"] for r in nk["repetitions"]], [11.0, 21.0, 31.0])
+        self.assertEqual((nk["wall_s_median"], nk["wall_s_min"], nk["wall_s_max"], nk["wall_s"]), (21.0, 11.0, 31.0, 21.0))
+        self.assertNotIn("unstable", nk)
+
+    def test_repetitions_that_disagree_or_mix_finished_and_timed_out_make_a_flagged_cell(self):
+        def reps(*cells):
+            return [dict(cell("a", "nk", v, s), wall_s=w) for v, s, w in cells]
+        verdicts = hr.aggregate(reps(("REALIZABLE", "ok", 1.0), ("UNREALIZABLE", "ok", 2.0)))
+        self.assertIn("unstable", verdicts)
+        mixed = hr.aggregate(reps((None, "timeout", 60.0), ("REALIZABLE", "ok", 5.0), ("REALIZABLE", "ok", 7.0)))
+        self.assertIn("unstable", mixed)
+        self.assertEqual((mixed["status"], mixed["wall_s"], mixed["wall_s_max"]), ("ok", 6.0, 7.0))
+        timed_out = hr.aggregate(reps((None, "timeout", 60.0), (None, "timeout", 61.0)))
+        self.assertNotIn("unstable", timed_out)
+        self.assertEqual((timed_out["status"], timed_out["wall_s_median"], timed_out["wall_s"]), ("timeout", None, 60.5))
+        self.assertEqual(hr.unstable_cells([dict(mixed, instance="a")]), ["a:nk"])
+
     def small_race(self):
         with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as d:
             for inst in (hi.mux(4), hi.mux(6), hi.shift(3)):
                 hi.write(d, inst)
             out = os.path.join(d, "run.json")
-            self.assertEqual(hr.main(["--specs", d, "--out", out, "--timeout", "60"]), 0)
+            self.assertEqual(hr.main(["--specs", d, "--out", out, "--timeout", "60", "--repeat", "2"]), 0)
             with open(out) as f:
                 run = json.load(f)
         return run, {(c["instance"], c["arm"]): c for c in run["cells"]}

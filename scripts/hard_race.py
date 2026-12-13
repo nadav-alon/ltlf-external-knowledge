@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Race EK against NK and ltlfsynt on the hard instances of the output-dependency race.
 
-    python3 scripts/hard_race.py [--specs DIR] [--out FILE.json] [--timeout S] [--family F] [--n-min N] [--n-max N]
+    python3 scripts/hard_race.py [--specs DIR] [--out FILE.json] [--timeout S] [--repeat N] [--family F] [--n-min N] [--n-max N]
 
 Every instance of DIR (tests/data/hard-instances: NAME.ltlf, NAME.part, and NAME.tout where a
 hand-written compact Tout exists: every mux and shift; at a mux size that is not a power of 2 the
@@ -45,6 +45,7 @@ import os
 import platform
 import re
 import shutil
+import statistics
 import subprocess
 import sys
 import tempfile
@@ -169,21 +170,58 @@ def compact_cell(build, formula, part, tout_path, scratch, timeout):
             verified_cell("ek-compact-fixed", synth, formula, args, timeout)]
 
 
-def race_instance(name, specs, build, ltlfsynt, timeout):
+def race_round(name, specs, build, ltlfsynt, timeout):
+    """Every arm of one instance, once."""
     base = os.path.join(specs, name)
     with open(base + ".ltlf") as f:
         formula = f.read().strip()
     part = read_part(base + ".part")
-    family, n = instance_key(name)
     synth = os.path.join(build, "ltlf-ek-synth")
     cells = [synth_cell("nk", synth, formula, ["--part-file", base + ".part"], timeout),
              ltlfsynt_cell(ltlfsynt, formula, part, timeout)]
     with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as scratch:
-        got = derived_cell(build, formula, base + ".part", scratch, timeout)
-        cells += got
+        cells += derived_cell(build, formula, base + ".part", scratch, timeout)
         if os.path.exists(base + ".tout"):
             cells += compact_cell(build, formula, part, base + ".tout", scratch, timeout)
-    return [dict(c, instance=name, family=family, n=n) for c in cells]
+    return cells
+
+
+def spread(walls):
+    """median, min and max of `walls`; all None when there are none."""
+    if not walls:
+        return {"wall_s_median": None, "wall_s_min": None, "wall_s_max": None}
+    return {"wall_s_median": statistics.median(walls), "wall_s_min": min(walls), "wall_s_max": max(walls)}
+
+
+def aggregate(reps):
+    """One cell out of one arm's repetitions (in order). `repetitions` keeps each one; `wall_s` is the median
+    over the finished ones (over all when none finished, a timeout's lower bound); status is error when any
+    repetition errored, else ok when any finished, else the first one's. `unstable` names how the repetitions
+    disagree (verdicts, or finished beside timed-out or errored), and is absent when they agree."""
+    finished = [r for r in reps if r["status"] == "ok"]
+    statuses = {r["status"] for r in reps}
+    verdicts = {r["verdict"] for r in finished}
+    first = finished[0] if finished else reps[0]
+    status = "error" if "error" in statuses else first["status"]
+    got = dict(first, status=status, repetitions=[{k: v for k, v in r.items() if k != "arm"} for r in reps],
+               **spread([r["wall_s"] for r in finished]))
+    got["wall_s"] = got["wall_s_median"] if finished else statistics.median(r["wall_s"] for r in reps)
+    if len(verdicts) > 1:
+        got["unstable"] = "verdicts " + "/".join(sorted(verdicts))
+    elif len(statuses) > 1:
+        got["unstable"] = "statuses " + "/".join(sorted(statuses))
+    return got
+
+
+def race_instance(name, specs, build, ltlfsynt, timeout, repeat=1):
+    """Repetition i runs every arm once before repetition i+1 starts, so a load spike on a shared node
+    reaches every arm alike; each arm's repetitions then make one cell."""
+    family, n = instance_key(name)
+    by_arm = {}
+    for _ in range(repeat):
+        for c in race_round(name, specs, build, ltlfsynt, timeout):
+            by_arm.setdefault(c["arm"], []).append(c)
+    return [dict(aggregate(reps), instance=name, family=family, n=n) for reps in by_arm.values()]
 
 
 def verdict_mismatches(cells):
@@ -193,6 +231,11 @@ def verdict_mismatches(cells):
         if c["status"] == "ok":
             seen.setdefault(c["instance"], {})[c["arm"]] = c["verdict"]
     return {i: v for i, v in sorted(seen.items()) if len(set(v.values())) > 1}
+
+
+def unstable_cells(cells):
+    """`instance:arm` of every cell whose repetitions disagree."""
+    return [c["instance"] + ":" + c["arm"] for c in cells if "unstable" in c]
 
 
 def geomean(xs):
@@ -280,21 +323,28 @@ def main(argv=None):
     ap.add_argument("--build", default=os.path.join(REPO, "build"))
     ap.add_argument("--ltlfsynt", default=shutil.which("ltlfsynt") or "ltlfsynt")
     ap.add_argument("--timeout", type=float, default=120.0, help="seconds per cell (default 120)")
+    ap.add_argument("--repeat", type=int, default=3, help="repetitions per cell, interleaved across arms (default 3)")
     ap.add_argument("--family")
     ap.add_argument("--n-min", type=int)
     ap.add_argument("--n-max", type=int)
     ap.add_argument("--out", default=os.path.join(REPO, "docs", "runs",
                                                   datetime.date.today().isoformat() + "-hard-instance-race.json"))
     args = ap.parse_args(argv)
+    if args.repeat < 1:
+        ap.error("--repeat must be at least 1")
     cells = []
     for name in instances(args.specs, args.family, args.n_min, args.n_max):
-        got = race_instance(name, args.specs, args.build, args.ltlfsynt, args.timeout)
+        got = race_instance(name, args.specs, args.build, args.ltlfsynt, args.timeout, args.repeat)
         cells += got
         print(name, " ".join("%s=%s/%.2fs" % (c["arm"], c["verdict"] or c["status"], c["wall_s"]) for c in got),
               file=sys.stderr, flush=True)
+        for c in got:
+            if "unstable" in c:
+                print("UNSTABLE %s:%s over %d repetitions: %s" % (name, c["arm"], args.repeat, c["unstable"]),
+                      file=sys.stderr, flush=True)
     result = {
         "provenance": {
-            "date": datetime.date.today().isoformat(), "timeout_seconds": args.timeout, "mem_kib": MEM_KIB,
+            "date": datetime.date.today().isoformat(), "timeout_seconds": args.timeout, "repeat": args.repeat, "mem_kib": MEM_KIB,
             "host": platform.node(), "ltlfsynt": subprocess.run([args.ltlfsynt, "--version"], capture_output=True,
                                                                 text=True).stdout.splitlines()[0],
             "synth_flags": SYNTH_FLAGS, "arms": ARMS,
@@ -303,12 +353,13 @@ def main(argv=None):
         "cells": cells,
         "verdict_mismatches": verdict_mismatches(cells),
         "fixed_failures": fixed_failures(cells),
+        "unstable_cells": unstable_cells(cells),
     }
     result["bar"] = bar(cells, args.timeout, result["verdict_mismatches"], result["fixed_failures"])
     with open(args.out, "w") as f:
         json.dump(result, f, indent=1)
         f.write("\n")
-    return 1 if result["verdict_mismatches"] or result["fixed_failures"] else 0
+    return 1 if result["verdict_mismatches"] or result["fixed_failures"] or result["unstable_cells"] else 0
 
 
 if __name__ == "__main__":
