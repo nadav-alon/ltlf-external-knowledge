@@ -67,6 +67,13 @@ std::string ReadFile(const std::string& path) {
   return ss.str();
 }
 
+// The last `max_bytes` of `s`: MONA's diagnostic is the final thing it prints.
+std::string Tail(const std::string& s, std::size_t max_bytes) {
+  return s.size() <= max_bytes ? s : s.substr(s.size() - max_bytes);
+}
+
+constexpr std::size_t kMonaStdoutTailBytes = 2048;
+
 }  // namespace
 
 std::string run_mona(const std::string& m2l_str_source) {
@@ -77,7 +84,10 @@ std::string run_mona(const std::string& m2l_str_source) {
   // -gw rationale). -q: no progress bar. -n: skip the counter-/satisfying-
   // example ANALYSIS section (irrelevant here, and it can be slow).
   std::ostringstream cmd;
-  cmd << "mona -q -w -n " << ShellQuote(source_file.path()) << " >"
+  // stdbuf -o0 keeps MONA's stdout from dying in its buffer when it aborts;
+  // without stdbuf the command is plain `mona`.
+  cmd << "if command -v stdbuf >/dev/null 2>&1; then run() { stdbuf -o0 \"$@\"; };"
+         " else run() { \"$@\"; }; fi; run mona -q -w -n " << ShellQuote(source_file.path()) << " >"
       << ShellQuote(out_capture.path()) << " 2>"
       << ShellQuote(err_capture.path());
   const int rc = std::system(cmd.str().c_str());
@@ -86,7 +96,10 @@ std::string run_mona(const std::string& m2l_str_source) {
   if (exit_code != 0)
     throw std::runtime_error("mona_dfa: `mona` exited " +
                              std::to_string(exit_code) +
-                             "; stderr: " + ReadFile(err_capture.path()));
+                             "; stderr: " + ReadFile(err_capture.path()) +
+                             "; stdout (tail): " +
+                             Tail(ReadFile(out_capture.path()),
+                                  kMonaStdoutTailBytes));
 
   const std::string out = ReadFile(out_capture.path());
   if (out.empty())

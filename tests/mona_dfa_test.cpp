@@ -74,6 +74,32 @@ TEST_F(MonaDfaTest, RunMonaThrowsOnUnparseableMonaSource) {
               std::runtime_error);
 }
 
+// MONA prints its real diagnostic to stdout and then aborts; the thrown
+// message must carry it. A fake `mona` on PATH stands in for the abort.
+TEST_F(MonaDfaTest, RunMonaKeepsStdoutDiagnosticWhenMonaAborts) {
+  const std::string dir = std::string(::testing::TempDir()) + "fake_mona_bin";
+  ASSERT_EQ(std::system(("mkdir -p '" + dir + "'").c_str()), 0);
+  const std::string script = dir + "/mona";
+  {
+    std::ofstream f(script);
+    f << "#!/bin/sh\necho 'bdd.c:1283: failed invariant'\n"
+         "echo 'to stderr' >&2\nkill -ABRT $$\n";
+  }
+  ASSERT_EQ(std::system(("chmod +x '" + script + "'").c_str()), 0);
+  const std::string old_path = std::getenv("PATH");
+  setenv("PATH", (dir + ":" + old_path).c_str(), 1);
+  std::string what;
+  try {
+    run_mona("ex1 x: x = x;");
+  } catch (const std::runtime_error& e) {
+    what = e.what();
+  }
+  setenv("PATH", old_path.c_str(), 1);
+  std::remove(script.c_str());
+  EXPECT_NE(what.find("failed invariant"), std::string::npos) << what;
+  EXPECT_NE(what.find("to stderr"), std::string::npos) << what;
+}
+
 // --- mona_output_to_dfa: the parser, plus the full round-trip ---------
 
 TEST_F(MonaDfaTest, FixtureRoundTripMatchesExpectedStructure) {
