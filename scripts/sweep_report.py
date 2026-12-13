@@ -7,6 +7,7 @@ Column definitions and the handling of unfinished cells are in the legend the re
 """
 import argparse
 import json
+import re
 import statistics
 import sys
 from collections import defaultdict
@@ -29,14 +30,50 @@ def finished_wall(timings):
     out, failed = {}, set()
     for r in timings:
         key = (r["family"], r["n"], r["realizable"], r["subject"])
-        if r["stage"] == "TIMEOUT" or r["stage"].startswith(
-                ("FAILED_", "PARTIAL_TIMEOUT_", "PARTIAL_FAILED_")):
+        if row_marker(r):
             failed.add(key)
         elif r["stage"] == "wall_total" and r.get("median_ns") is not None:
             out[key] = (r["ns"], r["median_ns"])
     for key in failed:
         out.pop(key, None)
     return out
+
+
+TIMEOUT_MARKER, MEM_MARKER, FAIL_MARKER = "t/o", "mem", "fail"
+# Worst last: a table cell covering several sweep cells shows the highest.
+_SEVERITY = {TIMEOUT_MARKER: 0, MEM_MARKER: 1, FAIL_MARKER: 2}
+_MEM_MESSAGE = re.compile(r"bad_alloc|out of memory|out-of-memory|\boom\b|memory", re.IGNORECASE)
+
+
+def row_marker(row):
+    """The marker a timing row stands for (`t/o`, `mem`, `fail`), or None for a row that is neither.
+
+    TIMEOUT and PARTIAL_TIMEOUT_* are `t/o`; FAILED_mem is `mem`; any other FAILED_* is `fail`;
+    PARTIAL_FAILED_* is `fail` unless the row's failure_message reads as memory exhaustion.
+    """
+    stage = row["stage"]
+    if stage == "TIMEOUT" or stage.startswith("PARTIAL_TIMEOUT_"):
+        return TIMEOUT_MARKER
+    if stage == "FAILED_mem":
+        return MEM_MARKER
+    if stage.startswith("FAILED_"):
+        return FAIL_MARKER
+    if stage.startswith("PARTIAL_FAILED_"):
+        return MEM_MARKER if _MEM_MESSAGE.search(row.get("failure_message") or "") else FAIL_MARKER
+    return None
+
+
+def worst_marker(markers):
+    """The worst of the markers (`fail` > `mem` > `t/o`), None when there are none."""
+    return max((m for m in markers if m), key=_SEVERITY.__getitem__, default=None)
+
+
+def cell_markers(timings):
+    """(family, n, realizable, subject) -> the worst marker among that cell's rows."""
+    by_cell = defaultdict(list)
+    for r in timings:
+        by_cell[(r["family"], r["n"], r["realizable"], r["subject"])].append(row_marker(r))
+    return {k: worst_marker(v) for k, v in by_cell.items() if worst_marker(v)}
 
 
 def _metric_by_cell(structural, subject, metric="product_states"):

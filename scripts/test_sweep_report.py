@@ -40,6 +40,38 @@ def sweep(timings=(), structural_rows=(), ltlfsynt=()):
 EK = sr.EK_SUBJECT
 
 
+class Markers(unittest.TestCase):
+    def marker(self, stage, **kw):
+        return sr.row_marker(dict(timing("f", 1, True, EK, 0, None, stage=stage), **kw))
+
+    def test_a_timeout_row_and_a_partial_timeout_row_are_t_o(self):
+        self.assertEqual(self.marker("TIMEOUT"), "t/o")
+        self.assertEqual(self.marker("PARTIAL_TIMEOUT_2_of_5"), "t/o")
+
+    def test_failed_mem_is_mem(self):
+        self.assertEqual(self.marker("FAILED_mem"), "mem")
+
+    def test_any_other_failed_row_including_the_old_exit_1_is_fail(self):
+        self.assertEqual(self.marker("FAILED_exit_1"), "fail")
+        self.assertEqual(self.marker("FAILED_signal_11"), "fail")
+
+    def test_a_partial_failure_is_fail_unless_its_message_classifies_it_as_mem(self):
+        self.assertEqual(self.marker("PARTIAL_FAILED_1_of_5"), "fail")
+        self.assertEqual(self.marker("PARTIAL_FAILED_1_of_5", failure_message="std::bad_alloc"), "mem")
+        self.assertEqual(self.marker("PARTIAL_FAILED_1_of_5", failure_message="exit 1"), "fail")
+
+    def test_a_measurement_row_has_no_marker(self):
+        self.assertIsNone(self.marker("wall_total"))
+
+    def test_a_cell_shows_the_worst_marker_fail_over_mem_over_t_o(self):
+        self.assertEqual(sr.worst_marker(["t/o", "mem", None]), "mem")
+        self.assertEqual(sr.worst_marker(["mem", "fail", "t/o"]), "fail")
+        self.assertIsNone(sr.worst_marker([None]))
+        got = sr.cell_markers([timing("f", 1, True, EK, 0, None, stage="TIMEOUT"),
+                               timing("f", 1, True, EK, 0, None, stage="FAILED_mem")])
+        self.assertEqual(got, {("f", 1, True, EK): "mem"})
+
+
 class SweepReport(unittest.TestCase):
     def test_every_slippery_arm_is_one_family(self):
         rows = sr.build_rows(sweep(
