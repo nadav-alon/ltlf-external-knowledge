@@ -68,3 +68,32 @@ env -u TMPDIR SPOT_ROOT="$fakeroot/spot" PATH="$work/bin:$PATH" \
   bash "$fakeroot/scripts/run-sweep.sh" > "$work/fresh.log" 2>&1 || rc=$?
 [[ $rc -ne 0 ]] || { echo "fresh-clone run unexpectedly succeeded"; exit 1; }
 [[ -f "$fakeroot/build/release.cmake.log" ]] || { echo "no cmake log in a clone without build/"; cat "$work/fresh.log"; exit 1; }
+
+# A bench that exits non-zero: with sweep.json written (a finished sweep with a
+# finding, exit 3, or any other status) the report is still built and the script
+# exits with the bench's status; with no sweep.json it aborts before the report.
+mkdir -p "$fakeroot/build/release"
+# stub_bench RC WRITE: a bench that exits RC, writing --out first when WRITE=1.
+stub_bench() {
+  printf '#!/bin/bash\nfor a; do case $a in --out=*) o=${a#--out=};; esac; done\n[[ %s == 1 ]] && echo "{}" > "$o"\nexit %s\n' "$2" "$1" \
+    > "$fakeroot/build/release/ltlf-ek-bench"
+  chmod +x "$fakeroot/build/release/ltlf-ek-bench"
+}
+printf 'import sys\nprint("REPORT")\n' > "$fakeroot/scripts/sweep_report.py"
+run_fake() {
+  rc=0
+  rm -f "$fakeroot/build/benchout/sweep/report.md"
+  env -u TMPDIR SPOT_ROOT="$fakeroot/spot" PATH="$work/bin:$PATH" \
+    bash "$fakeroot/scripts/run-sweep.sh" > "$work/fake.log" 2>&1 || rc=$?
+}
+report="$fakeroot/build/benchout/sweep/report.md"
+for code in 3 4; do
+  stub_bench "$code" 1; run_fake
+  [[ $rc -eq $code ]] || { echo "finished sweep, bench $code: exit $rc"; cat "$work/fake.log"; exit 1; }
+  [[ -s "$report" ]] || { echo "no report.md after bench exit $code"; exit 1; }
+done
+stub_bench 1 0; run_fake
+[[ $rc -eq 1 ]] || { echo "unfinished sweep: exit $rc, want 1"; exit 1; }
+[[ ! -e "$report" ]] || { echo "report built for a sweep that did not finish"; exit 1; }
+stub_bench 0 1; run_fake
+[[ $rc -eq 0 && -s "$report" ]] || { echo "clean sweep: exit $rc"; cat "$work/fake.log"; exit 1; }

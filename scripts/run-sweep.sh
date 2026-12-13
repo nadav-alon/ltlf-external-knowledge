@@ -87,12 +87,28 @@ ltlfsynt="$(readlink -f "$spot_root/bin/ltlfsynt")"
 
 mkdir -p "$out_dir"
 json="$out_dir/sweep.json"
+# A stale sweep.json must not pass for this run's: its presence below is the
+# bench's "the sweep finished" signal.
+rm -f -- "$json"
+# The bench exits non-zero for a finished sweep with a finding (3: a verdict
+# disagreement; non-zero too for a `fail`-kind cell). Its JSON is complete then,
+# so the report is still built and the status is re-raised afterwards. A bench
+# that wrote no sweep.json did not finish: that aborts before the report.
+bench_rc=0
 (
   ulimit -v "${MEM_KIB:-8388608}"
   "$build_dir/ltlf-ek-bench" --families="$families" --subjects="$subjects" \
     --n-min=1 --n-max="${N_MAX:-6}" --repeat=5 --timeout=20 \
     --budget="${BUDGET:-4000000000}" --ltlfsynt="$ltlfsynt" --out="$json"
-)
+) || bench_rc=$?
+if [[ $bench_rc -ne 0 && ! -s "$json" ]]; then
+  echo "run-sweep: ltlf-ek-bench exited $bench_rc without writing $json" >&2
+  exit "$bench_rc"
+fi
 python3 "$repo/scripts/sweep_report.py" "$json" > "$out_dir/report.md"
 echo "sweep: $json"
 echo "report: $out_dir/report.md"
+if [[ $bench_rc -ne 0 ]]; then
+  echo "run-sweep: FINDING: ltlf-ek-bench exited $bench_rc; read $out_dir/report.md" >&2
+  exit "$bench_rc"
+fi
