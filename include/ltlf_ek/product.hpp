@@ -57,7 +57,8 @@ class LetterAlphabet {
  public:
   // Registers every AP of `vars` on `registrar` in fixed block order:
   // input_free, input_known, output_free, output_known --- each block in
-  // std::set (lexicographic) order.
+  // std::set (lexicographic) order.  Throws std::length_error when the
+  // universe has >= 64 variables (2^n letters would overflow std::size_t).
   LetterAlphabet(const VariablePartition& vars,
                  const spot::twa_graph_ptr& registrar);
 

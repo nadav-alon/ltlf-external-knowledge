@@ -3,8 +3,6 @@
 #include <cassert>
 #include <cstddef>
 #include <limits>
-#include <stdexcept>
-#include <string>
 #include <map>
 #include <queue>
 #include <set>
@@ -24,7 +22,8 @@ namespace {
 // order --- the accepted exponential \Sigma of alg:dfa_product (symbolic
 // build deferred).  File-local: LetterAlphabet owns the ordering, so callers
 // go through it, never this helper directly (absorbs the former public
-// all_letters, docs/prd/architecture-cleanup.md).
+// all_letters, docs/prd/architecture-cleanup.md).  Throws std::length_error
+// when io_vars.size() >= 64 (2^n would overflow std::size_t).
 std::vector<bdd> all_letters(const std::vector<int>& io_vars) {
   const std::size_t n = io_vars.size();
   if (n >= std::numeric_limits<std::size_t>::digits)

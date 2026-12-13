@@ -647,9 +647,9 @@ TEST(SlipperyWorldLtlfsyntRace, ReportsZeroVerdictMismatchesForBothArmsAtNEquals
       << "]";
 }
 
-// #426: slippery-onehot n = 5 has 69 IO variables, past the width of
-// std::size_t, so the letter enumeration used to wrap and return a wrong
-// UNREALIZABLE. It must throw instead.
+// slippery-onehot n = 5 has 69 IO variables, past the width of std::size_t.
+// A universe wider than std::size_t must make NfaProduct throw, never return
+// a verdict.
 TEST(SlipperyWorldLetterOverflow, NfaProductThrowsOnOnehotFiveInsteadOfAVerdict) {
 #ifndef MONA_FOUND
   GTEST_SKIP() << "mona not found; NfaProduct needs it via ltlf_to_nfa";
@@ -657,6 +657,12 @@ TEST(SlipperyWorldLetterOverflow, NfaProductThrowsOnOnehotFiveInsteadOfAVerdict)
   const BenchCase c =
       FamilyNamed("slippery-onehot").instantiate(Params(5, true));
   ltlf_ek::NfaProduct method;
-  EXPECT_THROW(method.synthesize(c.phi, c.vars, c.t_in, c.t_out),
-               std::length_error);
+  try {
+    method.synthesize(c.phi, c.vars, c.t_in, c.t_out);
+    FAIL() << "expected std::length_error";
+  } catch (const std::length_error& e) {
+    EXPECT_NE(std::string(e.what()).find("LetterAlphabet: 2^69"),
+              std::string::npos)
+        << e.what();
+  }
 }

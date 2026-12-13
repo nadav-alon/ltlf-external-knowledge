@@ -264,9 +264,7 @@ TEST(NfaToDfa, AcceptingDeadEndGetsDefensiveBddfalseSelfLoopCarryingFinalMark) {
   (void)a;
 }
 
-}  // namespace
-
-TEST(NfaToDfaGuard, SixtyFourApsThrowLengthErrorNamingTheCount) {
+TEST(NfaToDfa, SixtyFourApsThrowLengthErrorNamingTheCount) {
   spot::bdd_dict_ptr dict = spot::make_bdd_dict();
   spot::twa_graph_ptr n = spot::make_twa_graph(dict);
   for (int i = 0; i < 64; ++i) n->register_ap("p" + std::to_string(i));
@@ -280,3 +278,5 @@ TEST(NfaToDfaGuard, SixtyFourApsThrowLengthErrorNamingTheCount) {
         << e.what();
   }
 }
+
+}  // namespace
