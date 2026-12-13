@@ -69,7 +69,7 @@ part="part-${SLURM_ARRAY_TASK_ID}.json"
 # The bench refuses an --out outside the repository (/src in the image), so the
 # part directory is bound under it.
 inner="ulimit -v ${MEM_KIB:-8388608}; export TMPDIR=\$(mktemp -d);
-exec /src/build/ltlf-ek-bench --families=$families --subjects=$subjects \
+/src/build/ltlf-ek-bench --families=$families --subjects=$subjects \
   --n-min=1 --n-max=${N_MAX:-6} --repeat=5 --timeout=20 --budget=4000000000 \
   --ltlfsynt=\$(readlink -f /usr/local/bin/ltlfsynt) --out=/src/sweep-out/$part"
 
@@ -88,5 +88,18 @@ mkdir -p "$out_dir"
 # The gold6130 tag is a label, not hardware proof: record what actually ran.
 hostname
 lscpu
-"${cmd[@]}"
+# Exit 3 (a verdict finding), or any status with the part written, is a finished
+# sweep: keep the part and end the task with the bench's status so the finding
+# is loud. No part means the sweep did not finish.
+rm -f -- "$out_dir/$part"
+bench_rc=0
+"${cmd[@]}" || bench_rc=$?
+if [[ $bench_rc -ne 0 && ! -s "$out_dir/$part" ]]; then
+  echo "sweep.sbatch: bench exited $bench_rc without writing $part" >&2
+  exit "$bench_rc"
+fi
 echo "part: $out_dir/$part"
+if [[ $bench_rc -ne 0 ]]; then
+  echo "sweep.sbatch: FINDING: bench exited $bench_rc; the part is complete" >&2
+  exit "$bench_rc"
+fi
