@@ -34,6 +34,11 @@ class MergeSweep(unittest.TestCase):
         self.assertEqual(m["provenance"]["failed_mem_count"], 3)
         self.assertEqual(m["provenance"]["failed_fail_count"], 9)
 
+    def test_parts_omitting_failed_counts_count_as_zero(self):
+        m = ms.merge([part("a"), part("b", failed_mem_count=2)])
+        self.assertEqual(m["provenance"]["failed_mem_count"], 2)
+        self.assertEqual(m["provenance"]["failed_fail_count"], 0)
+
     def test_parts_with_n_min_one_and_n_equals_one_rows_merge(self):
         a, b = part("a", n_min=1), part("hidden-counter", n_min=1)
         b["timings"] = [{"family": "hidden-counter", "n": 1}]
