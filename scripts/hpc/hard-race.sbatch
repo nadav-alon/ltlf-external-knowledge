@@ -5,8 +5,8 @@
 #   sbatch --exclude=... hard-race.sbatch
 #
 # Task i races the i-th instance of hard_race.instances() (tests/data/hard-instances, 71 of
-# them) under every arm, with hard_race.py's defaults: 120 s per cell, 8 GiB per process
-# (its own ulimit -v). Each task times all arms of its instance itself, so a speedup never
+# them) under every arm, EK_REPEAT times (default 3) interleaved, with hard_race.py's defaults:
+# 120 s per cell, 8 GiB per process (its own ulimit -v). Each task times all arms of its instance itself, so a speedup never
 # crosses nodes. Placement, CPUs and memory are sweep.sbatch's: unpinned on gold6130, two
 # CPUs (one physical core), --mem=16G above the 8 GiB per-process cap. hard_race.py exits
 # 1 on a verdict mismatch or a fixed failure; the task still succeeds when its part is
@@ -15,6 +15,7 @@
 # Environment:
 #   EK_IMAGE   the .sif (default ~/ltlf-ek.sif)
 #   EK_OUT     where the parts land (default ~/ek-hard-race/<array job id>)
+#   EK_REPEAT  repetitions per cell, hard_race.py --repeat (default 3)
 #   EK_DRY_RUN print the race command instead of running it
 #
 #SBATCH --job-name=ek-hard-race
@@ -35,6 +36,7 @@ task="${SLURM_ARRAY_TASK_ID:?run under sbatch --array}"
 image="${EK_IMAGE:-$HOME/ltlf-ek.sif}"
 out_dir="${EK_OUT:-$HOME/ek-hard-race/${SLURM_ARRAY_JOB_ID:-local}}"
 part="part-$task.json"
+repeat="${EK_REPEAT:-3}"
 
 # The instance's name picks --family and, for a sized one, --n-min = --n-max = n.
 inner="set -euo pipefail; export TMPDIR=\$(mktemp -d); cd /src/scripts
@@ -47,7 +49,7 @@ print(fam, \"\" if n is None else n)')
 echo \"instance \$family\${n:+-\$n}, commit \$(git -C /src rev-parse HEAD)\"
 rc=0
 python3 hard_race.py --build /src/build --ltlfsynt \$(readlink -f /usr/local/bin/ltlfsynt) \
-  --family \"\$family\" \${n:+--n-min \$n --n-max \$n} --out /out/$part || rc=\$?
+  --family \"\$family\" \${n:+--n-min \$n --n-max \$n} --repeat $repeat --out /out/$part || rc=\$?
 echo \"hard_race.py exit \$rc\"
 test -s /out/$part"
 
