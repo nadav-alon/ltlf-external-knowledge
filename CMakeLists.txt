@@ -234,6 +234,13 @@ if(LTLF_EK_BUILD_TESTS)
     "LTLF_EK_BENCH_BINARY=\"$<TARGET_FILE:ltlf-ek-bench>\""
     "LTLF_EK_REPO_ROOT=\"${CMAKE_CURRENT_SOURCE_DIR}\"")
 
+  # tests/mona_dfa_test.cpp's fake `mona` execs this helper: it prints through
+  # stdio and aborts, which is what pins run_mona's `stdbuf -o0`.
+  add_executable(mona_abort_helper tests/helpers/mona_abort_helper.cpp)
+  add_dependencies(unit_tests mona_abort_helper)
+  target_compile_definitions(unit_tests PRIVATE
+    "LTLF_EK_MONA_ABORT_HELPER=\"$<TARGET_FILE:mona_abort_helper>\"")
+
   include(GoogleTest)
   gtest_discover_tests(unit_tests)
   add_test(NAME sweep_report_py

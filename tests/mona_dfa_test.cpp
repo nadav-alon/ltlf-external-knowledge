@@ -1,3 +1,8 @@
+#include <sys/stat.h>
+#include <unistd.h>
+
+#include <cstdio>
+#include <cstdlib>
 #include <fstream>
 #include <set>
 #include <sstream>
@@ -10,6 +15,7 @@
 #include <spot/twaalgos/isdet.hh>
 
 #include "ltlf_ek/detail/mona_dfa.hpp"
+#include "ltlf_ek/detail/util.hpp"
 
 // P1 unit/structural tests for docs/prd/ltlf-to-nfa.md's MONA subprocess +
 // DFA parser (glossary: "Reverse-language DFA (PastLtlfToDfa)", internal
@@ -74,28 +80,54 @@ TEST_F(MonaDfaTest, RunMonaThrowsOnUnparseableMonaSource) {
               std::runtime_error);
 }
 
+// Restores PATH and removes the fake-`mona` directory on any exit path.
+class FakeMonaOnPath {
+ public:
+  FakeMonaOnPath() {
+    dir_ = ltlf_ek::detail::temp_template("ltlf_ek_fake_mona");
+    EXPECT_NE(mkdtemp(dir_.data()), nullptr) << "mkdtemp failed";
+    const char* old = std::getenv("PATH");
+    had_path_ = old != nullptr;
+    if (had_path_) old_path_ = old;
+    setenv("PATH", (dir_ + (had_path_ ? ":" + old_path_ : "")).c_str(), 1);
+  }
+  ~FakeMonaOnPath() {
+    if (had_path_)
+      setenv("PATH", old_path_.c_str(), 1);
+    else
+      unsetenv("PATH");
+    std::remove((dir_ + "/mona").c_str());
+    rmdir(dir_.c_str());
+  }
+  FakeMonaOnPath(const FakeMonaOnPath&) = delete;
+  FakeMonaOnPath& operator=(const FakeMonaOnPath&) = delete;
+  const std::string& dir() const { return dir_; }
+
+ private:
+  std::string dir_, old_path_;
+  bool had_path_ = false;
+};
+
 // MONA prints its real diagnostic to stdout and then aborts; the thrown
-// message must carry it. A fake `mona` on PATH stands in for the abort.
+// message must carry it. A fake `mona` on PATH stands in for the abort: it
+// execs a compiled helper that writes through stdio and aborts, so the
+// diagnostic survives only if run_mona keeps stdout unbuffered. (The ticket's
+// preferred real input, the co-generated n = 6 encoding, takes ~30 s to fail,
+// not "a few seconds"; see the PR body.)
 TEST_F(MonaDfaTest, RunMonaKeepsStdoutDiagnosticWhenMonaAborts) {
-  const std::string dir = std::string(::testing::TempDir()) + "fake_mona_bin";
-  ASSERT_EQ(std::system(("mkdir -p '" + dir + "'").c_str()), 0);
-  const std::string script = dir + "/mona";
+  FakeMonaOnPath fake;
+  const std::string script = fake.dir() + "/mona";
   {
     std::ofstream f(script);
-    f << "#!/bin/sh\necho 'bdd.c:1283: failed invariant'\n"
-         "echo 'to stderr' >&2\nkill -ABRT $$\n";
+    f << "#!/bin/sh\nexec '" << LTLF_EK_MONA_ABORT_HELPER << "' \"$@\"\n";
   }
-  ASSERT_EQ(std::system(("chmod +x '" + script + "'").c_str()), 0);
-  const std::string old_path = std::getenv("PATH");
-  setenv("PATH", (dir + ":" + old_path).c_str(), 1);
+  ASSERT_EQ(chmod(script.c_str(), 0755), 0);
   std::string what;
   try {
     run_mona("ex1 x: x = x;");
   } catch (const std::runtime_error& e) {
     what = e.what();
   }
-  setenv("PATH", old_path.c_str(), 1);
-  std::remove(script.c_str());
   EXPECT_NE(what.find("failed invariant"), std::string::npos) << what;
   EXPECT_NE(what.find("to stderr"), std::string::npos) << what;
 }

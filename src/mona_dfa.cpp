@@ -86,20 +86,28 @@ std::string run_mona(const std::string& m2l_str_source) {
   std::ostringstream cmd;
   // stdbuf -o0 keeps MONA's stdout from dying in its buffer when it aborts;
   // without stdbuf the command is plain `mona`.
-  cmd << "if command -v stdbuf >/dev/null 2>&1; then run() { stdbuf -o0 \"$@\"; };"
-         " else run() { \"$@\"; }; fi; run mona -q -w -n " << ShellQuote(source_file.path()) << " >"
+  static const bool have_stdbuf =
+      std::system("command -v stdbuf >/dev/null 2>&1") == 0;
+  cmd << (have_stdbuf ? "stdbuf -o0 " : "") << "mona -q -w -n "
+      << ShellQuote(source_file.path()) << " >"
       << ShellQuote(out_capture.path()) << " 2>"
       << ShellQuote(err_capture.path());
   const int rc = std::system(cmd.str().c_str());
   const int exit_code = WIFEXITED(rc) ? WEXITSTATUS(rc) : -1;
 
-  if (exit_code != 0)
+  if (exit_code != 0) {
+    // `sh` reports a child killed by signal N as exit 128 + N (134 = SIGABRT).
+    const std::string signal_hint =
+        exit_code > 128 ? " (likely signal " + std::to_string(exit_code - 128) +
+                              ", e.g. an abort)"
+                        : "";
     throw std::runtime_error("mona_dfa: `mona` exited " +
-                             std::to_string(exit_code) +
+                             std::to_string(exit_code) + signal_hint +
                              "; stderr: " + ReadFile(err_capture.path()) +
                              "; stdout (tail): " +
                              Tail(ReadFile(out_capture.path()),
                                   kMonaStdoutTailBytes));
+  }
 
   const std::string out = ReadFile(out_capture.path());
   if (out.empty())
