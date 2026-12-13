@@ -153,6 +153,37 @@ class HardRace(unittest.TestCase):
         self.assertEqual((timed_out["status"], timed_out["wall_s_median"], timed_out["wall_s"]), ("timeout", None, 60.5))
         self.assertEqual(hr.unstable_cells([dict(mixed, instance="a")]), ["a:nk"])
 
+    def test_model_check_runs_once_per_fixed_cell_not_per_repetition(self):
+        seen = []
+
+        def fake_round(name, specs, build, ltlfsynt, timeout, unverified):
+            seen.append(set(unverified))
+            fixed = dict(cell(name, "ek-compact-fixed", "REALIZABLE"), wall_s=1.0)
+            if "ek-compact-fixed" in unverified:
+                fixed.update(controller="verified", verify_s=0.5)
+            return [fixed]
+        real, hr.race_round = hr.race_round, fake_round
+        try:
+            got = hr.race_instance("shift-3", "", "", "", 60, 3)
+        finally:
+            hr.race_round = real
+        self.assertEqual([("ek-compact-fixed" in u) for u in seen], [True, False, False])
+        self.assertEqual((got[0]["controller"], got[0]["verify_s"]), ("verified", 0.5))
+        self.assertEqual(sum("verify_s" in r for r in got[0]["repetitions"]), 1)
+
+    def test_verified_cell_skips_the_model_check_when_told_to(self):
+        calls = []
+
+        def fake_run(cmd, timeout):
+            calls.append(cmd)
+            return 0, "", 1.0
+        real, hr.run = hr.run, fake_run
+        try:
+            got = hr.verified_cell("ek-compact-fixed", "synth", "F a", [], 60, verify=False)
+        finally:
+            hr.run = real
+        self.assertEqual((len(calls), "controller" in got), (1, False))
+
     def small_race(self):
         with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as d:
             for inst in (hi.mux(4), hi.mux(6), hi.shift(3)):

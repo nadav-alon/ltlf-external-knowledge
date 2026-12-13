@@ -16,13 +16,20 @@ Tout sets `out` false for select values >= n, where the formula leaves it free: 
                the same two, with --fix-dependent-outputs (experimental; a negative result: no
                >=2x speedup over both NK and ltlfsynt on the hard families, see
                docs/runs/2026-11-14-full-hard-race.md): the known outputs leave the controller's
-               choice. A fixed cell that finishes REALIZABLE is run again with
+               choice. A fixed cell that finishes REALIZABLE is run again, once per cell (on its first finished repetition), with
                --model-check, which verifies its controller against the formula (verify_s). An
                unsafe controller makes the cell an error; an unverifiable one (the verifier ran out
                of time or memory, or exited otherwise than SAFE or UNSAFE; recorded in verify_limit)
                leaves the cell ok but its instance unchecked unless a baseline verdict agrees. A fixed
                cell that finishes takes its instance into the bar (below), and a verdict that differs
                from NK's or ltlfsynt's fails the run.
+
+--repeat N (default 3) runs every arm of an instance once before the next repetition starts, so a load
+spike on a shared node reaches every arm alike. A cell keeps each repetition under `repetitions` and
+reports `wall_s_median`, `wall_s_min`, `wall_s_max` over the finished ones; its `wall_s` is the median, and
+the bar's speedups use it (the evidence adds `speedup_geomean_range`). A cell whose repetitions disagree on
+verdict or mix finished with timed-out or errored is `unstable`: listed in `unstable_cells`, named on
+stderr, and a non-zero exit like a verdict mismatch.
 
 ltlf-ek-synth runs --otf-mtdfa-product --otf-solve --simplify-formula --realizable in every EK and
 NK cell; --realizable only suppresses printing the controller, which is still built. A
@@ -113,10 +120,11 @@ def verification(rc, out):
     return "unsafe" if out.startswith("UNSAFE") else "unverifiable"
 
 
-def verified_cell(arm, synth, formula, args, timeout):
-    """A fixed arm: the timed synthesis, then (on REALIZABLE) a --model-check of its controller under the same timeout."""
+def verified_cell(arm, synth, formula, args, timeout, verify=True):
+    """A fixed arm: the timed synthesis, then (on REALIZABLE, and when `verify`) a --model-check of its
+    controller under the same timeout."""
     got = synth_cell(arm, synth, formula, args, timeout, [FIX_FLAG])
-    if got["status"] != "ok" or got["verdict"] != "REALIZABLE":
+    if not verify or got["status"] != "ok" or got["verdict"] != "REALIZABLE":
         return got
     flags = [f for f in SYNTH_FLAGS if f != "--realizable"] + [FIX_FLAG, "--model-check"]
     rc, out, verify = run([synth, *flags, "--formula", formula, *args], timeout)
@@ -140,7 +148,7 @@ def ltlfsynt_cell(ltlfsynt, formula, part, timeout):
     return cell("ltlfsynt", "error", wall, rc=rc)
 
 
-def derived_cell(build, formula, part_path, scratch, timeout):
+def derived_cell(build, formula, part_path, scratch, timeout, unverified=()):
     emitted, tout = os.path.join(scratch, "derived.part"), os.path.join(scratch, "derived.tout")
     rc, out, extract = run([os.path.join(build, "ltlf-ek-deps"), "--direction", "out", "--formula", formula,
                             "--part-file", part_path, "--emit-part", emitted, "--transducer", tout], timeout)
@@ -154,24 +162,25 @@ def derived_cell(build, formula, part_path, scratch, timeout):
     args = ["--part-file", emitted, "--known-output-transducer", tout]
     cells = []
     for arm, make in (("ek-derived", synth_cell), ("ek-derived-fixed", verified_cell)):
-        synthed = make(arm, synth, formula, args, max(timeout - extract, 1))
+        more = {"verify": arm in unverified} if make is verified_cell else {}
+        synthed = make(arm, synth, formula, args, max(timeout - extract, 1), **more)
         synthed.update(extract_s=extract, synth_s=synthed["wall_s"], wall_s=extract + synthed["wall_s"])
         cells.append(synthed)
     return cells
 
 
-def compact_cell(build, formula, part, tout_path, scratch, timeout):
+def compact_cell(build, formula, part, tout_path, scratch, timeout, unverified=()):
     known = os.path.join(scratch, "compact.part")
     with open(known, "w") as f:
         f.write(hard_instances.part_text(part["input_free"], part["output_free"], known=part["output_free"]))
     synth = os.path.join(build, "ltlf-ek-synth")
     args = ["--part-file", known, "--known-output-transducer", tout_path]
     return [synth_cell("ek-compact", synth, formula, args, timeout),
-            verified_cell("ek-compact-fixed", synth, formula, args, timeout)]
+            verified_cell("ek-compact-fixed", synth, formula, args, timeout, "ek-compact-fixed" in unverified)]
 
 
-def race_round(name, specs, build, ltlfsynt, timeout):
-    """Every arm of one instance, once."""
+def race_round(name, specs, build, ltlfsynt, timeout, unverified=()):
+    """Every arm of one instance, once; only the fixed arms in `unverified` get their controller verified."""
     base = os.path.join(specs, name)
     with open(base + ".ltlf") as f:
         formula = f.read().strip()
@@ -180,9 +189,9 @@ def race_round(name, specs, build, ltlfsynt, timeout):
     cells = [synth_cell("nk", synth, formula, ["--part-file", base + ".part"], timeout),
              ltlfsynt_cell(ltlfsynt, formula, part, timeout)]
     with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as scratch:
-        cells += derived_cell(build, formula, base + ".part", scratch, timeout)
+        cells += derived_cell(build, formula, base + ".part", scratch, timeout, unverified)
         if os.path.exists(base + ".tout"):
-            cells += compact_cell(build, formula, part, base + ".tout", scratch, timeout)
+            cells += compact_cell(build, formula, part, base + ".tout", scratch, timeout, unverified)
     return cells
 
 
@@ -203,7 +212,8 @@ def aggregate(reps):
     verdicts = {r["verdict"] for r in finished}
     first = finished[0] if finished else reps[0]
     status = "error" if "error" in statuses else first["status"]
-    got = dict(first, status=status, repetitions=[{k: v for k, v in r.items() if k != "arm"} for r in reps],
+    checked = next((r for r in reps if "controller" in r), {})
+    got = dict(first, **{k: v for k, v in checked.items() if k in ("controller", "verify_s", "verify_limit")}, status=status, repetitions=[{k: v for k, v in r.items() if k != "arm"} for r in reps],
                **spread([r["wall_s"] for r in finished]))
     got["wall_s"] = got["wall_s_median"] if finished else statistics.median(r["wall_s"] for r in reps)
     if len(verdicts) > 1:
@@ -218,9 +228,12 @@ def race_instance(name, specs, build, ltlfsynt, timeout, repeat=1):
     reaches every arm alike; each arm's repetitions then make one cell."""
     family, n = instance_key(name)
     by_arm = {}
+    unverified = {"ek-derived-fixed", "ek-compact-fixed"}  # --model-check once per fixed cell
     for _ in range(repeat):
-        for c in race_round(name, specs, build, ltlfsynt, timeout):
+        for c in race_round(name, specs, build, ltlfsynt, timeout, unverified):
             by_arm.setdefault(c["arm"], []).append(c)
+            if "controller" in c:
+                unverified.discard(c["arm"])
     return [dict(aggregate(reps), instance=name, family=family, n=n) for reps in by_arm.values()]
 
 
