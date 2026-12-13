@@ -146,7 +146,7 @@ All arms agree on every verdict where they finish, and every controller we could
 \centering
 \small
 \caption{Output dependencies: wall time in seconds, at the sizes that have a knowledge arm.
-``timeout'' means over 120\,s; --- means the arm does not exist at that size; $^\dagger$ means the controller could not be verified (the verifier ran out of memory).}\label{tab:outdep-results}
+``timeout'' means over 120\,s; --- means the arm does not exist at that size; $^\dagger$ means the controller could not be verified (the verifier ran out of memory). One repetition on shared nodes.}\label{tab:outdep-results}
 \begin{tabular}{lcccccc}
 \toprule
 Instance & no-knowledge & \tool{ltlfsynt} & derived & compact & derived-fixed & compact-fixed \\
@@ -164,7 +164,7 @@ Instance & no-knowledge & \tool{ltlfsynt} & derived & compact & derived-fixed & 
 \subsubsection{Against the No-Knowledge Product}
 
 $\Tout$ on its own makes our method slower: \emph{derived} and \emph{compact} both lose to the no-knowledge product.
-Only the fixed arms are faster: \emph{compact-fixed} is $8\times$ faster on \texttt{mux}-16 and $1.74\times$ on \texttt{shift}-20.
+Only the fixed arms are faster: \emph{compact-fixed} is $8\times$ faster on \texttt{mux}-16 (one repetition), and faster than NK on \texttt{shift}-20 but under the $2\times$ bar, measured once on shared nodes.
 
 \subsubsection{Against \tool{ltlfsynt}}
 On every instance where \tool{ltlfsynt} finishes, it is faster than our method, even with fixed outputs.
@@ -179,7 +179,7 @@ On \texttt{co-generated} it is the other way around: the knowledge makes the pro
 \textbf{Output-dependency knowledge misses its speed-up bar on the hard families.}
 The bar, set before the run, was a speed-up of at least $2\times$ over both the no-knowledge run (NK) and \tool{ltlfsynt} on at least one hard family (here mux and shift, each raced at growing sizes), with no verdict mismatch; the full hard-instance race, which times every arm on every size, does not meet it.
 On mux, \tool{ltlfsynt} solves every size from 16 to 64 in at most $0.04$\,s, so no knowledge arm can win.
-On shift, the best checked speed-up of the \tool{--fix-dependent-outputs} arm (compact knowledge, \tool{compact-fixed}) is $1.74\times$ over NK, at shift-20, where \tool{ltlfsynt} times out, against the $2\times$ bar; \tool{compact-fixed} times out from shift-22 up, and every other arm finishes at most shift-20.
+On shift, the best checked speed-up of the \tool{--fix-dependent-outputs} arm (compact knowledge, \tool{compact-fixed}) over NK, at shift-20, where \tool{ltlfsynt} times out, stays under the $2\times$ bar, from one repetition on shared nodes; \tool{compact-fixed} times out from shift-22 up, and every other arm finishes at most shift-20.
 There are $0$ verdict mismatches.
 This race is a separate run from the main sweep of \cref{sec:benchmarks}: it ran on the HPC on 2026-11-14 (ten nodes, \texttt{cn01}, \texttt{cn02}, \texttt{cn11} and \texttt{cn13}--\texttt{cn19}, Intel Xeon Gold 6130 at 2.10\,GHz), from a Release build at commit \texttt{021a915}, with Spot 2.15.1, one repetition and a 120\,s timeout per cell; the committed run is \texttt{docs/runs/2026-11-14-full-hard-race.json}.
 
