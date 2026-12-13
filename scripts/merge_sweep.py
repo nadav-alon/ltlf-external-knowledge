@@ -6,7 +6,8 @@
 Each part is one ltlf-ek-bench invocation over a subset of the families. The
 row lists (timings, structural, ltlfsynt, and any other top-level list) are
 concatenated; the provenance of the first part stands, with the family list
-unioned, stopped_early OR-ed, verdict_mismatch_count summed and
+unioned, stopped_early OR-ed, verdict_mismatch_count, failed_mem_count and
+failed_fail_count summed and
 sweep_wall_seconds the sum of the parts. Parts may come from different hostnames of one CPU model: the merged
 provenance lists every hostname under "machines" (each task times EK and
 ltlfsynt itself, so a cell's speedup never crosses nodes). Parts that disagree
@@ -68,6 +69,8 @@ def merge(parts, expect_families=None):
                          f"expected {sorted(expect_families)}")
     prov["stopped_early"] = any(p["provenance"]["stopped_early"] for p in parts)
     prov["verdict_mismatch_count"] = sum(p["provenance"]["verdict_mismatch_count"] for p in parts)
+    for key in ("failed_mem_count", "failed_fail_count"):
+        prov[key] = sum(p["provenance"].get(key, 0) for p in parts)
     prov["sweep_wall_seconds"] = sum(p["provenance"].get("sweep_wall_seconds", 0) for p in parts)
     merged = {"provenance": prov}
     for part in parts:
