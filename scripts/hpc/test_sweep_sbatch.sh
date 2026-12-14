@@ -32,7 +32,7 @@ for d in --constraint=gold6130 '--exclude=cn[31-44],gpu[1-4],gpu[6-8]' --mem=16G
 done
 # The cluster rejects every form of --exclusive at submission.
 grep -q -- '^#SBATCH --exclusive' "$here/sweep.sbatch" && { echo "sweep.sbatch asks for --exclusive, which the cluster refuses"; exit 1; }
-run_at="$(grep -n '^"${cmd\[@\]}"$' "$here/sweep.sbatch" | cut -d: -f1)"
+run_at="$(grep -n '^"${cmd\[@\]}" ||' "$here/sweep.sbatch" | cut -d: -f1)"
 for tool in hostname lscpu; do
   at="$(grep -n "^$tool$" "$here/sweep.sbatch" | cut -d: -f1)"
   [[ -n "$at" && "$at" -lt "$run_at" ]] || { echo "sweep.sbatch does not log $tool before the bench"; exit 1; }
@@ -46,4 +46,29 @@ done
 if grep -qE '^#SBATCH[[:space:]]+(-w|--nodelist)' "$here/sweep.sbatch"; then
   echo "sweep.sbatch pins a node"; exit 1
 fi
+# A bench exiting 3 with its part written is a finished sweep: the task
+# keeps the part and ends 0 (COMPLETED); any other status or no part aborts.
+work="$(mktemp -d "${TMPDIR:-/tmp}/ek_sweep_sbatch.XXXXXX")"
+trap 'rm -rf "$work"' EXIT
+mkdir "$work/bin"
+printf '#!/bin/sh\nexit 0\n' > "$work/bin/scontrol"
+printf '#!/bin/sh\nexit 0\n' > "$work/bin/lscpu"
+# The apptainer stub stands in for the bench: writes the part when WRITE=1, exits RC.
+printf '#!/bin/sh\n[ "$STUB_WRITE" = 1 ] && echo "{}" > "$STUB_OUT/part-0.json.new"\nexit "$STUB_RC"\n' > "$work/bin/apptainer"
+chmod +x "$work/bin/"*
+run_task() {
+  rc=0
+  rm -f "$work/part-0.json"
+  PATH="$work/bin:$PATH" SLURMD_NODENAME=n SLURM_ARRAY_TASK_ID=0 EK_OUT="$work" \
+    STUB_OUT="$work" STUB_RC="$1" STUB_WRITE="$2" "$here/sweep.sbatch" > "$work/log" 2>&1 || rc=$?
+}
+run_task 3 1
+[[ $rc -eq 0 && -s "$work/part-0.json" ]] || { echo "exit 3 with a part: rc=$rc"; cat "$work/log"; exit 1; }
+grep -q FINDING "$work/log" || { echo "exit 3 not recorded as a finding"; exit 1; }
+run_task 4 1
+[[ $rc -eq 4 && ! -e "$work/part-0.json" ]] || { echo "exit 4 with a part: rc=$rc"; exit 1; }
+run_task 1 0
+[[ $rc -eq 1 ]] && ! grep -q FINDING "$work/log" || { echo "no part: rc=$rc, want a plain failure"; exit 1; }
+run_task 0 1
+[[ $rc -eq 0 ]] || { echo "clean task: rc=$rc"; exit 1; }
 echo ok
