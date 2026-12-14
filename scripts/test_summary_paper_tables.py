@@ -138,6 +138,11 @@ class Rq1(unittest.TestCase):
         self.assertEqual(spt.flagged_verdicts(s), {"zeta": (1, 1)})
         self.assertEqual(spt.rq1(s), before)
         self.assertEqual(spt.flagged_verdicts(hpc_sweep()), {})
+        s["cross_method_disagreements"] = [{"family": "zeta", "n": 2, "realizable": True,
+                                            "realizable_by": ["a"], "unrealizable_by": ["b"]}]
+        self.assertEqual(spt.cross_method_disagreements(s), {"zeta": 1})
+        self.assertEqual(spt.rq1(s), before)
+        self.assertEqual(spt.cross_method_disagreements(hpc_sweep()), {})
 
     def test_rq1_last_column_is_headed_by_what_it_counts(self):
         s = hpc_sweep(timings=[timing("zeta", 2, True, K, 1e6, 1e6)])
