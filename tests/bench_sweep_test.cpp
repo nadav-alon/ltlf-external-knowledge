@@ -386,7 +386,8 @@ TEST(BenchSweepVerdicts, AFailedCellCarriesNoVerdictAndIsNotAMismatch) {
   const SweepRun r = RunSweepWithEnv(
       "bench_verdict_failed", "LTLF_EK_BENCH_FAULT_INJECT=exit1",
       kTwoPolarities + "--subjects=dfa-product --repeat=1");
-  EXPECT_EQ(r.exit_code, 0) << r.stderr_text;
+  EXPECT_EQ(r.exit_code, 1) << r.stderr_text;  // a failed cell fails the run
   EXPECT_NE(r.json.find("\"verdicts\":[]"), std::string::npos);
-  EXPECT_NE(r.json.find("FAILED_exit_1"), std::string::npos);
+  EXPECT_NE(r.stderr_text.find("FAILED_fail"), std::string::npos);
+  EXPECT_NE(r.stderr_text.find("exit_1"), std::string::npos);
 }

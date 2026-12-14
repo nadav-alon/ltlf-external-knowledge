@@ -1722,8 +1722,6 @@ int main(int argc, char** argv) {
       }
     }
 
-    // A `fail` (full or partial) fails the run; `mem` alone does not.
-    if (failed_fail_count > 0) return 1;
     // A verdict finding is a theory finding, not a crash: the sweep above ran
     // to its end and the report is written; only the exit code says so.
     if (mismatch_count + declared_mismatch_count + repetition_disagreement_count > 0 ||
@@ -1737,7 +1735,8 @@ int main(int argc, char** argv) {
                 << " cell(s) with disagreeing repetitions\n";
       return kExitVerdictFinding;
     }
-    return 0;
+    // A `fail` (full or partial) fails the run; `mem` alone does not.
+    return failed_fail_count > 0 ? 1 : 0;
   } catch (const UsageError& e) {
     std::cerr << "usage error: " << e.what() << "\n";
     return 2;
