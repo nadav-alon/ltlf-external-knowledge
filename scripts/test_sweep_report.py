@@ -40,6 +40,35 @@ def sweep(timings=(), structural_rows=(), ltlfsynt=()):
 EK = sr.EK_SUBJECT
 
 
+def vrow(subject, verdict, declared="REALIZABLE", **flags):
+    return dict({"family": "f", "n": 3, "realizable": True, "subject": subject, "verdict": verdict,
+                 "declared_verdict": declared, "declared_mismatch": False, "repetition_disagreement": False}, **flags)
+
+
+class VerdictFlags(unittest.TestCase):
+    def test_a_sweep_without_verdicts_adds_no_lines(self):
+        self.assertEqual(sr.verdict_lines(sweep()), [])
+        self.assertNotIn("subject verdicts", sr.render(sweep()))
+
+    def test_counts_and_flagged_rows_are_listed_and_clean_rows_are_not(self):
+        s = sweep()
+        s["provenance"].update(declared_verdict_mismatch_count=1, cross_method_disagreement_count=1,
+                               repetition_disagreement_count=1)
+        s["verdicts"] = [vrow("good", "REALIZABLE"),
+                         vrow("bad", "UNREALIZABLE", declared_mismatch=True),
+                         vrow("flaky", None, repetition_disagreement=True)]
+        s["cross_method_disagreements"] = [{"family": "f", "n": 3, "realizable": True,
+                                            "realizable_by": ["a"], "unrealizable_by": ["b"]}]
+        text = sr.render(s)
+        self.assertIn("- subject verdicts differing from the declared verdict: 1", text)
+        self.assertIn("- subject verdicts cross-method disagreements: 1", text)
+        self.assertIn("- subject verdicts repetition disagreements: 1", text)
+        self.assertIn("`bad`: verdict UNREALIZABLE, declared REALIZABLE; differs from declared", text)
+        self.assertIn("`flaky`: verdict none, declared REALIZABLE; repetitions disagree", text)
+        self.assertIn("realizable by a; unrealizable by b", text)
+        self.assertNotIn("`good`", text)
+
+
 class Markers(unittest.TestCase):
     def marker(self, stage, **kw):
         return sr.row_marker(dict(timing("f", 1, True, EK, 0, None, stage=stage), **kw))
