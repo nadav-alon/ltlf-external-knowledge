@@ -1456,6 +1456,24 @@ states](#minimized-product-states), the *minimized nk-product ratio*.
   `std::optional<bool>`.
 - **Do not call it:** ltlfsynt internal time, which comes from stderr.
 
+### Subject verdict
+- **`main.tex`:** none (implementation-only: a benchmark quantity).
+- **Definition:** whether a sweep subject found its instance realizable: `synthesize` returned a
+  controller. Missing for a subject that skipped, timed out or failed. The sweep checks it against
+  the family's declared verdict, against every other finished method's on the same instance
+  (`dfa-product-unpruned` excluded: it ignores the knowledge and decides a different game, so its
+  verdict is recorded, never compared) and against the cell's other repetitions; a disagreement is
+  recorded in the report, printed on stderr and ends the run with exit status 3.
+- **C++:** `kVerdictMetric` (`"verdict_realizable"`, `include/ltlf_ek/bench_suite.hpp`), the row a
+  subject reports it under; the report's `verdicts` array, whose entries carry `declared_verdict`,
+  `declared_mismatch` (the verdict differs from the declared one) and `repetition_disagreement` (the
+  cell's repetitions disagree); the `cross_method_disagreements` array; and the counts
+  `declared_verdict_mismatch_count`, `cross_method_disagreement_count` and
+  `repetition_disagreement_count`.
+- **Do not call it:** [ltlfsynt verdict](#ltlfsynt-verdict), which is ltlfsynt's alone. Nor
+  `verdict_mismatch_count`, which counts only ltlfsynt's disagreements with the declared verdict;
+  `declared_verdict_mismatch_count` counts the EK and NK subjects'.
+
 ### ltlfsynt internal speedup
 - **`main.tex`:** none (implementation-only: a benchmark report column).
 - **Definition:** for one family at one N, the median over cells of [ltlfsynt internal
