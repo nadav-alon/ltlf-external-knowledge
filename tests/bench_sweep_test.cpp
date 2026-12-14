@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -152,6 +153,57 @@ std::string LtlfsyntRowsWith(const std::string& tag, const std::string& body,
   std::remove(stub.c_str());
   const std::size_t at = json.find("\"ltlfsynt\":[");
   return at == std::string::npos ? "" : json.substr(at);
+}
+
+std::vector<std::uint64_t> ParseList(const std::string& text) {
+  std::vector<std::uint64_t> out;
+  const std::regex num("[0-9]+");
+  for (auto it = std::sregex_iterator(text.begin(), text.end(), num);
+       it != std::sregex_iterator(); ++it)
+    out.push_back(std::stoull(it->str()));
+  return out;
+}
+
+TEST(BenchSweep, WallTotalRowListsEveryRepetitionWithItsMax) {
+  const std::string json = RunSweep(
+      "bench_sweep_reps",
+      "--families=cons-prunes --subjects=dfa-product,mtdfa-product --n-min=2 "
+      "--n-max=2 --repeat=3 --timeout=20 --ltlfsynt=/nonexistent");
+  const std::regex row(
+      "\\{\"family\":\"cons-prunes\",\"n\":2,[^}]*\"stage\":\"wall_total\","
+      "\"ns\":([0-9]+),\"median_ns\":([0-9]+),\"timed_out\":false,"
+      "\"max_ns\":([0-9]+),\"repetition_ns\":\\[([0-9,]+)\\]");
+  std::size_t seen = 0;
+  for (auto it = std::sregex_iterator(json.begin(), json.end(), row);
+       it != std::sregex_iterator(); ++it, ++seen) {
+    const std::vector<std::uint64_t> reps = ParseList((*it)[4]);
+    ASSERT_EQ(reps.size(), 3u);
+    const std::uint64_t max = *std::max_element(reps.begin(), reps.end());
+    EXPECT_EQ(std::stoull((*it)[3]), max);
+    EXPECT_LE(std::stoull((*it)[2]), max);
+  }
+  EXPECT_EQ(seen, 4u) << "two subjects x both polarities";
+}
+
+TEST(BenchSweep, LtlfsyntRowListsEveryRepetitionWithItsMax) {
+  const std::string stub = WriteStubLtlfsynt("reps_ltlfsynt.sh", "echo REALIZABLE\nexit 0\n");
+  const std::string json = RunSweep(
+      "bench_sweep_ltlfsynt_reps",
+      "--families=cons-prunes --subjects=dfa-product --n-min=2 --n-max=2 "
+      "--repeat=3 --timeout=20 --ltlfsynt=" + stub,
+      /*tolerate_verdict_finding=*/true);
+  std::remove(stub.c_str());
+  const std::regex row(
+      "\"status\":\"ok\"[^}]*\"ltlfsynt_ns\":[0-9]+,\"ltlfsynt_median_ns\":[0-9]+,"
+      "[^}]*\"ltlfsynt_max_ns\":([0-9]+),\"ltlfsynt_repetition_ns\":\\[([0-9,]+)\\]");
+  std::size_t seen = 0;
+  for (auto it = std::sregex_iterator(json.begin(), json.end(), row);
+       it != std::sregex_iterator(); ++it, ++seen) {
+    const std::vector<std::uint64_t> reps = ParseList((*it)[2]);
+    ASSERT_EQ(reps.size(), 3u);
+    EXPECT_EQ(std::stoull((*it)[1]), *std::max_element(reps.begin(), reps.end()));
+  }
+  EXPECT_EQ(seen, 2u);
 }
 
 // A failing ltlfsynt leaves status "error" with the reason beside it.
