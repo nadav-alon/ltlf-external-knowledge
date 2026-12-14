@@ -79,7 +79,7 @@ BUDGET=60 scripts/run-sweep.sh     # a smoke run
 ```
 
 `run-sweep.sh` writes `sweep.json` and `report.md` (default `build/benchout/sweep/`).
-Defaults: repeat=5, 20 s per-case timeout, `ulimit -v` 8 GiB, a one-day budget so the
+Defaults: repeat=3, 20 s per-case timeout, `ulimit -v` 8 GiB, a one-day budget so the
 grid is never truncated; `N_MAX`, `BUDGET`, `MEM_KIB`, `SPOT_ROOT` override. The report
 groups by family (all `slippery-*` arms are one), prints the prune ratio and the
 speedup over ltlfsynt at each N, and headlines the largest N that finished on both

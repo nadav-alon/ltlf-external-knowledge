@@ -8,7 +8,7 @@
 # likewise refuses one that resolves under /tmp or under $TMPDIR when set,
 # mirroring the bench's own checks.
 #
-# Release build, repeat=5, 20 s per-case timeout, one ltlf-ek-bench invocation
+# Release build, repeat=3, 20 s per-case timeout, one ltlf-ek-bench invocation
 # over the whole grid, then scripts/sweep_report.py over its JSON. parity-t3 is
 # not in the family list (a capability separation, not a timing).
 #
@@ -100,7 +100,7 @@ bench_rc=0
 (
   ulimit -v "${MEM_KIB:-8388608}"
   "$build_dir/ltlf-ek-bench" --families="$families" --subjects="$subjects" \
-    --n-min=1 --n-max="${N_MAX:-6}" --repeat=5 --timeout=20 \
+    --n-min=1 --n-max="${N_MAX:-6}" --repeat=3 --timeout=20 \
     --budget="${BUDGET:-4000000000}" --ltlfsynt="$ltlfsynt" --out="$new_json"
 ) || bench_rc=$?
 if [[ $bench_rc -ne 0 ]] && { [[ $bench_rc -ne 3 ]] || ! python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$new_json" 2>/dev/null; }; then
