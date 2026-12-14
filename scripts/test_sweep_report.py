@@ -50,7 +50,7 @@ class VerdictFlags(unittest.TestCase):
         self.assertEqual(sr.verdict_lines(sweep()), [])
         self.assertNotIn("subject verdicts", sr.render(sweep()))
 
-    def test_counts_and_flagged_rows_are_listed_and_clean_rows_are_not(self):
+    def test_counts_and_every_verdict_row_are_listed_with_clean_rows_unflagged(self):
         s = sweep()
         s["provenance"].update(declared_verdict_mismatch_count=1, cross_method_disagreement_count=1,
                                repetition_disagreement_count=1)
@@ -66,7 +66,7 @@ class VerdictFlags(unittest.TestCase):
         self.assertIn("`bad`: verdict UNREALIZABLE, declared REALIZABLE; differs from declared", text)
         self.assertIn("`flaky`: verdict none, declared REALIZABLE; repetitions disagree", text)
         self.assertIn("realizable by a; unrealizable by b", text)
-        self.assertNotIn("`good`", text)
+        self.assertIn("`good`: verdict REALIZABLE, declared REALIZABLE; no flags", text)
 
 
 class Markers(unittest.TestCase):
