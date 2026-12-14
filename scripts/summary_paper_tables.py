@@ -70,10 +70,11 @@ def _ltlfsynt_ns(sweep, group=family_group):
 def rq2(sweep):
     """Per family (slippery by arm) at the sweep's largest N: knowledge vs no knowledge, and ltlfsynt.
 
-    A column reads `t/o` when any of the family's cells did not finish on that side, never a median
-    over the cells that did. With the no-knowledge side unfinished the speed-up becomes the lower
-    bound sweep_pairs counts at timeout over the knowledge median; with the knowledge side
-    unfinished it is `n/a`.
+    A column reads `t/o`, `mem` or `fail` (the worst, `fail` > `mem` > `t/o`) when any of the
+    family's cells did not finish on that side, never a median over the cells that did. With the
+    no-knowledge side timed out the speed-up becomes the lower bound sweep_pairs counts at timeout
+    over the knowledge median; with the knowledge side unfinished it is `n/a`. A no-knowledge cell
+    that ran out of memory or crashed gives neither a speed-up nor a bound; `excluded` counts them.
     """
     n = sweep["provenance"]["n_max"]
     pairs = sweep_pairs.build_rows(sweep, SIMP, SIMP_NK, arms=True)
@@ -92,26 +93,30 @@ def rq2(sweep):
         knowledge = _fmt_ms(p["ek_ms"])
         no_knowledge = _fmt_ms(p["formula_ms"])
         if p["ek_finished"] < p["cells"]:
-            knowledge = "t/o"
+            knowledge = p["ek_marker"] or "n/a"
             speedup = "n/a"
             # formula_ms covers only cells where knowledge finished, so it is never printed here.
-            no_knowledge = "t/o" if p["unfinished"] else "n/a"
-        elif p["bound"] is None:
-            speedup = _fmt_speedup(p["speedup"])
+            no_knowledge = p["formula_marker"] or "n/a"
+        elif p["formula_marker"]:
+            # Failed cells give no speedup and no bound: the speed-up is over the cells both sides
+            # finished, plus the timed-out ones as a lower bound when there are any.
+            no_knowledge = p["formula_marker"]
+            speedup = _fmt_speedup(p["bound"], bound=True) if p["bound"] is not None \
+                else _fmt_speedup(p["speedup"])
         else:
-            speedup = _fmt_speedup(p["bound"], bound=True)
-            no_knowledge = "t/o"
-        rows.append([g, f"{n}", knowledge, no_knowledge, speedup, full, internal])
+            speedup = _fmt_speedup(p["speedup"])
+        rows.append([g, f"{n}", knowledge, no_knowledge, speedup, str(p["failed"]), full, internal])
     head = ["family", "$N$", "knowledge (ms)", "no knowledge (ms)", "knowledge speed-up",
-            "\\tool{ltlfsynt} (ms)", "\\tool{ltlfsynt} stages (ms)"]
+            "excluded", "\\tool{ltlfsynt} (ms)", "\\tool{ltlfsynt} stages (ms)"]
     return _tabular(head, rows)
 
 
 def rq1(sweep):
     """Per family at the sweep's largest N: each variant's median wall time with / without knowledge.
 
-    A variant reads `t/o` when any of the family's cells has an unfinished repeat, so a median is
-    always over every cell the family ran; one the family never ran (no psi_in, so no -nk subject)
+    A variant reads `t/o`, `mem` or `fail` (the worst of its cells) when any of the family's cells
+    has an unfinished repeat, so a median is always over every cell the family ran. A variant the
+    family never ran (no psi_in, so no -nk subject), or with an unfinished cell that has no marker,
     reads `n/a`.
     The last column is the family's ltlfsynt verdict mismatches, over every N.
     """
@@ -122,6 +127,11 @@ def rq1(sweep):
     for (fam, cell_n, _, subject), (_, med) in wall.items():
         if cell_n == n:
             meds[(family_group(fam), subject)].append(med / 1e6)
+    markers = sweep_report.cell_markers(sweep["timings"])
+    cell_marker = defaultdict(list)
+    for (fam, cell_n, _, subject), m in markers.items():
+        if cell_n == n:
+            cell_marker[(family_group(fam), subject)].append(m)
     cells_ran = defaultdict(int)
     for fam, _, subject in {(r["family"], r["realizable"], r["subject"]) for r in sweep["timings"] if r["n"] == n}:
         cells_ran[(family_group(fam), subject)] += 1
@@ -133,7 +143,7 @@ def rq1(sweep):
         if (g, subject) not in cells_ran:
             return "n/a"
         if len(meds[(g, subject)]) < cells_ran[(g, subject)]:
-            return "t/o"
+            return sweep_report.worst_marker(cell_marker[(g, subject)]) or "n/a"
         return _fmt_ms(_med(meds[(g, subject)]))
 
     rows = [[g] + [f"{cell(g, k)} / {cell(g, nk)}" for _, k, nk in RQ1_VARIANTS] + [str(mismatches[g])]

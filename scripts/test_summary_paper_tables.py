@@ -24,7 +24,7 @@ class Rq2(unittest.TestCase):
             timings=[timing("zeta", 2, True, K, 2e6, 2e6), timing("zeta", 2, True, NK, 8e6, 8e6)],
             ltlfsynt=[lt_row("zeta", 2, True, 20e6, 5e6)])
         row = [l for l in spt.rq2(s).splitlines() if l.startswith("zeta ")][0]
-        self.assertEqual(row, "zeta & 2 & 2.00 & 8.00 & 4.00$\\times$ & 20.00 & 5.00 \\\\")
+        self.assertEqual(row, "zeta & 2 & 2.00 & 8.00 & 4.00$\\times$ & 0 & 20.00 & 5.00 \\\\")
 
     def test_rq2_reads_t_o_and_a_lower_bound_when_the_no_knowledge_side_never_finishes(self):
         s = hpc_sweep(timings=[timing("zeta", 2, True, K, 1e6, 1e6),
@@ -41,7 +41,7 @@ class Rq2(unittest.TestCase):
                                 dict(lt_row("zeta", 2, False, 0, 0), status="timeout")])
         s["provenance"]["timeout_seconds"] = 1
         row = [l for l in spt.rq2(s).splitlines() if l.startswith("zeta ")][0]
-        self.assertEqual(row.split(" & ")[2:], ["1.00", "t/o", "$\\ge$ 501.00$\\times$", "t/o", "t/o \\\\"])
+        self.assertEqual(row.split(" & ")[2:], ["1.00", "t/o", "$\\ge$ 501.00$\\times$", "0", "t/o", "t/o \\\\"])
 
     def test_rq2_reads_no_knowledge_t_o_only_when_it_timed_out_where_the_knowledge_side_is_partial(self):
         def row(nk_true):
@@ -51,6 +51,29 @@ class Rq2(unittest.TestCase):
             return [l for l in spt.rq2(s).splitlines() if l.startswith("zeta ")][0].split(" & ")[2:5]
         self.assertEqual(row(timing("zeta", 2, True, NK, 0, None, stage="TIMEOUT")), ["t/o", "t/o", "n/a"])
         self.assertEqual(row(timing("zeta", 2, True, NK, 2e6, 2e6)), ["t/o", "n/a", "n/a"])
+
+    def test_rq2_reads_mem_or_fail_for_a_failed_no_knowledge_cell_and_excludes_it_from_the_speedup(self):
+        def row(stage):
+            s = hpc_sweep(timings=[timing("zeta", 2, True, K, 1e6, 1e6), timing("zeta", 2, False, K, 1e6, 1e6),
+                                   timing("zeta", 2, True, NK, 4e6, 4e6),
+                                   timing("zeta", 2, False, NK, 0, None, stage=stage)])
+            return [l for l in spt.rq2(s).splitlines() if l.startswith("zeta ")][0].split(" & ")[2:6]
+        self.assertEqual(row("FAILED_mem"), ["1.00", "mem", "4.00$\\times$", "1"])
+        self.assertEqual(row("FAILED_exit_1"), ["1.00", "fail", "4.00$\\times$", "1"])
+
+    def test_rq2_shows_the_worst_marker_and_a_bound_over_the_timed_out_cells_only(self):
+        s = hpc_sweep(timings=[timing("zeta", 2, True, K, 1e6, 1e6), timing("zeta", 2, False, K, 1e6, 1e6),
+                               timing("zeta", 2, True, NK, 0, None, stage="TIMEOUT"),
+                               timing("zeta", 2, False, NK, 0, None, stage="FAILED_mem")])
+        s["provenance"]["timeout_seconds"] = 1
+        row = [l for l in spt.rq2(s).splitlines() if l.startswith("zeta ")][0].split(" & ")
+        self.assertEqual(row[3:6], ["mem", "$\\ge$ 1000.00$\\times$", "1"])
+
+    def test_rq2_reads_the_knowledge_side_marker_when_it_failed(self):
+        s = hpc_sweep(timings=[timing("zeta", 2, True, K, 0, None, stage="FAILED_mem"),
+                               timing("zeta", 2, True, NK, 4e6, 4e6)])
+        row = [l for l in spt.rq2(s).splitlines() if l.startswith("zeta ")][0].split(" & ")
+        self.assertEqual(row[2:5], ["mem", "n/a", "n/a"])
 
     def test_rq2_lists_each_slippery_arm_on_its_own_row(self):
         s = hpc_sweep(timings=[timing(f, 2, True, k, 2e6, 2e6) for f in ("slippery-binary", "slippery-onehot")
@@ -82,6 +105,17 @@ class Rq1(unittest.TestCase):
                                timing("zeta", 2, False, "dfa-product", 0, None, stage="TIMEOUT")])
         row = [l for l in spt.rq1(s).splitlines() if l.startswith("zeta ")][0]
         self.assertEqual(row.split(" & ")[1], "t/o / n/a")
+
+    def test_rq1_reads_mem_and_fail_and_the_worst_of_several_cells(self):
+        def cell(*stages):
+            s = hpc_sweep(timings=[timing("zeta", 2, bool(i), "dfa-product", 0, None, stage=st)
+                                   for i, st in enumerate(stages)])
+            return [l for l in spt.rq1(s).splitlines() if l.startswith("zeta ")][0].split(" & ")[1]
+        self.assertEqual(cell("FAILED_mem"), "mem / n/a")
+        self.assertEqual(cell("FAILED_exit_1"), "fail / n/a")
+        self.assertEqual(cell("TIMEOUT", "FAILED_mem"), "mem / n/a")
+        self.assertEqual(cell("FAILED_mem", "FAILED_exit_1"), "fail / n/a")
+        self.assertEqual(cell("TIMEOUT", "TIMEOUT"), "t/o / n/a")
 
     def test_rq1_reads_n_a_for_a_variant_the_family_never_ran(self):
         s = hpc_sweep(timings=[timing("zeta", 2, True, "dfa-product", 3e6, 3e6)])
