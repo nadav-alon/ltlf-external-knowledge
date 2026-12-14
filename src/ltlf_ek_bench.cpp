@@ -352,7 +352,7 @@ std::string DemangledTypeName(const std::type_info& ti) {
 }
 
 // Wire format for the child->parent pipe: just the (key, value) pairs
-// (PRD: "RunCaseRepeated only consumes row.key and row.value; family/
+// (PRD: "the repeated run only consumes row.key and row.value; family/
 // params/subject are already known to the parent"). uint32 count, then per
 // row a uint32 key length + key bytes + uint64 value -- fixed-width, no
 // endianness concern since parent and child share an architecture (fork).
@@ -712,8 +712,9 @@ const std::set<std::string>& CanonicalMetricNames() {
 }
 
 // ---------------------------------------------------------------------------
-// Repeated runs, minimum-of-K (PRD "Phase 2 (cont.)": "Reports the minimum
-// of K repetitions"), kept with the median, the max and every repetition.
+// Repeated runs: the minimum of K repetitions (PRD "Phase 2 (cont.)":
+// "Reports the minimum of K repetitions"), plus the median, the max and every
+// finished repetition's stage sum.
 // ---------------------------------------------------------------------------
 
 struct RepeatedResult {
@@ -808,7 +809,8 @@ struct TimingRow {
   bool realizable;
   std::string subject;
   std::string stage;
-  std::uint64_t ns;  // min over the repeats
+  std::uint64_t ns;  // min over the repeats; on wall_total, the sum of the per-stage minima,
+                     // so it can sit below min(repetition_ns)
   bool timed_out;
   std::optional<std::uint64_t> median_ns;  // absent on a marker row
   std::optional<std::string> failure_message;  // FAILED_* / PARTIAL_FAILED_* only
@@ -1303,7 +1305,14 @@ int main(int argc, char** argv) {
           // Repetition i runs every subject once, then the ltlfsynt race once,
           // before repetition i+1 starts: a load spike lands on all of them.
           std::vector<RepeatedResult> results(subjects.size());
+          // The budget deadline is checked at the top of each repetition; a
+          // case it interrupts is dropped whole, so a case overruns --budget
+          // by at most one repetition.
           for (int rep = 0; rep < args.repeat; ++rep) {
+            if (std::chrono::steady_clock::now() >= deadline) {
+              stopped_early = true;
+              break;
+            }
             for (std::size_t si = 0; si < subjects.size(); ++si) {
               const TimedRunResult tr = RunCaseWithTimeout(
                   c, subjects[si], std::chrono::seconds(args.timeout_seconds));
@@ -1311,11 +1320,12 @@ int main(int argc, char** argv) {
             }
             if (race && formula_written) run_ltlfsynt_once();
           }
-          for (RepeatedResult& r : results) FinishRepeated(r);
           if (case_dir[0]) {
             std::remove(formula_path.c_str());
             rmdir(case_dir);
           }
+          if (stopped_early) break;
+          for (RepeatedResult& r : results) FinishRepeated(r);
 
           // --- the five-method subjects (or whichever --subjects picked) ---
           for (std::size_t si = 0; si < subjects.size(); ++si) {

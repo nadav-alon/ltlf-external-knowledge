@@ -18,7 +18,7 @@ for i in $(seq 0 "$last"); do
   for flag in repeat timeout; do
     want_flag="$(sed -n "s/.*--$flag=\([0-9]*\).*/\1/p" "$here/../run-sweep.sh" | head -1)"
     got_flag="$(sed -n "s/.*--$flag=\([0-9]*\).*/\1/p" <<<"$line" | head -1)"
-    [[ "$flag" != repeat || "$want_flag" == 3 ]] || { echo "run-sweep.sh --repeat is '$want_flag', the decided count is 3"; exit 1; }
+    [[ "$flag" != repeat || "$want_flag" == 3 ]] || { echo "run-sweep.sh --repeat is '$want_flag', --repeat must default to 3: medians need an odd count of at least 3"; exit 1; }
     [[ "$want_flag" == "$got_flag" ]] || { echo "task $i: --$flag is '$got_flag', run-sweep.sh has '$want_flag'"; exit 1; }
   done
   got+="$(sed -n 's/.*--families=\([^ ]*\) .*/\1/p' <<<"$line" | tr ',' '\n')"$'\n'
