@@ -1415,6 +1415,27 @@ states](#minimized-product-states), the *minimized nk-product ratio*.
 - **Do not call it:** the nk-product ratio, which counts reachable `product_states` of the
   full products, not the roots an on-the-fly solve explored.
 
+### Failed cell (`FAILED_mem`, `FAILED_fail`)
+- **`main.tex`:** none (implementation-only: a benchmark report row).
+- **Definition:** the stage of a sweep cell whose every repeat failed (the child threw, died by a
+  signal, exited nonzero, or sent a truncated payload; a timeout is separate). `FAILED_mem` iff the
+  last failure threw `std::bad_alloc` / `std::length_error` or died by a `SIGKILL` the bench did not
+  send; `FAILED_fail` otherwise. Its `ns` is the shortest time to failure over the failed repeats and
+  `timed_out` is false. A `PARTIAL_FAILED_k_of_K` row keeps its stage name and carries the same
+  `failure_message`.
+- **C++:** the `stage` string of a `TimingRow` in `src/ltlf_ek_bench.cpp`; kind is `FailureKind`.
+- **Do not call it:** crash row, OOM row.
+
+### `failure_message`
+- **`main.tex`:** none (implementation-only: a benchmark report field).
+- **Definition:** on a `FAILED_*` / `PARTIAL_FAILED_*` row, the exception's dynamic type plus
+  `what()`, or `signal_N` / `exit_N` / a pipe-or-fork detail when there was no exception.
+
+### `failed_mem_count`, `failed_fail_count`
+- **`main.tex`:** none (implementation-only: provenance fields).
+- **Definition:** the number of failed repeats over the whole sweep, by kind (`mem` / `fail`). Any
+  `failed_fail_count > 0` makes `ltlf-ek-bench` exit non-zero; `mem` alone does not.
+
 ### ltlfsynt internal time
 - **`main.tex`:** none (implementation-only: a benchmark quantity).
 - **Definition:** the sum of the stage times `ltlfsynt --verbose` prints on stderr (for example

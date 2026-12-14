@@ -37,6 +37,8 @@
 #include <vector>
 
 #include <climits>
+#include <cxxabi.h>
+#include <typeinfo>
 #include <fcntl.h>
 #include <poll.h>
 #include <signal.h>
@@ -304,18 +306,45 @@ std::vector<const BenchSubject*> SelectSubjects(const std::string& csv) {
 // with them once it returns) -- no longer the process-lifetime requirement
 // the detach-based strategy imposed; callers still keep every instantiated
 // BenchCase in a std::deque, but that is no longer load-bearing for this
-// function.  Test-only: the child's crash/nonzero-exit path can be forced
+// function.  A case that dies is reported as a failure of kind `mem` (a
+// bad_alloc / length_error, or a SIGKILL the bench did not send) or `fail`
+// (everything else), recorded as FAILED_mem / FAILED_fail with the detail in
+// failure_message.  Test-only: the child's `fail`/`mem` paths can be forced
 // via LTLF_EK_BENCH_FAULT_INJECT (see MaybeInjectFault, below) without any
 // production code path being able to trigger it.
 // ---------------------------------------------------------------------------
 
 enum class RunOutcome { kSuccess, kTimedOut, kFailed };
 
+// `mem` iff the child threw std::bad_alloc / std::length_error or was killed
+// by a SIGKILL the bench did not send; `fail` for everything else.
+enum class FailureKind { kMem, kFail };
+
+const char* FailureKindName(FailureKind k) {
+  return k == FailureKind::kMem ? "mem" : "fail";
+}
+
 struct TimedRunResult {
   RunOutcome outcome = RunOutcome::kSuccess;
   std::vector<BenchRow> rows;
-  std::string failure_detail;  // meaningful only when outcome == kFailed
+  // Meaningful only when outcome == kFailed: the exception's dynamic type
+  // plus what(), or signal_N / exit_N / a pipe-or-fork detail string.
+  std::string failure_detail;
+  FailureKind failure_kind = FailureKind::kFail;
+  std::uint64_t failure_ns = 0;  // elapsed time until the failure was seen
 };
+
+// A child that caught an exception exits with this code after writing
+// "<kind byte><type: what()>" to the pipe (kind byte 'm' = mem, 'f' = fail).
+constexpr int kChildExceptionExit = 3;
+
+std::string DemangledTypeName(const std::type_info& ti) {
+  int st = 0;
+  char* d = abi::__cxa_demangle(ti.name(), nullptr, nullptr, &st);
+  std::string out = (st == 0 && d) ? d : ti.name();
+  std::free(d);
+  return out;
+}
 
 // Wire format for the child->parent pipe: just the (key, value) pairs
 // (PRD: "RunCaseRepeated only consumes row.key and row.value; family/
@@ -392,7 +421,8 @@ bool WriteAll(int fd, const char* data, std::size_t len) {
 
 // Test-only fault-injection hook for RunCaseWithTimeout's fork strategy
 // (never triggered by default, and only read in the forked child): set
-// LTLF_EK_BENCH_FAULT_INJECT="segv" or "exit1" to force that failure in the
+// LTLF_EK_BENCH_FAULT_INJECT="segv", "exit1", "kill" (SIGKILL self),
+// "throw_runtime", "throw_bad_alloc" or "throw_length_error" to force that failure in the
 // child before it runs the case, optionally suffixed ":<k>" (1-based) to
 // scope the fault to just the k-th call to RunCaseWithTimeout in this
 // process, e.g. LTLF_EK_BENCH_FAULT_INJECT="exit1:2" only faults the second
@@ -412,6 +442,14 @@ void MaybeInjectFault(std::uint64_t case_index) {
     *trigger = 0;  // SIGSEGV
   } else if (mode == "exit1") {
     _exit(1);
+  } else if (mode == "kill") {
+    raise(SIGKILL);  // a SIGKILL the bench did not send
+  } else if (mode == "throw_runtime") {
+    throw std::runtime_error("x");
+  } else if (mode == "throw_bad_alloc") {
+    throw std::bad_alloc();
+  } else if (mode == "throw_length_error") {
+    throw std::length_error("too long");
   }
 }
 
@@ -434,7 +472,8 @@ TimedRunResult RunCaseWithTimeout(const BenchCase* case_ptr,
   // _exit()s.
   int pipefd[2];
   if (pipe2(pipefd, O_CLOEXEC) != 0)
-    return TimedRunResult{RunOutcome::kFailed, {}, "pipe() failed"};
+    return TimedRunResult{RunOutcome::kFailed, {}, "pipe() failed",
+                          FailureKind::kFail, 1};
 
   // 1-based count of calls to RunCaseWithTimeout in this process, computed
   // before fork() so parent and child agree on it without any IPC (the
@@ -443,11 +482,13 @@ TimedRunResult RunCaseWithTimeout(const BenchCase* case_ptr,
   static std::uint64_t call_counter = 0;
   const std::uint64_t case_index = ++call_counter;
 
+  const auto started = std::chrono::steady_clock::now();
   const pid_t pid = fork();
   if (pid < 0) {
     close(pipefd[0]);
     close(pipefd[1]);
-    return TimedRunResult{RunOutcome::kFailed, {}, "fork() failed"};
+    return TimedRunResult{RunOutcome::kFailed, {}, "fork() failed",
+                          FailureKind::kFail, 1};
   }
 
   if (pid == 0) {
@@ -466,17 +507,25 @@ TimedRunResult RunCaseWithTimeout(const BenchCase* case_ptr,
     // group exists regardless of which side wins the race.
     setpgid(0, 0);
     close(pipefd[0]);
-    MaybeInjectFault(case_index);  // test-only, see the hook's own comment
     std::vector<BenchRow> local;
-    bool ok = true;
+    // An exception is a genuine failure, distinct from run_bench_case's own
+    // clean-skip contract (an empty vector, not a throw); its cause is sent
+    // to the parent before exiting.
+    auto report = [&](bool mem, const std::string& msg) {
+      const std::string out = (mem ? "m" : "f") + msg;
+      WriteAll(pipefd[1], out.data(), out.size());
+      _exit(kChildExceptionExit);
+    };
     try {
+      MaybeInjectFault(case_index);  // test-only, see the hook's own comment
       local = run_bench_case(*case_ptr, *subject_ptr);
+    } catch (const std::exception& e) {
+      const bool mem = dynamic_cast<const std::bad_alloc*>(&e) ||
+                       dynamic_cast<const std::length_error*>(&e);
+      report(mem, DemangledTypeName(typeid(e)) + ": " + e.what());
     } catch (...) {
-      ok = false;  // an uncaught exception is a genuine failure, distinct
-                   // from run_bench_case's own clean-skip contract (which
-                   // returns an empty vector, not a throw).
+      report(false, "unknown exception");
     }
-    if (!ok) _exit(1);
     const std::string payload = SerializeRows(local);
     if (!WriteAll(pipefd[1], payload.data(), payload.size())) _exit(1);
     close(pipefd[1]);
@@ -534,6 +583,18 @@ TimedRunResult RunCaseWithTimeout(const BenchCase* case_ptr,
   }
   close(pipefd[0]);
 
+  auto failed = [&](FailureKind kind, std::string detail) {
+    TimedRunResult r;
+    r.outcome = RunOutcome::kFailed;
+    r.failure_detail = std::move(detail);
+    r.failure_kind = kind;
+    const auto ns = std::chrono::duration_cast<std::chrono::nanoseconds>(
+                        std::chrono::steady_clock::now() - started)
+                        .count();
+    r.failure_ns = ns > 0 ? static_cast<std::uint64_t>(ns) : 1;
+    return r;
+  };
+
   if (timed_out || poll_error) {
     // Kill the whole group (covers the direct child and any MONA
     // grandchild it shelled out to, see the child's setpgid comment above),
@@ -552,25 +613,31 @@ TimedRunResult RunCaseWithTimeout(const BenchCase* case_ptr,
     int status = 0;
     waitpid(pid, &status, 0);  // blocking reap -- never leave a zombie
     if (timed_out) return TimedRunResult{RunOutcome::kTimedOut, {}, ""};
-    return TimedRunResult{RunOutcome::kFailed, {}, "pipe read error"};
+    return failed(FailureKind::kFail, "pipe read error");
   }
 
   int status = 0;
   waitpid(pid, &status, 0);
 
   if (WIFSIGNALED(status)) {
-    return TimedRunResult{RunOutcome::kFailed, {},
-                          "signal_" + std::to_string(WTERMSIG(status))};
+    // The bench's own kill (timeout / poll error) returned above, so any
+    // SIGKILL here came from elsewhere (typically the OOM killer).
+    const int sig = WTERMSIG(status);
+    return failed(sig == SIGKILL ? FailureKind::kMem : FailureKind::kFail,
+                  "signal_" + std::to_string(sig));
+  }
+  if (WIFEXITED(status) && WEXITSTATUS(status) == kChildExceptionExit &&
+      !buf.empty() && (buf[0] == 'm' || buf[0] == 'f')) {
+    return failed(buf[0] == 'm' ? FailureKind::kMem : FailureKind::kFail,
+                  std::string(buf.begin() + 1, buf.end()));
   }
   if (!WIFEXITED(status) || WEXITSTATUS(status) != 0) {
     const int code = WIFEXITED(status) ? WEXITSTATUS(status) : -1;
-    return TimedRunResult{RunOutcome::kFailed, {},
-                          "exit_" + std::to_string(code)};
+    return failed(FailureKind::kFail, "exit_" + std::to_string(code));
   }
 
   const auto parsed = DeserializeRows(buf);
-  if (!parsed)
-    return TimedRunResult{RunOutcome::kFailed, {}, "truncated payload"};
+  if (!parsed) return failed(FailureKind::kFail, "truncated payload");
 
   TimedRunResult result;
   result.outcome = RunOutcome::kSuccess;
@@ -627,9 +694,13 @@ struct RepeatedResult {
   std::uint64_t median_wall_total = 0;  // median over successes of that run's stage sum
   int successes = 0;
   int timeouts = 0;
-  int failures = 0;               // died by signal, nonzero exit, or truncated
-                                  // payload (fork-isolation crash/OOM path)
-  std::string last_failure_detail;  // e.g. "signal_11", "exit_1"
+  int failures = 0;               // `fail` or `mem` failures: died by signal,
+                                  // nonzero exit, or truncated payload
+  std::string last_failure_detail;  // failure_message of the last failure
+  FailureKind last_failure_kind = FailureKind::kFail;
+  int mem_failures = 0;
+  int fail_failures = 0;
+  std::uint64_t min_failure_ns = 0;  // shortest time to failure; 0 = none
 };
 
 // Median of a non-empty sample; the mean of the two middle values (rounded
@@ -654,7 +725,21 @@ RepeatedResult RunCaseRepeated(const BenchCase* case_ptr,
     }
     if (tr.outcome == RunOutcome::kFailed) {
       ++result.failures;
+      const auto n_it = case_ptr->params.find("n");
+      const auto r_it = case_ptr->params.find("realizable");
+      std::cerr << "ltlf-ek-bench: FAILED_" << FailureKindName(tr.failure_kind)
+                << " family=" << case_ptr->family << " n="
+                << (n_it != case_ptr->params.end() ? n_it->second : 0)
+                << " realizable="
+                << (r_it != case_ptr->params.end() ? r_it->second : 0)
+                << " subject=" << subject_ptr->name() << " repeat=" << i + 1
+                << "/" << repeat << ": " << tr.failure_detail << "\n";
       result.last_failure_detail = tr.failure_detail;
+      result.last_failure_kind = tr.failure_kind;
+      (tr.failure_kind == FailureKind::kMem ? result.mem_failures
+                                            : result.fail_failures)++;
+      if (result.min_failure_ns == 0 || tr.failure_ns < result.min_failure_ns)
+        result.min_failure_ns = tr.failure_ns;
       continue;
     }
     ++result.successes;
@@ -686,6 +771,7 @@ struct TimingRow {
   std::uint64_t ns;  // min over the repeats
   bool timed_out;
   std::optional<std::uint64_t> median_ns;  // absent on a marker row
+  std::optional<std::string> failure_message;  // FAILED_* / PARTIAL_FAILED_* only
 };
 
 struct StructuralRow {
@@ -999,6 +1085,8 @@ int main(int argc, char** argv) {
     const auto deadline =
         sweep_start + std::chrono::seconds(args.budget_seconds);
     bool stopped_early = false;
+    int failed_mem_count = 0;   // failed repeats by kind, for provenance
+    int failed_fail_count = 0;
 
     std::deque<BenchCase> case_store;  // never erased: stable references for
                                        // the whole process lifetime (see
@@ -1048,6 +1136,8 @@ int main(int argc, char** argv) {
             const RepeatedResult rr = RunCaseRepeated(
                 c, subject, args.repeat, std::chrono::seconds(args.timeout_seconds));
 
+            failed_mem_count += rr.mem_failures;
+            failed_fail_count += rr.fail_failures;
             if (rr.successes == 0) {
               // Every repeat timed out and/or crashed: a marker row (PRD
               // "Edge cases" "Timeout (Phase 2)" and "Phase 2 (cont. II)"),
@@ -1061,7 +1151,7 @@ int main(int argc, char** argv) {
                     true});
               }
               if (rr.failures > 0) {
-                // Fork-isolation crash/OOM path: the child died by signal,
+                // `fail` / `mem` failure: the child died by signal,
                 // exited nonzero, or wrote a truncated payload. B2 rule 1 --
                 // a failed cell yields a marker row, never a zero-valued
                 // metric -- so this follows the "TIMEOUT" row's shape
@@ -1069,7 +1159,10 @@ int main(int argc, char** argv) {
                 // folded into it.
                 timing_rows.push_back(TimingRow{
                     family->name(), n, realizable, subject->name(),
-                    "FAILED_" + rr.last_failure_detail, 0, true});
+                    std::string("FAILED_") +
+                        FailureKindName(rr.last_failure_kind),
+                    rr.min_failure_ns, false, std::nullopt,
+                    rr.last_failure_detail});
               }
               // rr.successes == 0, rr.timeouts == 0, rr.failures == 0 means
               // the subject cleanly skipped every repeat (MONA absent, PRD
@@ -1122,7 +1215,7 @@ int main(int argc, char** argv) {
                   family->name(), n, realizable, subject->name(),
                   "PARTIAL_FAILED_" + std::to_string(rr.failures) + "_of_" +
                       std::to_string(args.repeat),
-                  0, true});
+                  0, true, std::nullopt, rr.last_failure_detail});
             }
 
             // --- cross-method summary bookkeeping (only the historical
@@ -1357,6 +1450,8 @@ int main(int argc, char** argv) {
     int mismatch_count = 0;
     for (const auto& lr : ltlfsynt_rows) if (lr.verdict_mismatch) ++mismatch_count;
     json << ",\"verdict_mismatch_count\":" << mismatch_count;
+    json << ",\"failed_mem_count\":" << failed_mem_count;
+    json << ",\"failed_fail_count\":" << failed_fail_count;
     json << "}";
 
     json << ",\"timings\":[";
@@ -1369,7 +1464,12 @@ int main(int argc, char** argv) {
       json << ",\"stage\":"; WriteJsonString(json, r.stage);
       json << ",\"ns\":" << r.ns;
       json << ",\"median_ns\":"; WriteJsonOptU64(json, r.median_ns);
-      json << ",\"timed_out\":" << (r.timed_out ? "true" : "false") << "}";
+      json << ",\"timed_out\":" << (r.timed_out ? "true" : "false");
+      if (r.failure_message) {
+        json << ",\"failure_message\":";
+        WriteJsonString(json, *r.failure_message);
+      }
+      json << "}";
     }
     json << "]";
 
@@ -1458,7 +1558,8 @@ int main(int argc, char** argv) {
       }
     }
 
-    return 0;
+    // A `fail` (full or partial) fails the run; `mem` alone does not.
+    return failed_fail_count > 0 ? 1 : 0;
   } catch (const UsageError& e) {
     std::cerr << "usage error: " << e.what() << "\n";
     return 2;
