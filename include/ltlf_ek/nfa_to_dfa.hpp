@@ -27,6 +27,9 @@ namespace ltlf_ek {
 // it feeds in here; the isolated determinize oracle calls nfa_to_dfa directly
 // on the un-completed ltlf_to_nfa output, per docs/prd/nfa-product.md Phase 1).
 //
+// Throws std::length_error when nfa has >= 64 registered APs (2^n letters
+// would overflow std::size_t).
+//
 // Never returns nullptr: phi=0 (ff) yields a single non-accepting initial
 // state with no outgoing edges.
 spot::twa_graph_ptr nfa_to_dfa(const spot::twa_graph_ptr& nfa);

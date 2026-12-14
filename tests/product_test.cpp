@@ -2,6 +2,7 @@
 #include <queue>
 #include <set>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 #include <gtest/gtest.h>
@@ -321,6 +322,21 @@ TEST(LetterAlphabet, SizeIsTwoToThePowerOfUniverseSize) {
   const LetterAlphabet alphabet(vars, registrar);
   EXPECT_EQ(alphabet.size(), 16u);
   EXPECT_EQ(alphabet.size(), alphabet.letters().size());
+}
+
+TEST(LetterAlphabet, SixtyFourVariablesThrowLengthErrorNamingTheCount) {
+  auto dict = spot::make_bdd_dict();
+  auto registrar = spot::make_twa_graph(dict);
+  std::set<std::string> ins;
+  for (int i = 0; i < 64; ++i) ins.insert("i" + std::to_string(i));
+  const auto vars = VariablePartition::split(ins, {}, {});
+  try {
+    const LetterAlphabet alphabet(vars, registrar);
+    FAIL() << "expected std::length_error";
+  } catch (const std::length_error& e) {
+    EXPECT_NE(std::string(e.what()).find("2^64"), std::string::npos)
+        << e.what();
+  }
 }
 
 TEST(LetterAlphabet, LettersArePairwiseDisjointAndCoverBddtrue) {
