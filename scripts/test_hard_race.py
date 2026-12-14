@@ -98,6 +98,14 @@ class HardRace(unittest.TestCase):
                  dict(got, instance="shift-21", wall_s=1.0)]
         self.assertFalse(hr.bar(cells, 60, {}, [])["met"])
 
+    def test_the_bar_speedup_uses_medians_and_reports_the_range_of_the_fixed_time(self):
+        cells = [dict(cell("mux-16", "nk", "REALIZABLE"), wall_s=10.0, wall_s_min=1.0, wall_s_max=99.0),
+                 dict(cell("mux-16", "ltlfsynt", "REALIZABLE"), wall_s=8.0),
+                 dict(cell("mux-16", "ek-compact-fixed", "REALIZABLE"), wall_s=2.0, wall_s_min=1.0, wall_s_max=4.0)]
+        e = hr.bar(cells, 60, {}, [])["evidence"][0]
+        self.assertAlmostEqual(e["speedup_geomean"], 4.0)
+        self.assertEqual([round(x, 6) for x in e["speedup_geomean_range"]], [2.0, 8.0])
+
     def test_the_bar_ignores_instances_below_the_hard_range(self):
         cells = [dict(cell("mux-8", "nk", "REALIZABLE"), wall_s=10.0), dict(cell("mux-8", "ltlfsynt", "REALIZABLE"), wall_s=10.0),
                  dict(cell("mux-8", "ek-compact-fixed", "REALIZABLE"), wall_s=0.1)]
@@ -114,12 +122,96 @@ class HardRace(unittest.TestCase):
                  cell("c", "ek-derived-fixed", "REALIZABLE")]
         self.assertEqual(hr.fixed_failures(cells), ["a:ek-compact-fixed"])
 
+    def test_repetitions_interleave_across_arms_and_each_arm_keeps_every_wall(self):
+        seen = []
+
+        def fake_round(name, *rest):
+            seen.append(len(seen))
+            w = 1.0 + 10 * len(seen)
+            return [dict(cell(name, a, "REALIZABLE"), wall_s=w) for a in ("nk", "ltlfsynt")]
+        real, hr.race_round = hr.race_round, fake_round
+        try:
+            got = hr.race_instance("mux-16", "", "", "", 60, 3)
+        finally:
+            hr.race_round = real
+        self.assertEqual([c["arm"] for c in got], ["nk", "ltlfsynt"])
+        nk = got[0]
+        self.assertEqual([r["wall_s"] for r in nk["repetitions"]], [11.0, 21.0, 31.0])
+        self.assertEqual((nk["wall_s_median"], nk["wall_s_min"], nk["wall_s_max"], nk["wall_s"]), (21.0, 11.0, 31.0, 21.0))
+        self.assertNotIn("unstable", nk)
+
+    def test_repetitions_that_disagree_or_mix_finished_and_timed_out_make_a_flagged_cell(self):
+        def reps(*cells):
+            return [dict(cell("a", "nk", v, s), wall_s=w) for v, s, w in cells]
+        verdicts = hr.aggregate(reps(("REALIZABLE", "ok", 1.0), ("UNREALIZABLE", "ok", 2.0)))
+        self.assertIn("unstable", verdicts)
+        mixed = hr.aggregate(reps((None, "timeout", 60.0), ("REALIZABLE", "ok", 5.0), ("REALIZABLE", "ok", 7.0)))
+        self.assertIn("unstable", mixed)
+        self.assertEqual((mixed["status"], mixed["wall_s"], mixed["wall_s_max"]), ("ok", 6.0, 7.0))
+        timed_out = hr.aggregate(reps((None, "timeout", 60.0), (None, "timeout", 61.0)))
+        self.assertNotIn("unstable", timed_out)
+        self.assertEqual((timed_out["status"], timed_out["wall_s_median"], timed_out["wall_s"]), ("timeout", None, 60.5))
+        self.assertEqual(hr.unstable_cells([dict(mixed, instance="a")]), ["a:nk"])
+
+    def test_a_stray_error_keeps_the_finished_repetitions_but_an_unsafe_controller_errors_the_cell(self):
+        def reps(*cells):
+            return [dict(cell("a", "ek-compact-fixed", v, s), wall_s=w, **x) for v, s, w, x in cells]
+        stray = hr.aggregate(reps(("REALIZABLE", "ok", 1.0, {}), (None, "error", 2.0, {"rc": 9}),
+                                  ("REALIZABLE", "ok", 3.0, {})), 3)
+        self.assertEqual((stray["status"], stray["wall_s"], stray["verdict"]), ("ok", 2.0, "REALIZABLE"))
+        self.assertIn("unstable", stray)
+        unsafe = hr.aggregate(reps(("REALIZABLE", "ok", 1.0, {"controller": "unsafe"})), 1)
+        self.assertEqual(unsafe["status"], "error")
+
+    def test_a_cell_with_fewer_repetitions_than_asked_is_unstable_and_unstable_cells_fail_the_bar(self):
+        short = hr.aggregate([dict(cell("a", "nk", "REALIZABLE"), wall_s=1.0)], 3)
+        self.assertIn("unstable", short)
+        self.assertNotIn("unstable", hr.aggregate([dict(cell("a", "nk", "REALIZABLE"), wall_s=1.0)], 1))
+        cells = [dict(cell("mux-16", "nk", "REALIZABLE"), wall_s=10.0),
+                 dict(cell("mux-16", "ltlfsynt", "REALIZABLE"), wall_s=8.0),
+                 dict(cell("mux-16", "ek-compact-fixed", "REALIZABLE"), wall_s=1.0)]
+        self.assertTrue(hr.bar(cells, 60, {}, [])["met"])
+        got = hr.bar(cells, 60, {}, [], ["mux-16:nk"])
+        self.assertFalse(got["met"])
+        self.assertEqual(got["unstable"], 1)
+
+    def test_model_check_runs_once_per_fixed_cell_not_per_repetition(self):
+        seen = []
+
+        def fake_round(name, specs, build, ltlfsynt, timeout, unverified):
+            seen.append(set(unverified))
+            fixed = dict(cell(name, "ek-compact-fixed", "REALIZABLE"), wall_s=1.0)
+            if "ek-compact-fixed" in unverified:
+                fixed.update(controller="verified", verify_s=0.5)
+            return [fixed]
+        real, hr.race_round = hr.race_round, fake_round
+        try:
+            got = hr.race_instance("shift-3", "", "", "", 60, 3)
+        finally:
+            hr.race_round = real
+        self.assertEqual([("ek-compact-fixed" in u) for u in seen], [True, False, False])
+        self.assertEqual((got[0]["controller"], got[0]["verify_s"]), ("verified", 0.5))
+        self.assertEqual(sum("verify_s" in r for r in got[0]["repetitions"]), 1)
+
+    def test_verified_cell_skips_the_model_check_when_told_to(self):
+        calls = []
+
+        def fake_run(cmd, timeout):
+            calls.append(cmd)
+            return 0, "", 1.0
+        real, hr.run = hr.run, fake_run
+        try:
+            got = hr.verified_cell("ek-compact-fixed", "synth", "F a", [], 60, verify=False)
+        finally:
+            hr.run = real
+        self.assertEqual((len(calls), "controller" in got), (1, False))
+
     def small_race(self):
         with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as d:
             for inst in (hi.mux(4), hi.mux(6), hi.shift(3)):
                 hi.write(d, inst)
             out = os.path.join(d, "run.json")
-            self.assertEqual(hr.main(["--specs", d, "--out", out, "--timeout", "60"]), 0)
+            self.assertEqual(hr.main(["--specs", d, "--out", out, "--timeout", "60", "--repeat", "2"]), 0)
             with open(out) as f:
                 run = json.load(f)
         return run, {(c["instance"], c["arm"]): c for c in run["cells"]}
