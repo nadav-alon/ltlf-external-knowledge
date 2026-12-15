@@ -352,7 +352,7 @@ std::string DemangledTypeName(const std::type_info& ti) {
 }
 
 // Wire format for the child->parent pipe: just the (key, value) pairs
-// (PRD: "RunCaseRepeated only consumes row.key and row.value; family/
+// (PRD: "the repeated run only consumes row.key and row.value; family/
 // params/subject are already known to the parent"). uint32 count, then per
 // row a uint32 key length + key bytes + uint64 value -- fixed-width, no
 // endianness concern since parent and child share an architecture (fork).
@@ -712,14 +712,18 @@ const std::set<std::string>& CanonicalMetricNames() {
 }
 
 // ---------------------------------------------------------------------------
-// Repeated runs, minimum-of-K (PRD "Phase 2 (cont.)": "Reports the minimum
-// of K repetitions").
+// Repeated runs: the minimum of K repetitions (PRD "Phase 2 (cont.)":
+// "Reports the minimum of K repetitions"), plus the median, the max and every
+// finished repetition's stage sum.
 // ---------------------------------------------------------------------------
 
 struct RepeatedResult {
   std::map<std::string, std::uint64_t> min_values;  // key -> min over successes
   std::map<std::string, std::uint64_t> median_values;  // key -> median over successes
   std::uint64_t median_wall_total = 0;  // median over successes of that run's stage sum
+  std::uint64_t max_wall_total = 0;     // max over successes of that run's stage sum
+  std::vector<std::uint64_t> wall_totals;  // every success's stage sum, in repetition order
+  std::map<std::string, std::vector<std::uint64_t>> samples;  // key -> value per success
   std::vector<bool> verdicts;  // one per success that computed one: realizable?
   int successes = 0;
   int timeouts = 0;
@@ -740,55 +744,59 @@ std::uint64_t Median(std::vector<std::uint64_t> v) {
   return v.size() % 2 ? v[mid] : (v[mid - 1] + v[mid]) / 2;
 }
 
-RepeatedResult RunCaseRepeated(const BenchCase* case_ptr,
-                               const BenchSubject* subject_ptr, int repeat,
-                               std::chrono::seconds timeout) {
-  RepeatedResult result;
-  std::map<std::string, std::vector<std::uint64_t>> samples;
-  std::vector<std::uint64_t> wall_totals;
-  for (int i = 0; i < repeat; ++i) {
-    const TimedRunResult tr = RunCaseWithTimeout(case_ptr, subject_ptr, timeout);
-    if (tr.outcome == RunOutcome::kTimedOut) {
-      ++result.timeouts;
-      continue;
-    }
-    if (tr.outcome == RunOutcome::kFailed) {
-      ++result.failures;
-      const auto n_it = case_ptr->params.find("n");
-      const auto r_it = case_ptr->params.find("realizable");
-      std::cerr << "ltlf-ek-bench: FAILED_" << FailureKindName(tr.failure_kind)
-                << " family=" << case_ptr->family << " n="
-                << (n_it != case_ptr->params.end() ? n_it->second : 0)
-                << " realizable="
-                << (r_it != case_ptr->params.end() ? r_it->second : 0)
-                << " subject=" << subject_ptr->name() << " repeat=" << i + 1
-                << "/" << repeat << ": " << tr.failure_detail << "\n";
-      result.last_failure_detail = tr.failure_detail;
-      result.last_failure_kind = tr.failure_kind;
-      (tr.failure_kind == FailureKind::kMem ? result.mem_failures
-                                            : result.fail_failures)++;
-      if (result.min_failure_ns == 0 || tr.failure_ns < result.min_failure_ns)
-        result.min_failure_ns = tr.failure_ns;
-      continue;
-    }
-    ++result.successes;
-    std::uint64_t wall_total = 0;
-    for (const BenchRow& row : tr.rows) {
-      if (row.key == ltlf_ek::kVerdictMetric) {
-        result.verdicts.push_back(row.value != 0);  // a verdict, not a measurement
-        continue;
-      }
-      samples[row.key].push_back(row.value);
-      if (CanonicalStageNames().count(row.key)) wall_total += row.value;
-      auto it = result.min_values.find(row.key);
-      if (it == result.min_values.end() || row.value < it->second)
-        result.min_values[row.key] = row.value;
-    }
-    wall_totals.push_back(wall_total);
+// Folds one repetition's outcome into `result`. The sweep runs repetition i of
+// every subject before repetition i+1 of any, so a repetition is added alone.
+void AddRepetition(RepeatedResult& result, const BenchCase* case_ptr,
+                   const BenchSubject* subject_ptr, int i, int repeat,
+                   const TimedRunResult& tr) {
+  if (tr.outcome == RunOutcome::kTimedOut) {
+    ++result.timeouts;
+    return;
   }
-  for (const auto& [key, v] : samples) result.median_values[key] = Median(v);
-  if (!wall_totals.empty()) result.median_wall_total = Median(wall_totals);
-  return result;
+  if (tr.outcome == RunOutcome::kFailed) {
+    ++result.failures;
+    const auto n_it = case_ptr->params.find("n");
+    const auto r_it = case_ptr->params.find("realizable");
+    std::cerr << "ltlf-ek-bench: FAILED_" << FailureKindName(tr.failure_kind)
+              << " family=" << case_ptr->family << " n="
+              << (n_it != case_ptr->params.end() ? n_it->second : 0)
+              << " realizable="
+              << (r_it != case_ptr->params.end() ? r_it->second : 0)
+              << " subject=" << subject_ptr->name() << " repeat=" << i + 1
+              << "/" << repeat << ": " << tr.failure_detail << "\n";
+    result.last_failure_detail = tr.failure_detail;
+    result.last_failure_kind = tr.failure_kind;
+    (tr.failure_kind == FailureKind::kMem ? result.mem_failures
+                                          : result.fail_failures)++;
+    if (result.min_failure_ns == 0 || tr.failure_ns < result.min_failure_ns)
+      result.min_failure_ns = tr.failure_ns;
+    return;
+  }
+  ++result.successes;
+  std::uint64_t wall_total = 0;
+  for (const BenchRow& row : tr.rows) {
+    if (row.key == ltlf_ek::kVerdictMetric) {
+      result.verdicts.push_back(row.value != 0);  // a verdict, not a measurement
+      continue;
+    }
+    result.samples[row.key].push_back(row.value);
+    if (CanonicalStageNames().count(row.key)) wall_total += row.value;
+    auto it = result.min_values.find(row.key);
+    if (it == result.min_values.end() || row.value < it->second)
+      result.min_values[row.key] = row.value;
+  }
+  result.wall_totals.push_back(wall_total);
+}
+
+// Computes the medians and the max once every repetition has been added.
+void FinishRepeated(RepeatedResult& result) {
+  for (const auto& [key, v] : result.samples)
+    result.median_values[key] = Median(v);
+  if (!result.wall_totals.empty()) {
+    result.median_wall_total = Median(result.wall_totals);
+    result.max_wall_total =
+        *std::max_element(result.wall_totals.begin(), result.wall_totals.end());
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -801,10 +809,14 @@ struct TimingRow {
   bool realizable;
   std::string subject;
   std::string stage;
-  std::uint64_t ns;  // min over the repeats
+  std::uint64_t ns;  // min over the repeats; on wall_total, the sum of the per-stage minima,
+                     // so it can sit below min(repetition_ns)
   bool timed_out;
   std::optional<std::uint64_t> median_ns;  // absent on a marker row
   std::optional<std::string> failure_message;  // FAILED_* / PARTIAL_FAILED_* only
+  // wall_total rows only: the stage sum's max, and every finished repeat's stage sum.
+  std::optional<std::uint64_t> max_ns;
+  std::vector<std::uint64_t> repetition_ns;
 };
 
 struct StructuralRow {
@@ -863,6 +875,8 @@ struct LtlfsyntRow {
   // From --verbose: median over the repeats of the internal time. Missing when
   // any repeat lacks one, or a repeat timed out.
   std::optional<std::uint64_t> ltlfsynt_internal_ns;
+  std::optional<std::uint64_t> ltlfsynt_max_ns;  // max over the finished repeats
+  std::vector<std::uint64_t> ltlfsynt_repetition_ns;  // every finished repeat, in order
 };
 
 // Per (family, subject) running summary state, folded into a SummaryRow at
@@ -1102,6 +1116,14 @@ void WriteJsonOptU64(std::ostream& os, const std::optional<std::uint64_t>& v) {
   if (!v) os << "null"; else os << *v;
 }
 
+// `,"key":[v0,v1,...]`
+void WriteJsonU64List(std::ostream& os, const char* key,
+                      const std::vector<std::uint64_t>& v) {
+  os << ",\"" << key << "\":[";
+  for (std::size_t i = 0; i < v.size(); ++i) os << (i ? "," : "") << v[i];
+  os << "]";
+}
+
 void WriteJsonOptI64(std::ostream& os, const std::optional<std::int64_t>& v) {
   if (!v) os << "null"; else os << *v;
 }
@@ -1210,14 +1232,105 @@ int main(int argc, char** argv) {
             disagreements.push_back(std::move(d));
           };
 
-          // --- the five-method subjects (or whichever --subjects picked) ---
-          for (const BenchSubject* subject : subjects) {
+          // The ltlfsynt race pairs with this case: its formula file is
+          // written before the first repetition and removed after the last.
+          const bool race = c->tier == ComparabilityTier::t1 && !ltlfsynt_binary.empty();
+          std::optional<std::uint64_t> best_ns;
+          std::vector<std::uint64_t> samples_ns, internal_samples_ns;
+          bool internal_missing = false;
+          std::optional<bool> synt_realizable;
+          std::string failure_reason;
+          bool any_success = false, any_timeout = false;
+          std::string ins, outs, formula_path, write_error;
+          char case_dir[4096] = "";
+          bool formula_written = false;
+          if (race) {
+            const std::string phi_str = spot::str_psl(c->phi);
+            const std::string reduced =
+                "(" + c->psi_in.value_or("1") + ") -> (" + phi_str + ")";
+            for (const auto& ap : c->vars.inputs()) ins += (ins.empty() ? "" : ",") + ap;
+            for (const auto& ap : c->vars.outputs()) outs += (outs.empty() ? "" : ",") + ap;
+
+            // The formula goes to ltlfsynt through a file: one argv string is
+            // capped at MAX_ARG_STRLEN (128 KiB), and an enumerated psi_in passes that.
+            std::snprintf(case_dir, sizeof(case_dir), "%s",
+                          ltlf_ek::detail::temp_template("ltlf_ek_bench_case").c_str());
+            if (!mkdtemp(case_dir)) {
+              write_error = std::strerror(errno);
+              case_dir[0] = '\0';
+            }
+            formula_path = std::string(case_dir) + "/reduced.ltlf";
+            if (case_dir[0]) {
+              std::ofstream f(formula_path);
+              f << reduced << "\n";
+              formula_written = static_cast<bool>(f);
+              if (!formula_written) write_error = std::strerror(errno);
+            }
+
+          }
+          auto run_ltlfsynt_once = [&] {
+            const auto t0 = std::chrono::steady_clock::now();
+            const SubprocessResult sr = RunSubprocessCaptured(
+                ltlfsynt_binary,
+                {"--ins=" + ins, "--outs=" + outs, "--semantics=Mealy",
+                 "--verbose", "-F", formula_path},
+                args.timeout_seconds);
+            const auto t1 = std::chrono::steady_clock::now();
+            if (sr.timed_out) {
+              any_timeout = true;
+              return;
+            }
+            any_success = true;
+            const std::uint64_t ns = static_cast<std::uint64_t>(
+                std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0)
+                    .count());
+            samples_ns.push_back(ns);
+            if (!best_ns || ns < *best_ns) best_ns = ns;
+            synt_realizable =
+                ltlf_ek::parse_ltlfsynt_verdict(sr.exit_code, sr.stdout_text);
+            const ltlf_ek::LtlfsyntVerbose verbose =
+                ltlf_ek::parse_ltlfsynt_verbose(sr.stderr_text);
+            if (verbose.internal_ns)
+              internal_samples_ns.push_back(*verbose.internal_ns);
+            else
+              internal_missing = true;
+            if (!synt_realizable) {
+              failure_reason = ltlf_ek::detail::trim(
+                  StripLtlfsyntVerboseLines(sr.stderr_text).substr(0, 200));
+              if (failure_reason.empty())
+                failure_reason = "exit code " + std::to_string(sr.exit_code);
+            }
+          };
+
+          // Repetition i runs every subject once, then the ltlfsynt race once,
+          // before repetition i+1 starts: a load spike lands on all of them.
+          std::vector<RepeatedResult> results(subjects.size());
+          // The budget deadline is checked at the top of each repetition; a
+          // case it interrupts is dropped whole, so a case overruns --budget
+          // by at most one repetition.
+          for (int rep = 0; rep < args.repeat; ++rep) {
             if (std::chrono::steady_clock::now() >= deadline) {
               stopped_early = true;
               break;
             }
-            const RepeatedResult rr = RunCaseRepeated(
-                c, subject, args.repeat, std::chrono::seconds(args.timeout_seconds));
+            for (std::size_t si = 0; si < subjects.size(); ++si) {
+              const TimedRunResult tr = RunCaseWithTimeout(
+                  c, subjects[si], std::chrono::seconds(args.timeout_seconds));
+              AddRepetition(results[si], c, subjects[si], rep, args.repeat, tr);
+            }
+            if (race && formula_written) run_ltlfsynt_once();
+          }
+          if (case_dir[0]) {
+            std::remove(formula_path.c_str());
+            rmdir(case_dir);
+          }
+          if (stopped_early) break;
+          for (RepeatedResult& r : results) FinishRepeated(r);
+
+          // --- the five-method subjects (or whichever --subjects picked) ---
+          for (std::size_t si = 0; si < subjects.size(); ++si) {
+            const BenchSubject* subject = subjects[si];
+            const RepeatedResult& rr = results[si];
 
             failed_mem_count += rr.mem_failures;
             failed_fail_count += rr.fail_failures;
@@ -1313,7 +1426,9 @@ int main(int argc, char** argv) {
               timing_rows.push_back(TimingRow{family->name(), n, realizable,
                                               subject->name(), "wall_total",
                                               wall_total, false,
-                                              rr.median_wall_total});
+                                              rr.median_wall_total,
+                                              std::nullopt, rr.max_wall_total,
+                                              rr.wall_totals});
             }
             if (rr.timeouts > 0) {
               // Partial timeout: some repeats succeeded (used above for the
@@ -1367,11 +1482,6 @@ int main(int argc, char** argv) {
               }
             }
           }
-          if (stopped_early) {
-            check_cross_method();  // finished subjects may already disagree
-            break;
-          }
-
           // --- the ltlfsynt T1 race (PRD "The ltlfsynt T1 race") ---
           if (c->tier != ComparabilityTier::t1) {
             ltlfsynt_rows.push_back(LtlfsyntRow{
@@ -1393,75 +1503,6 @@ int main(int argc, char** argv) {
             check_cross_method();
             continue;
           }
-          const std::string phi_str = spot::str_psl(c->phi);
-          const std::string reduced =
-              "(" + c->psi_in.value_or("1") + ") -> (" + phi_str + ")";
-          std::string ins, outs;
-          for (const auto& ap : c->vars.inputs()) ins += (ins.empty() ? "" : ",") + ap;
-          for (const auto& ap : c->vars.outputs()) outs += (outs.empty() ? "" : ",") + ap;
-
-          // The formula goes to ltlfsynt through a file: one argv string is
-          // capped at MAX_ARG_STRLEN (128 KiB), and an enumerated psi_in passes that.
-          char case_dir[4096];
-          std::snprintf(case_dir, sizeof(case_dir), "%s",
-                        ltlf_ek::detail::temp_template("ltlf_ek_bench_case").c_str());
-          std::string write_error;
-          if (!mkdtemp(case_dir)) {
-            write_error = std::strerror(errno);
-            case_dir[0] = '\0';
-          }
-          const std::string formula_path = std::string(case_dir) + "/reduced.ltlf";
-          bool formula_written = false;
-          if (case_dir[0]) {
-            std::ofstream f(formula_path);
-            f << reduced << "\n";
-            formula_written = static_cast<bool>(f);
-            if (!formula_written) write_error = std::strerror(errno);
-          }
-
-          std::optional<std::uint64_t> best_ns;
-          std::vector<std::uint64_t> samples_ns, internal_samples_ns;
-          bool internal_missing = false;
-          std::optional<bool> synt_realizable;
-          std::string failure_reason;
-          bool any_success = false, any_timeout = false;
-          for (int rep = 0; formula_written && rep < args.repeat; ++rep) {
-            const auto t0 = std::chrono::steady_clock::now();
-            const SubprocessResult sr = RunSubprocessCaptured(
-                ltlfsynt_binary,
-                {"--ins=" + ins, "--outs=" + outs, "--semantics=Mealy",
-                 "--verbose", "-F", formula_path},
-                args.timeout_seconds);
-            const auto t1 = std::chrono::steady_clock::now();
-            if (sr.timed_out) {
-              any_timeout = true;
-              continue;
-            }
-            any_success = true;
-            const std::uint64_t ns = static_cast<std::uint64_t>(
-                std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0)
-                    .count());
-            samples_ns.push_back(ns);
-            if (!best_ns || ns < *best_ns) best_ns = ns;
-            synt_realizable =
-                ltlf_ek::parse_ltlfsynt_verdict(sr.exit_code, sr.stdout_text);
-            const ltlf_ek::LtlfsyntVerbose verbose =
-                ltlf_ek::parse_ltlfsynt_verbose(sr.stderr_text);
-            if (verbose.internal_ns)
-              internal_samples_ns.push_back(*verbose.internal_ns);
-            else
-              internal_missing = true;
-            if (!synt_realizable) {
-              failure_reason = ltlf_ek::detail::trim(
-                  StripLtlfsyntVerboseLines(sr.stderr_text).substr(0, 200));
-              if (failure_reason.empty())
-                failure_reason = "exit code " + std::to_string(sr.exit_code);
-            }
-          }
-          if (case_dir[0]) {
-            std::remove(formula_path.c_str());
-            rmdir(case_dir);
-          }
           if (!any_success) {
             row.status = any_timeout ? "timeout" : "error";
             if (!any_timeout)
@@ -1477,6 +1518,9 @@ int main(int argc, char** argv) {
             row.status = any_timeout ? "partial_timeout" : "ok";
             row.ltlfsynt_ns = best_ns;
             row.ltlfsynt_median_ns = Median(samples_ns);
+            row.ltlfsynt_max_ns =
+                *std::max_element(samples_ns.begin(), samples_ns.end());
+            row.ltlfsynt_repetition_ns = samples_ns;
             if (!any_timeout && !internal_missing)
               row.ltlfsynt_internal_ns = Median(internal_samples_ns);
             row.ltlfsynt_verdict = *synt_realizable ? "REALIZABLE" : "UNREALIZABLE";
@@ -1594,6 +1638,10 @@ int main(int argc, char** argv) {
       json << ",\"ns\":" << r.ns;
       json << ",\"median_ns\":"; WriteJsonOptU64(json, r.median_ns);
       json << ",\"timed_out\":" << (r.timed_out ? "true" : "false");
+      if (r.max_ns) {
+        json << ",\"max_ns\":" << *r.max_ns;
+        WriteJsonU64List(json, "repetition_ns", r.repetition_ns);
+      }
       if (r.failure_message) {
         json << ",\"failure_message\":";
         WriteJsonString(json, *r.failure_message);
@@ -1663,6 +1711,8 @@ int main(int argc, char** argv) {
       json << ",\"ltlfsynt_ns\":"; WriteJsonOptU64(json, r.ltlfsynt_ns);
       json << ",\"ltlfsynt_median_ns\":"; WriteJsonOptU64(json, r.ltlfsynt_median_ns);
       json << ",\"ltlfsynt_internal_ns\":"; WriteJsonOptU64(json, r.ltlfsynt_internal_ns);
+      json << ",\"ltlfsynt_max_ns\":"; WriteJsonOptU64(json, r.ltlfsynt_max_ns);
+      WriteJsonU64List(json, "ltlfsynt_repetition_ns", r.ltlfsynt_repetition_ns);
       json << ",\"verdict_mismatch\":" << (r.verdict_mismatch ? "true" : "false");
       json << ",\"error\":"; WriteJsonOptStr(json, r.error);
       json << "}";

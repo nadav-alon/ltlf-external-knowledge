@@ -9,14 +9,14 @@ import merge_sweep as ms
 
 def part(family, stopped=False, mismatches=0, wall=10, **prov):
     p = {"machine": "cn01", "cpu_model": "Xeon Gold 6130", "cmake_build_type": "Release", "spot_version": "2.15.1", "repo_commit": "abc",
-         "repeat": 5, "timeout_seconds": 20, "n_min": 2, "n_max": 6,
+         "repeat": 3, "timeout_seconds": 20, "n_min": 2, "n_max": 6,
          "subjects": ["s"], "budget_seconds": 4000000000, "spot_resolved_path": "/usr/local/lib",
          "families": [family],
          "stopped_early": stopped, "verdict_mismatch_count": mismatches,
          "sweep_wall_seconds": wall}
     p.update(prov)
-    return {"provenance": p, "timings": [{"family": family}],
-            "structural": [{"family": family}], "ltlfsynt": []}
+    return {"provenance": p, "timings": [{"family": family, "stage": "wall_total", "max_ns": 3, "repetition_ns": [1, 2, 3]}],
+            "structural": [{"family": family}], "ltlfsynt": [{"family": family, "ltlfsynt_max_ns": 3, "ltlfsynt_repetition_ns": [1, 2, 3]}]}
 
 
 class MergeSweep(unittest.TestCase):

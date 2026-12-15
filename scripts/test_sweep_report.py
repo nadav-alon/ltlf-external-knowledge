@@ -7,7 +7,9 @@ import sweep_report as sr
 
 def timing(family, n, real, subject, ns, med, stage="wall_total"):
     return {"family": family, "n": n, "realizable": real, "subject": subject,
-            "stage": stage, "ns": ns, "median_ns": med, "timed_out": False}
+            "stage": stage, "ns": ns, "median_ns": med, "timed_out": False,
+            "max_ns": None if med is None else max(med, ns),
+            "repetition_ns": [] if med is None else [ns, med, max(med, ns)]}
 
 
 def structural(family, n, real, subject, value, metric="product_states"):
@@ -25,12 +27,14 @@ _RAW_AND_MINIMIZED = [
 
 def lt(family, n, real, ns, med, status="ok"):
     return {"family": family, "n": n, "realizable": real, "status": status,
-            "ltlfsynt_ns": ns, "ltlfsynt_median_ns": med}
+            "ltlfsynt_ns": ns, "ltlfsynt_median_ns": med,
+            "ltlfsynt_max_ns": None if med is None else max(med, ns),
+            "ltlfsynt_repetition_ns": [] if med is None else [ns, med, max(med, ns)]}
 
 
 def sweep(timings=(), structural_rows=(), ltlfsynt=()):
     return {"provenance": {"cmake_build_type": "Release", "spot_version": "2.15.1",
-                           "repo_commit": "abcdef0123", "repeat": 5,
+                           "repo_commit": "abcdef0123", "repeat": 3,
                            "timeout_seconds": 20, "stopped_early": False,
                            "verdict_mismatch_count": 0},
             "timings": list(timings), "structural": list(structural_rows),
