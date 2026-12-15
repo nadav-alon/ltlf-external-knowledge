@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>PROTOTYPE: otfagg merge rules (#496)</title>
+<style>
+body{font:15px/1.5 system-ui,sans-serif;max-width:1100px;margin:2rem auto;padding:0 1rem;color:#222}
+h1{font-size:1.4rem;margin-bottom:.2rem} h2{font-size:1.1rem;margin-top:2rem;border-bottom:1px solid #ddd}
+.note{background:#f6f6f2;border-left:3px solid #2a6;padding:.6rem 1rem;margin:1rem 0}
+table{border-collapse:collapse;font-size:13px;margin:.5rem 0} td,th{border:1px solid #ddd;padding:3px 7px;text-align:left;vertical-align:top}
+th{background:#f3f3f3} .R{color:#185} .U{color:#a33} .bad{background:#fde8e8} .good{background:#e8f6ec}
+button{font:inherit;padding:.3rem .8rem;margin:.2rem;border:1px solid #2a6;background:#fff;border-radius:4px;cursor:pointer}
+button.on{background:#2a6;color:#fff} code{font-size:12px} .tabs button{border-radius:4px 4px 0 0}
+#panel{border:1px solid #ddd;padding:1rem;min-height:4rem}
+</style></head><body>
+<h1>PROTOTYPE: which merge rule should otfagg use?</h1>
+<p>otfagg (main.tex §3.2) merges every product state <code>([ψ], q_in, q_out)</code> into <code>[ψ]</code>. The rules differ in which letters are enabled at <code>[ψ]</code>:
+<b>first-rep</b> (Alg 3.2 as written: the first pair to reach <code>[ψ]</code> decides, then every "realizable" is gated by the check against the real T_in/T_out),
+<b>union-exact</b> (union of <code>cons</code> over the pairs that reach <code>[ψ]</code> in the full product; known letters become environment moves),
+<b>union-reach</b> (union over every state reachable in T_in/T_out alone).
+All are compared with Method 3.1 (the full product). Throwaway code with its own LTLf progression and game solver; it shares nothing with <code>src/</code>.</p>
+<div class="note" id="legend">R = realizable, U = unrealizable. <b>gate✓/✗</b>: the merged controller, lifted to a T_C over <code>[ψ]</code>, passes or fails the check against the real T_in/T_out.
+<b>b</b> = states explored to build, <b>g</b> = states explored by the gate. <b>exact</b>: every two pairs that reach the same <code>[ψ]</code> are knowledge-equivalent. <b>lossy(n)</b>: n states <code>[ψ]</code> where they are not.
+First-rep A/B: the search tries letters in ascending or descending order.</div>
+
+<h2>Walkthroughs</h2>
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+
+<h2>Free play: inspect one instance under one rule</h2>
+<p>Instance <select id="inst"></select> Rule <select id="rule"></select> <button id="go">Show merged game</button></p>
+<div id="free"></div>
+
+<h2>Generated corpus</h2>
+<p>Instances <input id="n" type="number" value="400" min="10" max="3000" style="width:5rem"> seed 496 <button id="gen">Run</button></p>
+<div id="gentab"></div>
+
+<script id="logic">
+/*LOGIC*/
+</script>
+<script>
+const P = OtfaggProto, $ = (id) => document.getElementById(id);
+const RU = (x) => `<span class="${x ? 'R' : 'U'}">${x ? 'R' : 'U'}</span>`;
+const RULES = { firstRepA: 'first-rep A', firstRepB: 'first-rep B', unionExact: 'union-exact', unionReach: 'union-reach' };
+function cell(x) { return x.merged ? `${RU(1)} ${x.gatePass ? 'gate✓' : 'gate✗'}` : RU(0); }
+function table(rs) {
+  let h = '<table><tr><th>instance</th><th>full product</th><th>exactness</th>' + Object.values(RULES).map(n => `<th>${n}</th>`).join('') + '</tr>';
+  for (const r of rs) {
+    h += `<tr><td>${r.name}</td><td>${RU(r.full.realizable)} b${r.full.states}</td><td>${r.exact.exact ? 'exact' : 'lossy(' + r.exact.lossyPsi + ')'}</td>`;
+    for (const k in RULES) { const x = r.rules[k]; const out = x.merged && x.gatePass;
+      h += `<td class="${out === r.full.realizable ? 'good' : 'bad'}">${cell(x)} b${x.build}${x.gateStates ? ' g' + x.gateStates : ''}</td>`; }
+    h += '</tr>';
+  }
+  return h + '</table>';
+}
+function detail(r, k) {
+  const x = r.rules[k], g = x.g, E = r.E;
+  let h = `<p><b>${r.name}</b>, ${RULES[k]}: merged game ${RU(g.realizable)}; full product ${RU(r.full.realizable)}.</p><table><tr><th>[ψ]</th><th>pairs reaching it in the full product</th><th>enabled letters</th><th>controller (sees I → plays o)</th></tr>`;
+  for (const p of g.order) {
+    const en = [...g.st.get(p).byI.values()].flatMap(m => [...m.values()].flat()).map(m => E.letterStr(m.v));
+    const ch = g.sigma.get(p); const ctl = ch ? [...ch].map(([I, o]) => `${E.letterStr(I)}→${E.letterStr(o)}`).join(', ') : '(losing)';
+    const reach = (r.full.reach.get(p) || []).map(([a, b]) => `(${a},${b})`).join(' ');
+    h += `<tr><td><code>${E.show(p)}</code></td><td>${reach}</td><td><code>${en.join(' ')}</code></td><td><code>${ctl}</code></td></tr>`;
+  }
+  h += '</table>';
+  if (x.gt) h += `<p>Gate against the real T_in/T_out: <b>${x.gt.pass ? 'passes' : 'fails'}</b> (${x.gt.states} states explored).</p>`;
+  return h;
+}
+const W = [P.witness(false, false), P.witness(true, false), P.witness(false, true), P.witness(true, true)].map(P.runAll);
+const HC = []; for (const n of [1, 2, 3, 4]) for (const m of [1, 2, 3, 4]) HC.push(P.runAll(P.hiddenCounter(n, m)));
+const ALL = [...W, ...HC];
+const TABS = [
+  { t: 'Witness as stated in #421', d: 'φ = X[!](o ↔ X[!]k), T_in sets k@2 = a@0. <b>Watch:</b> every rule says realizable and every gate passes. The system plays !o at step 1 and stops after two letters, because !X[!]k holds at the end of a trace. So this witness needs no knowledge and separates nothing.',
+    steps: [['Show the table row', () => table([W[0]])], ['Open first-rep A', () => detail(W[0], 'firstRepA')]] },
+  { t: 'Witness, fixed', d: 'φ = X[!](X[!]tt ∧ (o ↔ X[!]k)), so !o cannot end the trace early. <b>Watch:</b> the full product is realizable (copy a into o). First-rep A returns "always !o" and B returns "always o", and both fail the gate. Both union rules say unrealizable: a lost "realizable".',
+    steps: [['Table', () => table([W[2]])], ['first-rep A', () => detail(W[2], 'firstRepA')], ['first-rep B', () => detail(W[2], 'firstRepB')], ['union-exact', () => detail(W[2], 'unionExact')]] },
+  { t: 'Fixed witness, fresh copy', d: 'On the a0 = 1 branch, k@2 copies the fresh a@2, so the full product is unrealizable. <b>Watch:</b> first-rep A wrongly reports realizable and only the gate catches it. B says unrealizable. The verdict depends on search order.',
+    steps: [['Table', () => table([W[3]])], ['first-rep A', () => detail(W[3], 'firstRepA')], ['first-rep B', () => detail(W[3], 'firstRepB')]] },
+  { t: 'Hidden counter', d: 'T_in counts a mod n in secret, and k ↔ (count = 0). The system must predict the next k for m steps. The full product is realizable, because the system sees the history. <b>Watch:</b> for n ≥ 2 every merge loses, since [ψ] cannot hold the count. First-rep fails its gate (unknown), and the union rules say unrealizable. When n = 1 the instance is exact, and all rules agree.',
+    steps: [['Table', () => table(HC)], ['n=3 m=2, first-rep A', () => detail(HC[9], 'firstRepA')]] },
+];
+function tab(j) {
+  [...$('tabs').children].forEach((b, i) => b.className = i === j ? 'on' : '');
+  const T = TABS[j]; let s = 0;
+  const render = (out) => {
+    $('panel').innerHTML = `<p>${T.d}</p><p>` + T.steps.map(([l], i) => `<button data-s="${i}" ${i === s ? 'class="on"' : ''}>${i + 1}. ${l}</button>`).join('') + `</p><div>${out || ''}</div>`;
+    $('panel').querySelectorAll('button').forEach(b => b.onclick = () => { s = +b.dataset.s; const o = T.steps[s][1](); s = Math.min(s + 1, T.steps.length - 1); render(o); });
+  };
+  render();
+}
+TABS.forEach((T, j) => { const b = document.createElement('button'); b.textContent = T.t; b.onclick = () => tab(j); $('tabs').appendChild(b); });
+tab(1);
+ALL.forEach((r, i) => $('inst').add(new Option(r.name, i)));
+Object.entries(RULES).forEach(([k, n]) => $('rule').add(new Option(n, k)));
+$('go').onclick = () => $('free').innerHTML = detail(ALL[+$('inst').value], $('rule').value);
+$('gen').onclick = () => {
+  const G = P.generated(+$('n').value, 496).map(P.runAll); const ok = (x) => x.merged && x.gatePass;
+  const fullR = G.filter(r => r.full.realizable).length, km = G.filter(r => r.full.realizable && !r.rules.noKnowledge.merged);
+  let h = `<p>${G.length} instances; the full product says realizable on ${fullR}, exact on ${G.filter(r => r.exact.exact).length}, and the knowledge matters (no-knowledge loses) on ${km.length}. The full product explored ${G.reduce((a, r) => a + r.full.states, 0)} states.</p>
+  <table><tr><th>rule</th><th>says R before gate</th><th>wrong R before gate</th><th>gate ✗</th><th>final R</th><th>R lost vs full</th><th>R kept where knowledge matters</th><th>build states</th><th>gate states</th></tr>`;
+  for (const k of [...Object.keys(RULES), 'noKnowledge']) {
+    const xs = G.map(r => [r, r.rules[k]]);
+    h += `<tr><td>${RULES[k] || 'no knowledge (baseline)'}</td><td>${xs.filter(([, x]) => x.merged).length}</td><td>${xs.filter(([r, x]) => x.merged && !r.full.realizable).length}</td><td>${xs.filter(([, x]) => x.merged && !x.gatePass).length}</td><td>${xs.filter(([, x]) => ok(x)).length}</td><td>${xs.filter(([r, x]) => r.full.realizable && !ok(x)).length}</td><td>${km.filter(r => ok(r.rules[k])).length}</td><td>${xs.reduce((a, [, x]) => a + x.build, 0)}</td><td>${xs.reduce((a, [, x]) => a + x.gateStates, 0)}</td></tr>`;
+  }
+  $('gentab').innerHTML = h + '</table>';
+};
+$('gen').onclick();
+</script></body></html>
