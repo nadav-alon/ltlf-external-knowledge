@@ -2,9 +2,9 @@
 """Spreadsheet export for ltlf-ek-bench (docs/prd/benchmark-suite.md B6).
 
 Shelled out to by src/ltlf_ek_bench.cpp (never imported): reads the runner's
-committed JSON report and writes a 5-sheet workbook -- summary, timings,
-structural, ltlfsynt, provenance -- via openpyxl. If openpyxl is absent this
-falls back to five CSV files (stdlib csv, always available) rather than
+committed JSON report and writes a 7-sheet workbook -- summary, timings,
+structural, ltlfsynt, verdicts, cross_method_disagreements, provenance -- via openpyxl. If openpyxl is absent this
+falls back to seven CSV files (stdlib csv, always available) rather than
 losing the sweep, and says so loudly (PRD B6: "the measurements are the
 expensive part and must never be lost to a formatting dependency").
 
@@ -38,11 +38,19 @@ SHEET_COLUMNS = {
         "family", "n", "realizable", "tier", "psi_in", "status",
         "ek_verdict", "ltlfsynt_verdict", "ltlfsynt_ns", "verdict_mismatch",
     ],
+    # Each subject's own verdict per cell, with its declared verdict and flags.
+    "verdicts": [
+        "family", "n", "realizable", "subject", "verdict", "declared_verdict",
+        "declared_mismatch", "repetition_disagreement",
+    ],
+    "cross_method_disagreements": ["family", "n", "realizable", "realizable_by", "unrealizable_by"],
 }
 
 
 def cell(value):
-    """None -> "" for CSV/xlsx display; everything else passes through."""
+    """None -> "" and a list -> its items joined by ", " for CSV/xlsx display; everything else passes through."""
+    if isinstance(value, list):
+        return ", ".join(str(v) for v in value)
     return "" if value is None else value
 
 

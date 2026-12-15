@@ -111,6 +111,27 @@ def rq2(sweep):
     return _tabular(head, rows)
 
 
+def flagged_verdicts(sweep):
+    """Per family group, how many subject verdicts differ from the declared verdict and how many
+    have repetitions that disagree: {group: (declared_mismatches, repetition_disagreements)}.
+    Reads the sweep's `verdicts` rows; a sweep from before the bench recorded them gives {}."""
+    # TODO[#420]: print these in tab:times once that ticket decides what it shows.
+    out = defaultdict(lambda: (0, 0))
+    for r in sweep.get("verdicts", []):
+        d, e = out[family_group(r["family"])]
+        out[family_group(r["family"])] = (d + bool(r.get("declared_mismatch")), e + bool(r.get("repetition_disagreement")))
+    return dict(out)
+
+
+def cross_method_disagreements(sweep):
+    """Per family group, how many (family, N, realizability) cells have methods that disagree on the verdict:
+    {group: count}. Reads the sweep's `cross_method_disagreements` rows; an older sweep gives {}."""
+    out = defaultdict(int)
+    for d in sweep.get("cross_method_disagreements", []):
+        out[family_group(d["family"])] += 1
+    return dict(out)
+
+
 def rq1(sweep):
     """Per family at the sweep's largest N: each variant's median wall time with / without knowledge.
 

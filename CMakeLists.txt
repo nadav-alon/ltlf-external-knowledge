@@ -260,6 +260,9 @@ if(LTLF_EK_BUILD_TESTS)
   add_test(NAME merge_sweep_py
            COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/scripts/test_merge_sweep.py
            WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/scripts)
+  add_test(NAME bench_xlsx_export_py
+           COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/scripts/test_bench_xlsx_export.py
+           WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/scripts)
   add_test(NAME hard_instances_py
            COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/scripts/test_hard_instances.py
            WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/scripts)

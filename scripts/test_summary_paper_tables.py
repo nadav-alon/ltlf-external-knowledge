@@ -129,6 +129,21 @@ class Rq1(unittest.TestCase):
         row = [l for l in spt.rq1(s).splitlines() if l.startswith("zeta ")][0]
         self.assertTrue(row.endswith("& 1 \\\\"))
 
+    def test_flagged_verdicts_count_per_family_group_and_leave_rq1_unchanged(self):
+        s = hpc_sweep(timings=[timing("zeta", 2, True, K, 1e6, 1e6)])
+        before = spt.rq1(s)
+        row = {"family": "zeta", "n": 2, "realizable": True, "subject": K, "verdict": "REALIZABLE",
+               "declared_verdict": "REALIZABLE", "declared_mismatch": False, "repetition_disagreement": False}
+        s["verdicts"] = [row, dict(row, declared_mismatch=True), dict(row, repetition_disagreement=True, verdict=None)]
+        self.assertEqual(spt.flagged_verdicts(s), {"zeta": (1, 1)})
+        self.assertEqual(spt.rq1(s), before)
+        self.assertEqual(spt.flagged_verdicts(hpc_sweep()), {})
+        s["cross_method_disagreements"] = [{"family": "zeta", "n": 2, "realizable": True,
+                                            "realizable_by": ["a"], "unrealizable_by": ["b"]}]
+        self.assertEqual(spt.cross_method_disagreements(s), {"zeta": 1})
+        self.assertEqual(spt.rq1(s), before)
+        self.assertEqual(spt.cross_method_disagreements(hpc_sweep()), {})
+
     def test_rq1_last_column_is_headed_by_what_it_counts(self):
         s = hpc_sweep(timings=[timing("zeta", 2, True, K, 1e6, 1e6)])
         header = [l for l in spt.rq1(s).splitlines() if l.startswith("family ")][0]

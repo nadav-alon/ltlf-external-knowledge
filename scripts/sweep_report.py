@@ -280,6 +280,30 @@ def _headline(by_n, timeout_s):
     return lines
 
 
+def verdict_flags(row):
+    """The flags a verdicts row carries, as words."""
+    return [name for key, name in (("declared_mismatch", "differs from declared"),
+                                   ("repetition_disagreement", "repetitions disagree")) if row.get(key)]
+
+
+def verdict_lines(sweep):
+    """Report lines for the subjects' own verdicts: the provenance counts, a row per subject verdict
+    (flagged or clean) and the cross-method disagreements.
+    Empty for a sweep from before the bench recorded them."""
+    prov, out = sweep["provenance"], []
+    counts = [(k, label) for k, label in (("declared_verdict_mismatch_count", "differing from the declared verdict"),
+                                          ("cross_method_disagreement_count", "cross-method disagreements"),
+                                          ("repetition_disagreement_count", "repetition disagreements")) if k in prov]
+    out += [f"- subject verdicts {label}: {prov[k]}" for k, label in counts]
+    for r in sorted(sweep.get("verdicts", []), key=lambda r: (r["family"], r["n"], r["realizable"], r["subject"])):
+        out.append(f"  - `{r['family']}` N={r['n']} `{r['subject']}`: verdict {r['verdict'] or 'none'}, "
+                   f"declared {r['declared_verdict']}; {', '.join(verdict_flags(r)) or 'no flags'}")
+    for d in sweep.get("cross_method_disagreements", []):
+        out.append(f"  - `{d['family']}` N={d['n']}: realizable by {', '.join(d['realizable_by'])}; "
+                   f"unrealizable by {', '.join(d['unrealizable_by'])}")
+    return out
+
+
 def render(sweep, subject=EK_SUBJECT):
     prov = sweep["provenance"]
     rows = build_rows(sweep, subject)
@@ -318,6 +342,7 @@ def render(sweep, subject=EK_SUBJECT):
         "line counts the formulas it started from",
         "- ltlfsynt startup floor (~4 ms) is noted, not subtracted, in the wall-clock columns",
         f"- verdict mismatches: {prov['verdict_mismatch_count']}",
+        *verdict_lines(sweep),
         "",
     ]
     if prov["stopped_early"]:

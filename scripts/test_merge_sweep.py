@@ -45,6 +45,34 @@ class MergeSweep(unittest.TestCase):
         m = ms.merge([part("a"), part("b", failed_mem_count=1, failed_fail_count=1)])
         self.assertNotIn("failed_fail_count", m["provenance"])
 
+    VERDICT_KEYS = ("declared_verdict_mismatch_count", "cross_method_disagreement_count",
+                    "repetition_disagreement_count")
+
+    def test_verdict_counts_are_summed_and_their_rows_kept_when_parts_have_mismatches(self):
+        a = part("a", declared_verdict_mismatch_count=1, cross_method_disagreement_count=0,
+                 repetition_disagreement_count=2)
+        b = part("b", declared_verdict_mismatch_count=3, cross_method_disagreement_count=1,
+                 repetition_disagreement_count=0)
+        row_a = {"family": "a", "n": 2, "subject": "s", "verdict": "REALIZABLE", "declared_verdict": "UNREALIZABLE",
+                 "declared_mismatch": True, "repetition_disagreement": False}
+        row_b = {"family": "b", "n": 3, "subject": "s", "verdict": None, "declared_verdict": "REALIZABLE",
+                 "declared_mismatch": False, "repetition_disagreement": True}
+        dis = {"family": "b", "n": 3, "realizable": True, "realizable_by": ["s"], "unrealizable_by": ["t"]}
+        a["verdicts"], b["verdicts"], b["cross_method_disagreements"] = [row_a], [row_b], [dis]
+        m = ms.merge([a, b])
+        self.assertEqual([m["provenance"][k] for k in self.VERDICT_KEYS], [4, 1, 2])
+        self.assertEqual(m["verdicts"], [row_a, row_b])
+        self.assertEqual(m["cross_method_disagreements"], [dis])
+
+    def test_verdict_counts_are_missing_not_zero_when_a_part_lacks_them(self):
+        old = part("a")
+        new = part("b", declared_verdict_mismatch_count=1, cross_method_disagreement_count=1,
+                   repetition_disagreement_count=1)
+        for parts in ([old, new], [new, old], [old, part("c")]):
+            m = ms.merge(parts)
+            for k in self.VERDICT_KEYS:
+                self.assertNotIn(k, m["provenance"])
+
     def test_parts_with_n_min_one_and_n_equals_one_rows_merge(self):
         a, b = part("a", n_min=1), part("hidden-counter", n_min=1)
         b["timings"] = [{"family": "hidden-counter", "n": 1}]
