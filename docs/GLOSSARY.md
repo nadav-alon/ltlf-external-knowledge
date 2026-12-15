@@ -862,7 +862,11 @@ the existing term or update this file via `/glossary` — do not let drift happe
 - **Definition:** merge product states sharing a formula part; bounds size by
   the original DFA but **loses knowledge**. Alg 3.2's merge as written (the first
   pair to reach `[psi]` represents it) can be wrong in **both** directions; a union merge
-  can only lose a "realizable". Which rule to adopt is open (#496).
+  can only lose a "realizable". Adopted (#496, #421): the first-rep merge, checked by
+  the classes of *Knowledge-equivalent* on every merged transition. With no conflict it
+  loses nothing. After a conflict the controller is verified against the real
+  T_in/T_out; if that fails, the union merge over the states T_in and T_out reach
+  alone is solved, and an unrealizable result there is "unknown".
 - **C++:** `aggregate(...)`.
 - **Do not call it:** minimization, dedup, quotient.
 
