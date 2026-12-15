@@ -860,7 +860,9 @@ the existing term or update this file via `/glossary` — do not let drift happe
 - **`main.tex`:** Method 3.2 / 3.3 — key states on $[\psi]$ alone, collapsing
   transducer states.
 - **Definition:** merge product states sharing a formula part; bounds size by
-  the original DFA but **loses knowledge** (may be incomplete).
+  the original DFA but **loses knowledge**. Alg 3.2's merge as written (the first
+  pair to reach `[psi]` represents it) can be wrong in **both** directions; a union merge
+  can only lose a "realizable". Which rule to adopt is open (#496).
 - **C++:** `aggregate(...)`.
 - **Do not call it:** minimization, dedup, quotient.
 
@@ -872,6 +874,17 @@ the existing term or update this file via `/glossary` — do not let drift happe
   knowledge: it merges states of the *transducer*, not product states on ψ.
 - **Python:** `quotient(...)`, `encode(..., moore_quotient=True)` in `scripts/fond_encode.py`.
 - **Do not call it:** minimization (reserved against *Aggregation*'s list), aggregation.
+
+### Knowledge-equivalent
+- **`main.tex`:** `\cl` note after `\cref{alg:otfdfa_agg_product}` (§3.2).
+- **Definition:** two transducer-state pairs `(q_in, q_out)` are knowledge-equivalent
+  when they enable the same letters (`cons`), and the successors on each enabled
+  letter are again knowledge-equivalent. In other words, a bisimulation over
+  `Q_in × Q_out`: the joint form of *T_in Moore quotient*.
+- **Use:** if every two pairs that reach the same `[psi]` in the unmerged product
+  are knowledge-equivalent, *Aggregation* loses nothing, under any merge rule.
+- **C++:** — (none yet).
+- **Do not call it:** cons-bisimilar, residual-equal, equivalent (bare).
 
 ### Game solving (SolveDfa)
 - **`main.tex`:** `SolveDfa`$(P)$ (Methods 1 & 2, `alg:nfa_product:solve`
