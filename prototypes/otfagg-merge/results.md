@@ -1,5 +1,6 @@
-# otfagg merge-rule prototype: results (node run.js 2000)
+# otfagg merge-rule prototype: results
 
+## node run.js 2000
 ## witness
 | instance | full (states) | exactness | first-rep A | first-rep B | union exact | union reach |
 |---|---|---|---|---|---|---|
@@ -63,3 +64,14 @@ knowledge matters (full R, noKnowledge U): 389
   unionReach keeps R there: 196
 unionReach or firstRepA verified: 1096
 odd: [] 0
+
+## node cert.js
+random: n=2000 fullR=1230 | cert-vs-exact mismatches=0 | certified 512, of which first-rep verdict≠full: 0, gate✗: 0
+   states: full 20949, minimized-transducer product 19655, merged(first-rep) 9091
+   verified R: firstRepA 796, unionReach 1037, firstRepA-then-unionReach 1096, unionExact 1063; lossy with gate✗ 413
+psi-determined: n=1000 fullR=513 | cert-vs-exact mismatches=0 | certified 1000, of which first-rep verdict≠full: 0, gate✗: 0
+   states: full 4586, minimized-transducer product 4586, merged(first-rep) 4586
+   verified R: firstRepA 513, unionReach 484, firstRepA-then-unionReach 513, unionExact 513; lossy with gate✗ 0
+counter+witness: n=18 fullR=17 | cert-vs-exact mismatches=0 | certified 4, of which first-rep verdict≠full: 0, gate✗: 0
+   states: full 284, minimized-transducer product 284, merged(first-rep) 140
+   verified R: firstRepA 4, unionReach 4, firstRepA-then-unionReach 4, unionExact 4; lossy with gate✗ 14

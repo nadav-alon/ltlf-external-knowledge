@@ -149,6 +149,7 @@ const OtfaggProto = (() => {
       const f = C.rep(k); r = { psi: C.canon(prog(f, v)), b: acc(f, v) };
       fpCache.set(key, r); return r;
     }
+    if (inst.bindTout) inst.Tout = inst.bindTout(FP, C.canon(inst.phi));
     const consIn = (q, v) => (v & M.IK) === inst.Tin.lam(q, v & M.IF);
     const consOut = (q, v) => (v & M.OK) === inst.Tout.lam(q, v & (M.IF | M.IK | M.OF));
     const letterStr = (v) => names.map(n => (v & varBit[n]) ? n : '!' + n).join('');
@@ -229,22 +230,24 @@ const OtfaggProto = (() => {
   }
 
   // ---------- the three rules ----------
-  function firstRep(inst, E, descending) {
+  function firstRep(inst, E, descending, cls) {
     const { M, FP, init } = E;
     const rep = new Map([[init, [inst.Tin.init, inst.Tout.init]]]);
-    const stack = [init]; let pops = 0;
+    const stack = [init]; let pops = 0, conflicts = 0;
     const L = descending ? [...E.letters].reverse() : E.letters;
     while (stack.length) {
       const p = stack.pop(); pops++; const [qi, qo] = rep.get(p);
       for (const v of L) {
         if (!(E.consIn(qi, v) && E.consOut(qo, v))) continue;
         const { psi } = FP(p, v);
+        if (cls && rep.has(psi)) { const a = rep.get(psi), b = [inst.Tin.delta(qi, v), inst.Tout.delta(qo, v)];
+          if (cls.get(a[0] + ',' + a[1]) !== cls.get(b[0] + ',' + b[1])) conflicts++; }
         if (!rep.has(psi)) { rep.set(psi, [inst.Tin.delta(qi, v), inst.Tout.delta(qo, v)]); stack.push(psi); }
       }
     }
     const enabled = (p) => { const [qi, qo] = rep.get(p); return E.letters.filter(v => E.consIn(qi, v) && E.consOut(qo, v)); };
     const g = mergedGame(E, enabled);
-    return { ...g, build: pops, rep };
+    return { ...g, build: pops, rep, conflicts };
   }
   function unionExact(inst, E, full) {
     const enabled = (p) => E.letters.filter(v => full.reach.get(p).some(([qi, qo]) => E.consIn(qi, v) && E.consOut(qo, v)));
@@ -307,7 +310,7 @@ const OtfaggProto = (() => {
     }
     let lossyPsi = 0;
     for (const [, ps] of full.reach) if (new Set(ps.map(([a, b]) => cls.get(a + ',' + b))).size > 1) lossyPsi++;
-    return { exact: lossyPsi === 0, lossyPsi, classes: n };
+    return { exact: lossyPsi === 0, lossyPsi, classes: n, cls };
   }
 
   // ---------- run everything on one instance ----------
@@ -317,10 +320,10 @@ const OtfaggProto = (() => {
     const ex = exactness(inst, E, full);
     const rules = {};
     for (const [name, desc] of [['firstRepA', false], ['firstRepB', true]]) {
-      const g = firstRep(inst, E, desc);
+      const g = firstRep(inst, E, desc, ex.cls);
       const gt = g.realizable ? gate(inst, E, g.sigma) : null;
       rules[name] = { merged: g.realizable, build: g.build, gatePass: gt ? gt.pass : null, gateStates: gt ? gt.states : 0,
-                      output: g.realizable && gt.pass ? 'verified' : 'unknown', g, gt };
+                      output: g.realizable && gt.pass ? 'verified' : 'unknown', conflicts: g.conflicts, g, gt };
     }
     for (const [name, fn] of [['unionExact', () => unionExact(inst, E, full)], ['unionReach', () => unionReach(inst, E)]]) {
       const g = fn(); const gt = g.realizable ? gate(inst, E, g.sigma) : null;
@@ -328,7 +331,8 @@ const OtfaggProto = (() => {
                       output: g.realizable ? 'realizable' : 'unrealizable', g, gt };
     }
     { const g = mergedGame(E, () => E.letters); rules.noKnowledge = { merged: g.realizable, build: g.states, gatePass: g.realizable, gateStates: 0, output: '', g }; }
-    return { name: inst.name, family: inst.family, E, full: { realizable: full.realizable, states: full.states, reach: full.reach }, exact: ex, rules };
+    const minStates = new Set(full.order.map(t => t.psi + '#' + ex.cls.get(t.qi + ',' + t.qo))).size;
+    return { name: inst.name, family: inst.family, E, minStates, full: { realizable: full.realizable, states: full.states, reach: full.reach }, exact: ex, rules };
   }
 
   // ---------- instances ----------
@@ -385,6 +389,15 @@ const OtfaggProto = (() => {
     return out;
   }
 
-  return { runAll, witness, hiddenCounter, generated };
+  // Dependency-like T_out (TACAS'24 / outdep): its state is the formula state [psi] itself, lambda_out a function of it.
+  // A dependency-extracted T_out runs on a DFA of phi, whose state is a function of [psi] when that DFA is minimal.
+  function psiDetermined(count, seed) {
+    const base = generated(count, seed);
+    const h = (str) => { let x = seed | 0; for (let j = 0; j < str.length; j++) x = Math.imul(x ^ str.charCodeAt(j), 0x5bd1e995) ^ (x >>> 13); return x >>> 0; };
+    return base.map((inst, c) => ({ ...inst, name: `dep-${c}`, family: 'psi-determined T_out',
+      Tin: { init: 0, delta: () => 0, lam: (q, i) => (h('in' + c + ':' + i) & 1) ? 2 : 0 }, // memoryless T_in
+      bindTout: (FP, init) => ({ init, delta: (q, v) => FP(q, v).psi, lam: (q, x) => (h(c + q + ':' + x) & 1) ? 8 : 0 }) }));
+  }
+  return { runAll, witness, hiddenCounter, generated, psiDetermined };
 })();
 if (typeof module !== 'undefined') module.exports = OtfaggProto;

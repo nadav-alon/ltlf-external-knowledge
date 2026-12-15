@@ -7,3 +7,5 @@
 
 The gate is the `verify_controller` analogue: a reachability fixpoint over the real product under the lifted T_C. The bounded trace check (#402) is not modelled.
 union-reach: union over states reachable in T_in alone × states reachable in T_out alone, with letters filtered by each one's cons.
+- `cert.js`: the exactness certificate and the adopted rule on three corpora. `dep.js`: the dependency-like corpus.
+- Decision recorded on #496: first-rep + exactness certificate + gate, union-reach fallback.

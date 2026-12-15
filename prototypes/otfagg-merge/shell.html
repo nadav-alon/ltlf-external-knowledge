@@ -28,8 +28,11 @@ First-rep A/B: the search tries letters in ascending or descending order.</div>
 <p>Instance <select id="inst"></select> Rule <select id="rule"></select> <button id="go">Show merged game</button></p>
 <div id="free"></div>
 
+<h2>Decision (#496)</h2>
+<div class="note">Adopted: <b>first-rep + exactness certificate + gate, with a union-reach fallback</b>. Compute the knowledge-equivalence classes of T_in×T_out once. At every merged transition, check that the successor pair is in the class of the representative of [ψ'].
+No conflict means the result is exact, so no gate is needed. On a conflict, gate the result. If the gate fails, solve union-reach (sound, no gate). The certificate matched the exactness label on 3018/3018 instances.</div>
 <h2>Generated corpus</h2>
-<p>Instances <input id="n" type="number" value="400" min="10" max="3000" style="width:5rem"> seed 496 <button id="gen">Run</button></p>
+<p>Corpus <select id="corp"><option value="gen">random T_in/T_out (knowledge depends on history)</option><option value="dep">T_out state = [ψ] (dependency-like, TACAS'24)</option></select> Instances <input id="n" type="number" value="400" min="10" max="3000" style="width:5rem"> seed 496 <button id="gen">Run</button></p>
 <div id="gentab"></div>
 
 <script id="logic">
@@ -91,15 +94,17 @@ ALL.forEach((r, i) => $('inst').add(new Option(r.name, i)));
 Object.entries(RULES).forEach(([k, n]) => $('rule').add(new Option(n, k)));
 $('go').onclick = () => $('free').innerHTML = detail(ALL[+$('inst').value], $('rule').value);
 $('gen').onclick = () => {
-  const G = P.generated(+$('n').value, 496).map(P.runAll); const ok = (x) => x.merged && x.gatePass;
+  const G = ($('corp').value === 'dep' ? P.psiDetermined(+$('n').value, 7) : P.generated(+$('n').value, 496)).map(P.runAll); const ok = (x) => x.merged && x.gatePass;
   const fullR = G.filter(r => r.full.realizable).length, km = G.filter(r => r.full.realizable && !r.rules.noKnowledge.merged);
   let h = `<p>${G.length} instances; the full product says realizable on ${fullR}, exact on ${G.filter(r => r.exact.exact).length}, and the knowledge matters (no-knowledge loses) on ${km.length}. The full product explored ${G.reduce((a, r) => a + r.full.states, 0)} states.</p>
   <table><tr><th>rule</th><th>says R before gate</th><th>wrong R before gate</th><th>gate ✗</th><th>final R</th><th>R lost vs full</th><th>R kept where knowledge matters</th><th>build states</th><th>gate states</th></tr>`;
+  const cert = G.filter(r => r.rules.firstRepA.conflicts === 0); const hyb = G.filter(r => ok(r.rules.firstRepA) || ok(r.rules.unionReach)).length;
   for (const k of [...Object.keys(RULES), 'noKnowledge']) {
     const xs = G.map(r => [r, r.rules[k]]);
-    h += `<tr><td>${RULES[k] || 'no knowledge (baseline)'}</td><td>${xs.filter(([, x]) => x.merged).length}</td><td>${xs.filter(([r, x]) => x.merged && !r.full.realizable).length}</td><td>${xs.filter(([, x]) => x.merged && !x.gatePass).length}</td><td>${xs.filter(([, x]) => ok(x)).length}</td><td>${xs.filter(([r, x]) => r.full.realizable && !ok(x)).length}</td><td>${km.filter(r => ok(r.rules[k])).length}</td><td>${xs.reduce((a, [, x]) => a + x.build, 0)}</td><td>${xs.reduce((a, [, x]) => a + x.gateStates, 0)}</td></tr>`;
+    h += `<tr><td>${RULES[k] || 'know nothing: every letter enabled, k and p chosen by the environment'}</td><td>${xs.filter(([, x]) => x.merged).length}</td><td>${xs.filter(([r, x]) => x.merged && !r.full.realizable).length}</td><td>${xs.filter(([, x]) => x.merged && !x.gatePass).length}</td><td>${xs.filter(([, x]) => ok(x)).length}</td><td>${xs.filter(([r, x]) => r.full.realizable && !ok(x)).length}</td><td>${km.filter(r => ok(r.rules[k])).length}</td><td>${xs.reduce((a, [, x]) => a + x.build, 0)}</td><td>${xs.reduce((a, [, x]) => a + x.gateStates, 0)}</td></tr>`;
   }
-  $('gentab').innerHTML = h + '</table>';
+  $('gentab').innerHTML = h + `</table><p>Certificate (no conflict during first-rep A): ${cert.length} instances; it differs from the exactness label on ${G.filter(r => (r.rules.firstRepA.conflicts === 0) !== r.exact.exact).length}.
+  Adopted rule (first-rep A, then union-reach on unknown): ${hyb} verified. Product over the knowledge-minimized T_in×T_out: ${G.reduce((a, r) => a + r.minStates, 0)} states.</p>`;
 };
 $('gen').onclick();
 </script></body></html>
