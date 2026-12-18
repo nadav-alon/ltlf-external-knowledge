@@ -1,3 +1,4 @@
+#include <iostream>
 #include <random>
 #include <set>
 #include <stdexcept>
@@ -37,17 +38,37 @@ TEST(HoldsOnTrace, AtomIsReadAtPositionZero) {
   EXPECT_FALSE(Holds("p", {{}, {"p"}}));
 }
 
-TEST(HoldsOnTrace, BooleanConnectives) {
+TEST(HoldsOnTrace, NegationFlipsTheVerdict) {
+  EXPECT_FALSE(Holds("!p", {{"p"}}));
+  EXPECT_TRUE(Holds("!q", {{"p"}}));
+}
+
+TEST(HoldsOnTrace, ConjunctionNeedsBothOperands) {
   const Trace t = {{"p"}};
-  EXPECT_FALSE(Holds("!p", t));
   EXPECT_TRUE(Holds("p & !q", t));
   EXPECT_FALSE(Holds("p & q", t));
+}
+
+TEST(HoldsOnTrace, DisjunctionNeedsOneOperand) {
+  const Trace t = {{"p"}};
   EXPECT_TRUE(Holds("q | p", t));
   EXPECT_FALSE(Holds("q | !p", t));
+}
+
+TEST(HoldsOnTrace, ImplicationFailsOnlyFromTrueToFalse) {
+  const Trace t = {{"p"}};
   EXPECT_TRUE(Holds("q -> p", t));
   EXPECT_FALSE(Holds("p -> q", t));
+}
+
+TEST(HoldsOnTrace, EquivalenceHoldsExactlyWhenOperandsAgree) {
+  const Trace t = {{"p"}};
   EXPECT_TRUE(Holds("p <-> !q", t));
   EXPECT_FALSE(Holds("p <-> q", t));
+}
+
+TEST(HoldsOnTrace, ExclusiveOrHoldsExactlyWhenOperandsDiffer) {
+  const Trace t = {{"p"}};
   EXPECT_TRUE(Holds("p xor q", t));
   EXPECT_FALSE(Holds("p xor !q", t));
 }
@@ -106,8 +127,8 @@ TEST(HoldsOnTrace, StrongReleaseNeedsTheReleasingPosition) {
   EXPECT_TRUE(Holds("p M q", {{"p", "q"}}));
 }
 
-TEST(HoldsOnTrace, NestedMixedOperatorsDepthThree) {
-  // G(p -> F(q U r)) -- depth 4.
+TEST(HoldsOnTrace, MixedNestedOperatorsMatchHandComputedVerdicts) {
+  // G(p -> F(q U r)): every p is followed by a q-run ending in r.
   const std::string f = "G(p -> F(q U r))";
   EXPECT_TRUE(Holds(f, {{"p"}, {"q"}, {"r"}}));
   EXPECT_FALSE(Holds(f, {{"p"}, {"q"}, {}}));
@@ -117,7 +138,7 @@ TEST(HoldsOnTrace, NestedMixedOperatorsDepthThree) {
   EXPECT_TRUE(Holds(g, {{"q"}, {"p"}, {}}));
   EXPECT_FALSE(Holds(g, {{"q"}, {"p"}, {"q"}}));
   EXPECT_FALSE(Holds(g, {{"q"}, {}, {"p"}}));  // p last: strong next fails
-  // X(p R X[!] q) on a 3-trace.
+  // X(p R X[!] q): from position 1, q must hold at the next position until p releases it.
   EXPECT_TRUE(Holds("X(p R X[!] q)", {{}, {"p"}, {"q"}}));
   EXPECT_FALSE(Holds("X(p R X[!] q)", {{}, {}, {"q"}}));
 }
@@ -149,7 +170,7 @@ spot::formula RandomFormula(std::mt19937& rng, const std::vector<std::string>& a
     return spot::formula::ap(atoms[pick(atoms.size())]);
   }
   auto sub = [&] { return RandomFormula(rng, atoms, depth - 1); };
-  switch (pick(12)) {
+  switch (pick(14)) {
     case 0: return spot::formula::Not(sub());
     case 1: return spot::formula::And({sub(), sub()});
     case 2: return spot::formula::Or({sub(), sub()});
@@ -161,6 +182,8 @@ spot::formula RandomFormula(std::mt19937& rng, const std::vector<std::string>& a
     case 8: return spot::formula::U(sub(), sub());
     case 9: return spot::formula::R(sub(), sub());
     case 10: return spot::formula::W(sub(), sub());
+    case 11: return spot::formula::Equiv(sub(), sub());
+    case 12: return spot::formula::Xor(sub(), sub());
     default: return spot::formula::M(sub(), sub());
   }
 }
