@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Section 4 revision outline</title>
+<meta name="claude:search" content="Draft outline for revising the Algorithms section of a paper on LTLf synthesis with external knowledge. Lists each subsection, what it gains, where each method's formula-to-automaton translator is stated, and factual corrections. Plain memo layout.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#151515);--ink:light-dark(#111,#eee);--mut:light-dark(#555,#aaa);--acc:light-dark(#b3261e,#ff8a80);--line:light-dark(#ddd,#333)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0 auto;max-width:860px;padding:24px 16px 64px;background:var(--bg);color:var(--ink);font:16px/1.55 Georgia,serif}
+h1{font-size:34px;line-height:1.05;margin:.2em 0}h2{font-size:22px;margin:1.6em 0 .3em;border-top:1px solid var(--line);padding-top:.8em}
+h3{font-size:17px;margin:1.1em 0 .2em}
+.q{color:var(--acc);font-weight:bold}.mut{color:var(--mut);font-size:14px}
+ul{padding-left:1.2em}li{margin:.2em 0}code{font-size:14px;overflow-wrap:anywhere}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left;vertical-align:top}
+.scroll{overflow-x:auto}
+</style></head><body>
+<h1>§4 Algorithms: revision outline</h1>
+<p class="mut">Prototype for the "Section 4 revision outline" ticket. It describes structure and content, not final prose. <span class="q">Q</span> marks a decision still open. Sources: professor's notes ("§4 improve generally", "§4.3 less high level, more detail", "how we get from φ to a DFA"), the notation and citation decisions, the otfagg validity decision, and <code>docs/GLOSSARY.md</code> for what the code actually does.</p>
+
+<h2>Where each translator is stated</h2>
+<div class="scroll"><table>
+<tr><th>Method</th><th>φ → automaton</th><th>Stated in</th></tr>
+<tr><td>1 NFA product</td><td>mirror φ (X↦Y, X[!]↦Y[!]) → MONA (M2L-Str encoding, minimal DFA) → reverse edges</td><td>§4.1.1, steps 1–3; Table "Methods at a glance" gains a Translator column</td></tr>
+<tr><td>2 DFA product</td><td>Spot <code>ltlf_to_mtdfa</code> (explicit route: then <code>as_twa</code>)</td><td>§4.2 Construction, one sentence; table column</td></tr>
+<tr><td>3.1 On-the-fly DFA</td><td>Spot's formula progression (<code>ltlf_to_mtbdd</code>), one row per formula, never a full DFA</td><td>§4.3 Construction; table column</td></tr>
+</table></div>
+<p>New fact for the reader: Methods 2 and 3.1 use the <em>same</em> Spot translation. <code>ltlf_to_mtdfa</code> is progression explored to completion, so their goal states coincide, and 3.1 differs from 2 only in what it builds. Method 1 is the only one that goes through MONA.</p>
+
+<h2>§4 intro</h2>
+<ul>
+<li>Shared interface (unchanged).</li>
+<li><b>New:</b> one correctness theorem for all methods. Each returns T_C iff the problem is realizable, and the T_C it returns is a solution (Def 3). Proof pointer: the product's language is L(φ) ∩ consistent traces. This assumes total T_in, T_out (the totality decision; Def 1 changes in the "knowledge transducers are total" paper ticket).</li>
+<li>The scope sentence changes if otfagg enters §4 (<span class="q">Q1</span>).</li>
+</ul>
+
+<h2>§4.1 Method 1: NFA product</h2>
+<h3>4.1.1 From LTLf to a small NFA</h3>
+<ul>
+<li>Lead-in cites ZhuPuVardi2019 for the whole pipeline.</li>
+<li>Step 1: the mirror sends each future operator to its past dual, <b>both strengths</b> (X↦Y, X[!]↦Y[!]). Cite DeGiacomoDiStasioFuggittiRubin2020, Lemma 1. Needs §2's Y/Y[!] pair.</li>
+<li>Step 2: name MONA (Henriksen1995). We encode the past formula into M2L-Str, and MONA returns the minimal DFA.</li>
+<li>Step 3: reverse (unchanged).</li>
+</ul>
+<h3>4.1.2 Product, 4.1.3 Solving</h3>
+<ul><li>Unchanged apart from wording.</li></ul>
+<h3>4.1.4 Complexity</h3>
+<ul><li>State the theorem <code>thm:nfa-mirror-size</code> (N has 2^O(|φ|) states). Proof sketch: LTLf → AFA is linear (DeGiacomoVardi2013), and a k-state AFA's reverse has a 2^k-state DFA (ChandraKozenStockmeyer1981 §5.1); MONA's minimality does the rest.</li></ul>
+
+<h2>§4.2 Method 2: DFA product</h2>
+<ul>
+<li>Translator sentence (Spot <code>ltlf_to_mtdfa</code>).</li>
+<li>Complexity: optional KupfermanVardi2001 for the forward lower bound. Their witness is 2^2^Ω(√|φ|), so do not call it tight.</li>
+<li>Running-example continuation stays.</li>
+</ul>
+
+<h2>§4.3 Method 3.1: on-the-fly DFA product (the "more detail" section)</h2>
+<ul>
+<li><b>Progression as Spot does it:</b> for each formula ψ, one MTBDD <em>row</em> covers every letter at once. Its leaves are <i>false</i> (irrevocably violated), <i>true</i> (irrevocably satisfied) or a terminal (ψ′, b). FP(ψ, v) is that row restricted to v.</li>
+<li><b>[ψ] corrected:</b> Spot's propositional-equivalence representative, not semantic equivalence as the text now says. States whose rows are identical are also fused.</li>
+<li><b>Successors without enumerating letters:</b> the consistent letters at (s, t) form one BDD region. The row is restricted to it and split by the δ guards, so no letter is ever enumerated.</li>
+<li><b>Sinks:</b> a <i>true</i> leaf goes to the accepting sink and that branch is pruned; a <i>false</i> leaf goes to the rejecting sink. Acceptance on transitions (kept).</li>
+<li><b>Exploration order corrected:</b> a worklist/BFS (the code), not the stack the pseudocode shows.</li>
+<li><b>Solving corrected:</b> two variants. Either solve after exploring, or solve on the fly (backpropagation) and abort once the initial state's winner is known. §8 measures the on-the-fly variant with Spot's LTLf simplifier applied to φ first. The current text claims early termination always.</li>
+<li>Pseudocode form: <span class="q">Q3</span>.</li>
+<li>Running example through progression: <span class="q">Q4</span>.</li>
+<li>Complexity (unchanged).</li>
+</ul>
+
+<h2>§4.4 Method 3.2: otfagg (<span class="q">Q1</span>)</h2>
+<ul>
+<li>Construction: key states on [ψ]; merge by first representative plus the exactness certificate; after a conflict, the gate (T_C over [ψ], checked by verify_controller and the bounded trace check), else union-reach.</li>
+<li>Lemma (lossless): if every two pairs reaching the same [ψ] are knowledge-equivalent, the merged game is a quotient of the 3.1 product, so the verdict and the controller are exact.</li>
+<li>Proposition (certificate): no conflict ⇔ the lemma's condition holds. Proof by induction along the run.</li>
+<li>Proposition (union-reach soundness): by simulation, every allowed trace of the full product is a play of the merged game.</li>
+<li>Draft text: the <code>\cl</code> note in latex/main.tex §3.2.</li>
+</ul>
+
+<h2>§4.5 Explicit vs symbolic</h2>
+<ul><li>Add that the symbolic Method 1 fuses product and determinization into one symbolic search (no intermediate product), and that no symbolic route enumerates letters.</li></ul>
+<h2>§4.6 Comparison table</h2>
+<ul><li>New Translator column; a 3.2 row if <span class="q">Q1</span> says so.</li></ul>
+
+<h2>Not in §4</h2>
+<ul class="mut">
+<li>Formal ⊨, Y/Y[!], turn-order definition: §2 (notation decision).</li>
+<li>Def 1 totality: its own paper ticket. "Method 2 is the plain composition": §7 ticket. Baseline naming: its own ticket.</li>
+</ul>
+</body></html>
