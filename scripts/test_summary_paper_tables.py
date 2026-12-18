@@ -5,7 +5,7 @@ import unittest
 import summary_paper_tables as spt
 from test_sweep_report import lt, structural, sweep, timing
 
-K, NK = spt.SIMP, spt.SIMP_NK
+K, AS_FORMULA = spt.SIMP, spt.SIMP_AS_FORMULA
 
 
 def hpc_sweep(**kw):
@@ -21,22 +21,22 @@ def lt_row(family, n, real, med, internal):
 class Rq2(unittest.TestCase):
     def test_rq2_row_pairs_the_simplified_solves_and_reads_ltlfsynt_full_and_stage_time(self):
         s = hpc_sweep(
-            timings=[timing("zeta", 2, True, K, 2e6, 2e6), timing("zeta", 2, True, NK, 8e6, 8e6)],
+            timings=[timing("zeta", 2, True, K, 2e6, 2e6), timing("zeta", 2, True, AS_FORMULA, 8e6, 8e6)],
             ltlfsynt=[lt_row("zeta", 2, True, 20e6, 5e6)])
         row = [l for l in spt.rq2(s).splitlines() if l.startswith("zeta ")][0]
         self.assertEqual(row, "zeta & 2 & 2.00 & 8.00 & 4.00$\\times$ & 0 & 20.00 & 5.00 \\\\")
 
     def test_rq2_reads_t_o_and_a_lower_bound_when_the_no_knowledge_side_never_finishes(self):
         s = hpc_sweep(timings=[timing("zeta", 2, True, K, 1e6, 1e6),
-                               timing("zeta", 2, True, NK, 0, None, stage="TIMEOUT")])
+                               timing("zeta", 2, True, AS_FORMULA, 0, None, stage="TIMEOUT")])
         s["provenance"]["timeout_seconds"] = 1
         row = [l for l in spt.rq2(s).splitlines() if l.startswith("zeta ")][0]
         self.assertEqual(row.split(" & ")[3:5], ["t/o", "$\\ge$ 1000.00$\\times$"])
 
     def test_rq2_reads_t_o_for_a_side_with_an_unfinished_cell_not_the_median_of_the_rest(self):
         s = hpc_sweep(timings=[timing("zeta", 2, True, K, 1e6, 1e6), timing("zeta", 2, False, K, 1e6, 1e6),
-                               timing("zeta", 2, True, NK, 2e6, 2e6),
-                               timing("zeta", 2, False, NK, 0, None, stage="TIMEOUT")],
+                               timing("zeta", 2, True, AS_FORMULA, 2e6, 2e6),
+                               timing("zeta", 2, False, AS_FORMULA, 0, None, stage="TIMEOUT")],
                       ltlfsynt=[lt_row("zeta", 2, True, 20e6, 5e6),
                                 dict(lt_row("zeta", 2, False, 0, 0), status="timeout")])
         s["provenance"]["timeout_seconds"] = 1
@@ -44,53 +44,53 @@ class Rq2(unittest.TestCase):
         self.assertEqual(row.split(" & ")[2:], ["1.00", "t/o", "$\\ge$ 501.00$\\times$", "0", "t/o", "t/o \\\\"])
 
     def test_rq2_reads_no_knowledge_t_o_only_when_it_timed_out_where_the_knowledge_side_is_partial(self):
-        def row(nk_true):
+        def row(as_formula_true):
             s = hpc_sweep(timings=[timing("zeta", 2, True, K, 1e6, 1e6),
                                    timing("zeta", 2, False, K, 0, None, stage="TIMEOUT"),
-                                   timing("zeta", 2, False, NK, 3e6, 3e6), nk_true])
+                                   timing("zeta", 2, False, AS_FORMULA, 3e6, 3e6), as_formula_true])
             return [l for l in spt.rq2(s).splitlines() if l.startswith("zeta ")][0].split(" & ")[2:5]
-        self.assertEqual(row(timing("zeta", 2, True, NK, 0, None, stage="TIMEOUT")), ["t/o", "t/o", "n/a"])
-        self.assertEqual(row(timing("zeta", 2, True, NK, 2e6, 2e6)), ["t/o", "n/a", "n/a"])
+        self.assertEqual(row(timing("zeta", 2, True, AS_FORMULA, 0, None, stage="TIMEOUT")), ["t/o", "t/o", "n/a"])
+        self.assertEqual(row(timing("zeta", 2, True, AS_FORMULA, 2e6, 2e6)), ["t/o", "n/a", "n/a"])
 
     def test_rq2_reads_mem_or_fail_for_a_failed_no_knowledge_cell_and_excludes_it_from_the_speedup(self):
         def row(stage):
             s = hpc_sweep(timings=[timing("zeta", 2, True, K, 1e6, 1e6), timing("zeta", 2, False, K, 1e6, 1e6),
-                                   timing("zeta", 2, True, NK, 4e6, 4e6),
-                                   timing("zeta", 2, False, NK, 0, None, stage=stage)])
+                                   timing("zeta", 2, True, AS_FORMULA, 4e6, 4e6),
+                                   timing("zeta", 2, False, AS_FORMULA, 0, None, stage=stage)])
             return [l for l in spt.rq2(s).splitlines() if l.startswith("zeta ")][0].split(" & ")[2:6]
         self.assertEqual(row("FAILED_mem"), ["1.00", "mem", "4.00$\\times$", "1"])
         self.assertEqual(row("FAILED_exit_1"), ["1.00", "fail", "4.00$\\times$", "1"])
 
     def test_rq2_shows_the_worst_marker_and_a_bound_over_the_timed_out_cells_only(self):
         s = hpc_sweep(timings=[timing("zeta", 2, True, K, 1e6, 1e6), timing("zeta", 2, False, K, 1e6, 1e6),
-                               timing("zeta", 2, True, NK, 0, None, stage="TIMEOUT"),
-                               timing("zeta", 2, False, NK, 0, None, stage="FAILED_mem")])
+                               timing("zeta", 2, True, AS_FORMULA, 0, None, stage="TIMEOUT"),
+                               timing("zeta", 2, False, AS_FORMULA, 0, None, stage="FAILED_mem")])
         s["provenance"]["timeout_seconds"] = 1
         row = [l for l in spt.rq2(s).splitlines() if l.startswith("zeta ")][0].split(" & ")
         self.assertEqual(row[3:6], ["mem", "$\\ge$ 1000.00$\\times$", "1"])
 
     def test_rq2_reads_the_knowledge_side_marker_when_it_failed(self):
         s = hpc_sweep(timings=[timing("zeta", 2, True, K, 0, None, stage="FAILED_mem"),
-                               timing("zeta", 2, True, NK, 4e6, 4e6)])
+                               timing("zeta", 2, True, AS_FORMULA, 4e6, 4e6)])
         row = [l for l in spt.rq2(s).splitlines() if l.startswith("zeta ")][0].split(" & ")
         self.assertEqual(row[2:5], ["mem", "n/a", "n/a"])
 
     def test_rq2_lists_each_slippery_arm_on_its_own_row(self):
         s = hpc_sweep(timings=[timing(f, 2, True, k, 2e6, 2e6) for f in ("slippery-binary", "slippery-onehot")
-                               for k in (K, NK)])
+                               for k in (K, AS_FORMULA)])
         rows = [l.split(" & ")[0] for l in spt.rq2(s).splitlines()]
         self.assertIn("slippery-binary", rows)
         self.assertIn("slippery-onehot", rows)
 
     def test_rq2_ignores_every_n_but_the_familys_largest(self):
-        s = hpc_sweep(timings=[timing("zeta", n, True, k, 2e6 * n, 2e6 * n) for n in (1, 2) for k in (K, NK)])
+        s = hpc_sweep(timings=[timing("zeta", n, True, k, 2e6 * n, 2e6 * n) for n in (1, 2) for k in (K, AS_FORMULA)])
         rows = [l for l in spt.rq2(s).splitlines() if l.startswith("zeta ")]
         self.assertEqual(len(rows), 1)
         self.assertTrue(rows[0].startswith("zeta & 2 &"))
 
     def test_rq2_reads_each_family_at_its_own_largest_n_of_a_merged_per_n_sweep(self):
         s = hpc_sweep(timings=[timing(f, n, True, k, 2e6, 2e6) for f, top in (("zeta", 2), ("eta", 4))
-                               for n in range(2, top + 1) for k in (K, NK)])
+                               for n in range(2, top + 1) for k in (K, AS_FORMULA)])
         rows = {l.split(" & ")[0]: l.split(" & ")[1] for l in spt.rq2(s).splitlines() if " & " in l}
         self.assertEqual((rows["zeta"], rows["eta"]), ("2", "4"))
 
@@ -98,7 +98,7 @@ class Rq2(unittest.TestCase):
 class Rq1(unittest.TestCase):
     def test_rq1_row_lists_every_variant_as_knowledge_over_no_knowledge_at_the_largest_n(self):
         s = hpc_sweep(timings=[
-            timing("zeta", 2, True, "nfa-product", 3e6, 3e6), timing("zeta", 2, True, "nfa-product-nk", 6e6, 6e6),
+            timing("zeta", 2, True, "nfa-product", 3e6, 3e6), timing("zeta", 2, True, "nfa-product-as-formula", 6e6, 6e6),
             timing("zeta", 1, True, "nfa-product", 9e6, 9e6)])
         row = [l for l in spt.rq1(s).splitlines() if l.startswith("zeta ")][0]
         self.assertEqual(row.split(" & ")[2], "3.00 / 6.00")
@@ -173,9 +173,9 @@ class Figures(unittest.TestCase):
         self.assertEqual(spt.speedup(s).splitlines()[0], "\\addplot coordinates {(1,5) (2,10)};")
 
     def test_prune_series_is_the_explored_roots_of_the_simplified_pair_not_the_explicit_product(self):
-        s = hpc_sweep(timings=[timing("zeta", 1, True, K, 1e6, 1e6), timing("zeta", 1, True, NK, 1e6, 1e6)],
+        s = hpc_sweep(timings=[timing("zeta", 1, True, K, 1e6, 1e6), timing("zeta", 1, True, AS_FORMULA, 1e6, 1e6)],
                       structural_rows=[structural("zeta", 1, True, K, 3, "product_mtdfa_roots"),
-                                       structural("zeta", 1, True, NK, 12, "product_mtdfa_roots")])
+                                       structural("zeta", 1, True, AS_FORMULA, 12, "product_mtdfa_roots")])
         self.assertEqual(spt.prune_ratio(s).splitlines()[0], "\\addplot coordinates {(1,0.25)};")
 
     def test_speedup_series_omits_an_n_where_a_cell_timed_out(self):

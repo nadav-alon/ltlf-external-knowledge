@@ -68,7 +68,7 @@ if [[ ! "$task" =~ ^[0-9]+$ || -z "${task_family[$task]:-}" ]]; then
 fi
 families="${task_family[$task]}"
 n="${task_n[$task]}"
-subjects="otf-mtdfa-product,otf-mtdfa-product-otfsolve,otf-mtdfa-product-otfsolve-simp,otf-mtdfa-product-nk,otf-mtdfa-product-nk-otfsolve,otf-mtdfa-product-nk-otfsolve-simp,dfa-product,dfa-product-unpruned,dfa-product-nk,knowledge-sizes,nfa-product,mtdfa-product,mtnfa-product,nfa-product-nk,mtdfa-product-nk,mtnfa-product-nk"
+subjects="otf-mtdfa-product,otf-mtdfa-product-otfsolve,otf-mtdfa-product-otfsolve-simp,otf-mtdfa-product-as-formula,otf-mtdfa-product-as-formula-otfsolve,otf-mtdfa-product-as-formula-otfsolve-simp,dfa-product,dfa-product-unpruned,dfa-product-as-formula,knowledge-sizes,nfa-product,mtdfa-product,mtnfa-product,nfa-product-as-formula,mtdfa-product-as-formula,mtnfa-product-as-formula"
 
 image="${EK_IMAGE:-$HOME/ltlf-ek.sif}"
 out_dir="${EK_OUT:-$HOME/ek-sweep/${SLURM_ARRAY_JOB_ID:-local}}"

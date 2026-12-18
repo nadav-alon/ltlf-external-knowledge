@@ -45,17 +45,17 @@ class HardRace(unittest.TestCase):
         self.assertIn("TwoCountersDisButAC", names)
 
     def test_the_bar_is_met_when_a_fixed_arm_is_twice_as_fast_as_both_baselines(self):
-        def mux16_cells(fixed_wall, nk_wall=10.0, nk_status="ok"):
-            return [dict(cell("mux-16", "nk", "REALIZABLE", nk_status), wall_s=nk_wall),
+        def mux16_cells(fixed_wall, as_formula_wall=10.0, as_formula_status="ok"):
+            return [dict(cell("mux-16", "nk", "REALIZABLE", as_formula_status), wall_s=as_formula_wall),
                     dict(cell("mux-16", "ltlfsynt", "REALIZABLE"), wall_s=8.0),
                     dict(cell("mux-16", "ek-compact-fixed", "REALIZABLE"), wall_s=fixed_wall)]
         self.assertTrue(hr.bar(mux16_cells(4.0), 60, {}, [])["met"])
         self.assertFalse(hr.bar(mux16_cells(4.1), 60, {}, [])["met"])
         self.assertFalse(hr.bar(mux16_cells(1.0), 60, {"mux-16": {}}, [])["met"])
-        self.assertTrue(hr.bar(mux16_cells(3.9, nk_wall=99.0, nk_status="timeout"), 60, {}, [])["met"])
+        self.assertTrue(hr.bar(mux16_cells(3.9, as_formula_wall=99.0, as_formula_status="timeout"), 60, {}, [])["met"])
         self.assertFalse(hr.bar(mux16_cells(1.0), 60, {}, ["mux-16:ek-compact-fixed"])["met"])
-        self.assertFalse(hr.bar(mux16_cells(1.0, nk_wall=99.0, nk_status="error"), 60, {}, [])["met"])
-        self.assertEqual(hr.bar(mux16_cells(1.0, nk_status="error"), 60, {}, [])["evidence"], [])
+        self.assertFalse(hr.bar(mux16_cells(1.0, as_formula_wall=99.0, as_formula_status="error"), 60, {}, [])["met"])
+        self.assertEqual(hr.bar(mux16_cells(1.0, as_formula_status="error"), 60, {}, [])["evidence"], [])
 
     def test_unchecked_instances_report_beside_the_checked_and_never_make_the_bar_met(self):
         def shift21_cells(controller=None, fixed_verdict="REALIZABLE"):

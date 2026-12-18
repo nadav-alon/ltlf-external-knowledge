@@ -68,9 +68,9 @@ families="slippery-binary,slippery-onehot,slippery-binary-compact,knowledge-chai
 # The EK champion with and without on-the-fly solving, its in-process formula
 # baseline likewise, each also with Spot's LTLf formula simplifier run on phi
 # (the -simp subjects), the explicit product with and without the knowledge (the
-# prune ratio), the folded no-knowledge product (its second baseline), and the
+# prune ratio), the folded knowledge-as-formula product (its second baseline), and the
 # explicit NFA and MTDFA/MTNFA products, each with and without the knowledge.
-subjects="otf-mtdfa-product,otf-mtdfa-product-otfsolve,otf-mtdfa-product-otfsolve-simp,otf-mtdfa-product-nk,otf-mtdfa-product-nk-otfsolve,otf-mtdfa-product-nk-otfsolve-simp,dfa-product,dfa-product-unpruned,dfa-product-nk,knowledge-sizes,nfa-product,mtdfa-product,mtnfa-product,nfa-product-nk,mtdfa-product-nk,mtnfa-product-nk"
+subjects="otf-mtdfa-product,otf-mtdfa-product-otfsolve,otf-mtdfa-product-otfsolve-simp,otf-mtdfa-product-as-formula,otf-mtdfa-product-as-formula-otfsolve,otf-mtdfa-product-as-formula-otfsolve-simp,dfa-product,dfa-product-unpruned,dfa-product-as-formula,knowledge-sizes,nfa-product,mtdfa-product,mtnfa-product,nfa-product-as-formula,mtdfa-product-as-formula,mtnfa-product-as-formula"
 
 # The logs sit next to build_dir, not inside it, so its parent must exist.
 mkdir -p "$(dirname "$build_dir")"
