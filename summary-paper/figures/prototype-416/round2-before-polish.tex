@@ -1,0 +1,89 @@
+% PROTOTYPE (#416), round 2, throwaway: one step as a block chain, then the whole trace built from it.
+\documentclass[11pt]{article}
+\usepackage[margin=0.6in,landscape]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,calc,fit,backgrounds,shapes.geometric}
+\input{macros}
+\pagestyle{empty}
+\definecolor{envc}{RGB}{200,90,40}
+\definecolor{tinc}{RGB}{215,145,30}
+\definecolor{tcc}{RGB}{40,100,190}
+\definecolor{toutc}{RGB}{50,145,105}
+\tikzset{
+  wire/.style={-{Stealth[length=2.2mm]}, thick},
+  st/.style={-{Stealth[length=1.8mm]}, dashed},
+  blk/.style={draw, very thick, rounded corners, minimum width=27mm, minimum height=10mm, align=center, fill=white},
+  dl/.style={draw, thick, minimum width=9mm, minimum height=6mm, font=\small, fill=white},
+  wl/.style={font=\small, above},
+}
+\begin{document}
+
+%======================================================================
+\section*{Figure 1: one step $i$}
+\begin{center}
+\begin{tikzpicture}[x=10mm,y=10mm]
+  \node[blk, draw=envc]  (E)  at (0,0)  {Env sets $\Ifree$};
+  \node[blk, draw=tinc]  (Ti) at (4.6,0)  {$\Tin$ sets $\Iknown$};
+  \node[blk, draw=tcc]   (C)  at (9.2,0)  {$T_C$ sets $\Ofree$};
+  \node[blk, draw=toutc] (To) at (14,0) {$\Tout$ sets $\Oknown$};
+  \node[diamond, draw=tcc, very thick, aspect=1.6, inner sep=1pt, font=\small] (D) at (18,0) {$T_C$: end?};
+
+  \draw[wire, envc]  (E)  -- node[wl] {$\Ifree$} (Ti);
+  \draw[wire, tinc]  (Ti) -- node[wl] {$\mathcal{I}$} (C);
+  \draw[wire, tcc]   (C)  -- node[wl] {$\mathcal{I}\cup\Ofree$} (To);
+  \draw[wire, toutc] (To) -- node[wl, pos=0.7] {$\pi[i]$} (D);
+  \draw[wire, tcc] (D.east) -- ++(10mm,0) node[right, align=left, font=\small] {stop:\\trace $\pi[0..i]$};
+  \draw[wire, tcc] (D.south) -- ++(0,-8mm) node[below, font=\small] {go on to step $i{+}1$};
+
+  % states in (top), delta below each block; s' leaves delta to the left; the letter bus runs under the delta row
+  \coordinate (tap) at ($(To.east)+(4mm,0)$);
+  \foreach \b/\s/\c in {Ti/in/tinc, C/C/tcc, To/out/toutc} {
+    \draw[st, \c] ($(\b.north)+(0,10mm)$) node[above, font=\small] {$s_{\s,i}$} -- (\b.north);
+    \node[dl, draw=\c, below=8mm of \b] (d\b) {$\delta_{\s}$};
+    \draw[st, \c] (\b.south) -- (d\b.north);
+    \draw[st, \c] (d\b.west) -- ++(-9mm,0) node[left, font=\small] {$s_{\s,i+1}$};
+    \draw[-{Stealth[length=1.8mm]}, thick, gray] (d\b.south |- 0,-2.7) -- (d\b.south);
+  }
+  \draw[thick, gray] (tap) |- (dTi.south |- 0,-2.7);
+  \fill[gray] (tap) circle (0.6mm);
+  \node[font=\scriptsize, gray, below] at ($(dC.south |- 0,-2.7)!0.5!(dTo.south |- 0,-2.7)$) {$\pi[i]$, the whole letter};
+\end{tikzpicture}
+\end{center}
+{\small Wire label = the part of $\pi[i]$ set so far; each mover's $\lambda$ sees only its incoming wire. Dashed = state: $s_{in,i}$ is $\Tin$'s state at step $i$ (likewise $s_{C,i}$, $s_{out,i}$), and $\delta$ turns it into the next step's state using the whole letter $\pi[i]$.}
+
+%======================================================================
+\newpage
+\section*{Figure 2: the whole trace, built from Figure 1}
+\begin{center}
+\begin{tikzpicture}[x=10mm,y=10mm,
+  stepb/.style={draw, very thick, rounded corners, minimum width=22mm, minimum height=12mm},
+  sl/.style={font=\small, above},
+  ]
+  \newcommand{\stepbox}[3]{% name, x, label: four bands in Figure 1's colours, in turn order
+    \foreach \c/\dx in {envc!25/-0.825, tinc!30/-0.275, tcc!25/0.275, toutc!25/0.825}
+      \node[minimum width=5.5mm, minimum height=12mm, inner sep=0pt, fill=\c] at (#2+\dx,0) {};
+    \node[stepb] (#1) at (#2,0) {};
+    \node[above=1mm of #1, font=\small] {#3};
+  }
+  \stepbox{S0}{0}{step $0$}
+  \stepbox{S1}{4.5}{step $1$}
+  \node        (dots) at (8.2,0) {$\cdots$};
+  \stepbox{Sn}{11.9}{step $n$}
+  \draw[st, thick] (-3,0) -- node[sl] {$s_0$} (S0);
+  \draw[st, thick] (S0) -- node[sl] {$s_1$} (S1);
+  \draw[st, thick] (S1) -- node[sl] {$s_2$} (dots);
+  \draw[st, thick] (dots) -- node[sl] {$s_n$} (Sn);
+  \draw[wire, tcc] (Sn.east) -- ++(12mm,0) node[right, font=\small] {stop};
+  \foreach \s/\i in {S0/0, S1/1, Sn/n} {
+    \node[draw, minimum width=14mm, minimum height=7mm, below=10mm of \s] (L\i) {$\pi[\i]$};
+    \draw[wire] (\s) -- (L\i);
+  }
+  \node[minimum height=7mm] at (dots |- L0) {$\cdots$};
+  \node[fit=(L0)(Ln), draw, dotted, inner sep=2mm,
+        label={[font=\small]below:{trace $\pi = \pi[0..n]$; $T_C$ wins iff $\pi \models \varphi$}}] {};
+\end{tikzpicture}
+\end{center}
+{\small Each box is one step as in Figure 1; its bands, in Figure 1's colours, are the four moves in turn order. $s_i = (s_{in,i}, s_{C,i}, s_{out,i})$ are the three transducer states entering step $i$; step $i$ outputs the letter $\pi[i]$ and the states $s_{i+1}$, and the trace ends at the step where $T_C$ stops.}
+
+\end{document}

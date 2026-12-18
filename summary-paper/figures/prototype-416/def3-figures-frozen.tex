@@ -1,0 +1,114 @@
+% PROTOTYPE (#416), throwaway: one step as a block chain, then the whole trace built from it.
+% Preview page = the paper's page (11pt article, 1in margins, portrait); figures are drawn at native size, no scaling.
+% TikZ libraries beyond the paper's preamble (automata, positioning, arrows.meta): calc, fit, shapes.geometric.
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,calc,fit,shapes.geometric}
+\input{macros}
+\pagestyle{empty}
+% Line colours (dark enough for thin lines) and fills (alternating light/dark so the bands survive grayscale).
+\definecolor{envc}{RGB}{176,70,30}
+\definecolor{tinc}{RGB}{176,112,10}
+\definecolor{tcc}{RGB}{30,84,170}
+\definecolor{toutc}{RGB}{30,120,84}
+\definecolor{envf}{RGB}{236,190,165}
+\definecolor{tinf}{RGB}{253,240,200}
+\definecolor{tcf}{RGB}{170,195,235}
+\definecolor{toutf}{RGB}{205,235,215}
+\tikzset{
+  wire/.style={-{Stealth[length=2mm]}, thick},            % solid: a part of the letter
+  st/.style={-{Stealth[length=2mm]}, semithick, dashed},  % dashed: a state
+  bus/.style={line width=1.5pt, black!38},                % thick pale line: the whole letter, to the deltas
+  lbl/.style={font=\small},
+}
+\newsavebox{\figbox}
+\begin{document}
+
+%======================================================================
+\begin{figure}[htbp]
+\centering
+\sbox{\figbox}{%
+\begin{tikzpicture}[x=1mm,y=1mm,
+  blk/.style={draw, thick, rounded corners=1.5pt, minimum width=21.5mm, minimum height=8mm, inner sep=1pt, font=\small},
+  dl/.style={draw, thick, minimum width=9mm, minimum height=6mm, inner sep=1pt, font=\small},
+  ]
+  \node[blk, draw=envc,  fill=envf, minimum width=19mm] (E) at (0,0) {Env sets $\Ifree$};
+  \node[blk, draw=tinc,  fill=tinf,  right=8mm of E]  (Ti) {$\Tin$ sets $\Iknown$};
+  \node[blk, draw=tcc,   fill=tcf,   right=8mm of Ti] (C)  {$T_C$ sets $\Ofree$};
+  \node[blk, draw=toutc, fill=toutf, right=14mm of C]  (To) {$\Tout$ sets $\Oknown$};
+  \node[diamond, draw=tcc, fill=tcf, thick, aspect=1.7, inner sep=1.2pt, font=\small, right=13mm of To] (D) {$T_C$: end?};
+
+  \draw[wire, envc]  (E)  -- node[lbl, above, black] {$\Ifree$} (Ti);
+  \draw[wire, tinc]  (Ti) -- node[lbl, above, black] {$\mathcal{I}$} (C);
+  \draw[wire, tcc]   (C)  -- node[lbl, above, black] {$\mathcal{I}\cup\Ofree$} (To);
+  \coordinate (tap) at ($(To.east)+(3.5mm,0)$);
+  \draw[wire, toutc] (To) -- node[lbl, above, black, pos=0.62] {$\pi[i]$} (D);
+  \draw[wire, tcc] (D.east) -- ++(5mm,0) node[right, lbl, black, inner sep=1.5pt] {stop};
+  \draw[wire, tcc] (D.south) -- ++(0,-6mm) node[below, lbl, black] {go on to step $i{+}1$};
+
+  % states come in from above; delta sits below its block and hands the next state out to the left;
+  % the letter bus taps pi[i] after T_Out and runs under the delta row.
+  \foreach \b/\s/\c/\f in {Ti/Inp/tinc/tinf, C/C/tcc/tcf, To/Out/toutc/toutf} {
+    \draw[st, \c] ($(\b.north)+(0,7mm)$) node[above, lbl, black] {$s_{\mathit{\s},i}$} -- (\b.north);
+    \node[dl, draw=\c, fill=\f, below=7mm of \b] (d\b) {$\delta_{\mathit{\s}}$};
+    \draw[st, \c] (\b.south) -- (d\b.north);
+    \draw[st, \c] (d\b.west) -- ++(-6mm,0) node[left, lbl, black, inner sep=1.5pt] {$s_{\mathit{\s},i+1}$};
+    \draw[bus, -{Stealth[length=2.4mm, width=2.6mm]}] ($(d\b.south)+(0,-5mm)$) -- (d\b.south);
+  }
+  \draw[bus] (tap) |- ($(dTi.south)+(0,-5mm)$);
+  \fill[black!38] (tap) circle (0.8mm);
+  \node[font=\footnotesize, below] at ($(dC.south)!0.5!(dTo.south)+(0,-5mm)$) {the whole letter $\pi[i]$};
+\end{tikzpicture}}%
+\typeout{FIGWIDTH1 \the\wd\figbox\space of \the\textwidth}%
+\usebox{\figbox}
+\caption{One step $i$.
+Between blocks, a solid arrow carries the part of the letter $\pi[i]$ set so far, which is all the next block sees when it moves.
+A dashed arrow carries a state: $s_{\mathit{Inp},i}$ is the state of $\Tin$ at step $i$, likewise $s_{C,i}$ and $s_{\mathit{Out},i}$.
+Each $\delta$ reads the whole letter (thick gray line) and returns the state for step $i{+}1$.
+If $T_C$ stops, the trace is $\pi[0..i]$.}
+\label{fig:step}
+\end{figure}
+
+%======================================================================
+\begin{figure}[htbp]
+\centering
+\sbox{\figbox}{%
+\begin{tikzpicture}[x=1mm,y=1mm]
+  \newcommand{\stepbox}[3]{% name, x, label: four bands in Figure 1's fills, in turn order
+    \foreach \c/\dx in {envf/-8.25, tinf/-2.75, tcf/2.75, toutf/8.25}
+      \node[minimum width=5.5mm, minimum height=11mm, inner sep=0pt, fill=\c] at (#2+\dx,0) {};
+    \node[draw, thick, minimum width=22mm, minimum height=11mm] (#1) at (#2,0) {};
+    \node[above=0.5mm of #1, lbl] {#3};
+  }
+  \stepbox{S0}{0}{step $0$}
+  \stepbox{S1}{38}{step $1$}
+  \node (dots) at (69,0) {$\cdots$};
+  \stepbox{Sn}{100}{step $n$}
+  \draw[st] (-25,0) -- node[lbl, above] {$s_0$} (S0);
+  \draw[st] (S0) -- node[lbl, above] {$s_1$} (S1);
+  \draw[st] (S1) -- node[lbl, above] {$s_2$} (dots);
+  \draw[st] (dots) -- node[lbl, above] {$s_n$} (Sn);
+  \draw[wire, tcc] (Sn.east) -- ++(8mm,0) node[right, lbl, black] {stop};
+  \foreach \s/\i in {S0/0, S1/1, Sn/n} {
+    \node[draw, minimum width=13mm, minimum height=6.5mm, below=8mm of \s, lbl] (L\i) {$\pi[\i]$};
+    \draw[wire] (\s) -- (L\i);
+  }
+  \node at (dots |- L0) {$\cdots$};
+  \node[fit=(L0)(Ln), draw=black!50, thin, inner sep=1.5mm] (tape) {};
+  \node[below=0.5mm of tape, lbl] {trace $\pi = \pi[0..n]$;\quad $T_C$ wins iff $\pi \models \varphi$};
+\end{tikzpicture}}%
+\typeout{FIGWIDTH2 \the\wd\figbox\space of \the\textwidth}%
+\usebox{\figbox}
+\caption{The whole trace.
+Each box is one step of Figure~\ref{fig:step}; its bands are the four moves, in that figure's colours and order.
+A dashed arrow carries $s_i = (s_{\mathit{Inp},i}, s_{C,i}, s_{\mathit{Out},i})$, the three states entering step $i$.
+Step $i$ appends the letter $\pi[i]$ to the trace.
+The trace ends at the step where $T_C$ stops.}
+\label{fig:trace}
+\end{figure}
+
+\end{document}

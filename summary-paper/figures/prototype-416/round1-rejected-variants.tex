@@ -1,0 +1,132 @@
+% PROTOTYPE (#416), throwaway: four candidate figures for Definition 3 (def:problem).
+% One variant per page. Not \input by main.tex.
+\documentclass[11pt]{article}
+\usepackage[margin=0.6in,landscape]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,calc,fit,backgrounds}
+\usepackage{booktabs}
+\input{macros}
+\pagestyle{empty}
+\definecolor{envc}{RGB}{200,90,40}   % environment side
+\definecolor{tinc}{RGB}{220,150,40}  % T_in
+\definecolor{tcc}{RGB}{40,100,190}   % controller
+\definecolor{toutc}{RGB}{60,150,110} % T_out
+\tikzset{
+  set/.style={-{Stealth[length=2.2mm]}, very thick},
+  see/.style={-{Stealth[length=1.8mm]}, dashed, gray!70!black},
+  num/.style={circle, draw, fill=white, inner sep=1pt, font=\scriptsize\bfseries, minimum size=4.2mm},
+}
+\begin{document}
+
+%======================================================================
+\section*{A. Swimlanes: one step $i$, time left to right}
+\begin{center}
+\begin{tikzpicture}[x=26mm, y=13mm]
+  % lanes
+  \foreach \y/\name/\c in {4/Environment/envc, 3/$\Tin$/tinc, 2/$T_C$/tcc, 1/$\Tout$/toutc} {
+    \node[anchor=east, text=\c, font=\bfseries] at (0.1,\y) {\name};
+    \draw[\c!40, line width=5pt] (0.2,\y) -- (5.5,\y);
+  }
+  % events
+  \node[num, draw=envc]  (e1) at (0.7,4) {1};
+  \node[num, draw=tinc]  (e2) at (1.6,3) {2};
+  \node[num, draw=tcc]   (e3) at (2.6,2) {3};
+  \node[num, draw=toutc] (e4) at (3.4,1) {4};
+  \node[num, draw=tcc]   (e5) at (4.2,2) {5};
+  \node[above right=0.5mm and 1mm of e1, font=\small] {sets $\Ifree$};
+  \node[above right=0.5mm and 1mm of e2, font=\small] {sets $\Iknown = \lambda_{in}(s_{in}, \pi[i]|_{\Ifree})$};
+  \node[above right=0.5mm and 1mm of e3, font=\small] {sets $\Ofree = \lambda_C(s_C, \pi[i]|_{\mathcal{I}})$};
+  \node[below right=0.5mm and 1mm of e4, font=\small] {sets $\Oknown = \lambda_{out}(s_{out}, \pi[i]|_{\mathcal{I}\cup\Ofree})$};
+  \node[above right=0.5mm and 1mm of e5, font=\small, align=left] {end here?\\stop: trace is $\pi[0..i]$};
+  % visibility arrows
+  \draw[see] (e1) -- node[left, font=\scriptsize] {$\Ifree$} (e2);
+  \draw[see] (e2) -- node[left, font=\scriptsize] {$\mathcal{I}$} (e3);
+  \draw[see] (e3) -- node[left, font=\scriptsize] {$\mathcal{I}\cup\Ofree$} (e4);
+  \draw[see] (e4) -- node[below right, font=\scriptsize] {$\pi[i]$} (e5);
+  % delta bar
+  \draw[gray, thick] (5.6,0.6) -- (5.6,3.4);
+  \node[font=\small, align=center, anchor=west] at (5.65,2) {6: all three\\$s \gets \delta(s,\pi[i])$\\(full letter)};
+\end{tikzpicture}
+\end{center}
+\noindent Reads as a sequence diagram. Strong on \emph{order}; ``who sets what'' is in the labels.
+
+%======================================================================
+\newpage
+\section*{B. Letter strip: the letter $\pi[i]$ and who fills each slot}
+\begin{center}
+\begin{tikzpicture}[slot/.style={draw, minimum width=24mm, minimum height=11mm, font=\large}]
+  \node[slot, fill=envc!15]  (sIf) {$\Ifree$};
+  \node[slot, fill=tinc!20,  right=0mm of sIf] (sIk) {$\Iknown$};
+  \node[slot, fill=tcc!15,   right=0mm of sIk] (sOf) {$\Ofree$};
+  \node[slot, fill=toutc!15, right=0mm of sOf] (sOk) {$\Oknown$};
+  \node[slot, fill=tcc!15, minimum width=16mm, right=4mm of sOk] (send) {end?};
+  \node[fit=(sIf)(sOk), inner sep=0pt, label={[font=\small]above:{letter $\pi[i] \in 2^{\mathcal{V}}$}}] (letter) {};
+  % setters above
+  \node[above=16mm of sIf, text=envc,  font=\bfseries] (pE)  {Environment};
+  \node[above=16mm of sIk, text=tinc,  font=\bfseries] (pTi) {$\Tin$};
+  \node[above=16mm of sOf, text=tcc,   font=\bfseries] (pC)  {$T_C$};
+  \node[above=16mm of sOk, text=toutc, font=\bfseries] (pTo) {$\Tout$};
+  \node[above=16mm of send, text=tcc,  font=\bfseries] (pC2) {$T_C$};
+  \foreach \p/\s/\n/\c in {pE/sIf/1/envc, pTi/sIk/2/tinc, pC/sOf/3/tcc, pTo/sOk/4/toutc, pC2/send/5/tcc}
+    \draw[set, \c] (\p) -- node[num, draw=\c] {\n} (\s);
+  % what each sees (below)
+  \draw[see] (sIf.south) to[out=-60,in=-120] node[below, font=\scriptsize] {$\Tin$ sees} (sIk.south);
+  \draw[see] ($(sIf.south)+(3mm,-6mm)$) -- ++(0,-10mm) -| node[pos=0.25, below, font=\scriptsize] {$T_C$ sees $\mathcal{I}$} ($(sOf.south)+(-3mm,-0mm)$);
+  \draw[see] ($(sIf.south)+(-3mm,0)$) -- ++(0,-22mm) -| node[pos=0.25, below, font=\scriptsize] {$\Tout$ sees $\mathcal{I}\cup\Ofree$} (sOk.south);
+  \node[font=\small, align=left, anchor=west] at ($(send.east)+(3mm,0)$) {then $\Tin$, $T_C$, $\Tout$\\update: $s \gets \delta(s,\pi[i])$};
+\end{tikzpicture}
+\end{center}
+\noindent Strong on \emph{who sets which}; order is the circled numbers. Most compact.
+
+%======================================================================
+\newpage
+\section*{C. Unrolled circuit: steps $i$ and $i{+}1$}
+\begin{center}
+\begin{tikzpicture}[
+    blk/.style={draw, rounded corners, minimum width=20mm, minimum height=10mm, align=center, thick},
+    node distance=8mm and 14mm]
+  \foreach \k/\lab/\x in {0/i/0, 1/i{+}1/9.2} {
+    \begin{scope}[xshift=\x cm]
+      \node[blk, draw=envc]  (E\k)  at (0,0)    {Env};
+      \node[blk, draw=tinc]  (Ti\k) at (2.4,0)  {$\Tin$\\[-2pt]\scriptsize $s_{in}$};
+      \node[blk, draw=tcc]   (C\k)  at (4.8,0)  {$T_C$\\[-2pt]\scriptsize $s_C$};
+      \node[blk, draw=toutc] (To\k) at (7.2,0)  {$\Tout$\\[-2pt]\scriptsize $s_{out}$};
+      \draw[set, envc]  (E\k)  -- node[above, font=\scriptsize] {$\Ifree$} (Ti\k);
+      \draw[set, tinc]  (Ti\k) -- node[above, font=\scriptsize] {$\mathcal{I}$} (C\k);
+      \draw[set, tcc]   (C\k)  -- node[above, font=\scriptsize] {$\mathcal{I}\cup\Ofree$} (To\k);
+      \draw[set, tcc]   (C\k)  -- ++(0,-14mm) node[below, font=\scriptsize] {end?};
+      \node[font=\small, above=9mm of C\k] {step $\lab$};
+    \end{scope}
+  }
+  \draw[set, toutc] (To0) -- node[above, font=\scriptsize] {$\pi[i]$} ++(14mm,0) |- ++(0,0);
+  \foreach \a/\b/\c in {Ti0/Ti1/tinc, C0/C1/tcc, To0/To1/toutc}
+    \draw[see, \c] (\a.north) to[out=35, in=145] node[pos=0.5, above, font=\scriptsize] {$\delta(\cdot,\pi[i])$} (\b.north);
+\end{tikzpicture}
+\end{center}
+\noindent A wire carries everything set so far; the arc is the state handed to the next step.
+
+%======================================================================
+\newpage
+\section*{D. Table: one row per move, in order}
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{clccccc}
+\toprule
+ & mover & $\Ifree$ & $\Iknown$ & $\Ofree$ & $\Oknown$ & end \\
+\midrule
+1 & Environment & $\bullet$ & & & & \\
+2 & $\Tin$      & $\circ$ & $\bullet$ & & & \\
+3 & $T_C$       & $\circ$ & $\circ$ & $\bullet$ & & \\
+4 & $\Tout$     & $\circ$ & $\circ$ & $\circ$ & $\bullet$ & \\
+5 & $T_C$       & $\circ$ & $\circ$ & $\circ$ & $\circ$ & $\bullet$ \\
+6 & $\Tin$, $T_C$, $\Tout$ & \multicolumn{4}{c}{$s \gets \delta(s,\pi[i])$ reads all of $\pi[i]$} & \\
+\bottomrule
+\end{tabular}
+
+\smallskip
+{\small $\bullet$ sets \quad $\circ$ sees (current step)}
+\end{center}
+\noindent A staircase: each mover sees exactly what was set above it. Zero TikZ.
+
+\end{document}
