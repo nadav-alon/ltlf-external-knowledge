@@ -106,7 +106,7 @@ class OtfMtdfaProduct final : public Synthesis {
   // under any transducer.
   //
   // project_dependent_outputs (--project-dependent-outputs, EXPERIMENTAL, a
-  // NEGATIVE RESULT: no >=2x speedup over NK and ltlfsynt on the hard
+  // NEGATIVE RESULT: no >=2x speedup over as-formula and ltlfsynt on the hard
   // families, per docs/runs/2026-11-14-full-hard-race.md; kept so the race's
   // projected arms can be rerun): the known outputs leave the controller's
   // choice; the product substitutes
@@ -114,7 +114,7 @@ class OtfMtdfaProduct final : public Synthesis {
   // The controller already carries no known output, so the verifier still
   // composes it with Tout.  TODO[#302]: a lemma that the substitution
   // preserves realizability; until then the tests and the race compare its
-  // verdicts with the default's, NK's and ltlfsynt's.  A Tout whose lambda
+  // verdicts with the default's, as-formula's and ltlfsynt's.  A Tout whose lambda
   // does not determine a known output makes synthesize throw
   // std::runtime_error.
   explicit OtfMtdfaProduct(bool otf_solve = false, bool simplify_formula = false,
