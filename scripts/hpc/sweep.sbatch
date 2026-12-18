@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The family sweep as a SLURM job array, one family group per task, on CPU
+# The family sweep as a SLURM job array, one task per (family, N), on CPU
 # nodes of the `work` partition:
 #
 #   sbatch scripts/hpc/sweep.sbatch
@@ -26,15 +26,20 @@
 # Environment:
 #   EK_IMAGE   the .sif (default ~/ltlf-ek.sif)
 #   EK_OUT     where the parts land (default ~/ek-sweep/<array job id>)
-#   N_MAX      largest N of the grid (default 6)
 #   MEM_KIB    per-process address-space cap, a plain `ulimit -v` inside the
 #              container (default 8 GiB, as run-sweep.sh)
 #   EK_DRY_RUN print the bench command instead of running it
 #
+# Each task runs one family at one n (both realizable variants, every subject and
+# ltlfsynt, repeat 3), so a cell's subjects and ltlfsynt share one node. N runs
+# from the family's floor (BenchFamily::n_floor(): 1 for hidden-counter, else 2)
+# to 6 for the slippery and co-generated families, 12 for the rest. Worst case
+# per task: 17 subjects x 2 variants x 3 repeats x 20 s = 34 min, far below 12 h.
+#
 #SBATCH --job-name=ek-sweep
 #SBATCH --partition=work
 #SBATCH --account=rg-fried
-#SBATCH --array=0-6
+#SBATCH --array=0-97
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=2
@@ -45,18 +50,24 @@
 #SBATCH --output=%x-%A_%a.log
 set -euo pipefail
 
-# Task -> families. Together they are the families of scripts/run-sweep.sh; the
-# three slippery arms stay in one task because the report treats them as one.
-case "${SLURM_ARRAY_TASK_ID:?run under sbatch --array}" in
-  0) families="slippery-binary,slippery-onehot,slippery-binary-compact" ;;
-  1) families="knowledge-chain" ;;
-  2) families="cons-prunes" ;;
-  3) families="co-generated" ;;
-  4) families="hidden-counter" ;;
-  5) families="cons-inert,knowledge-chain-inert" ;;
-  6) families="mirror-small,mirror-degenerate" ;;
-  *) echo "sweep.sbatch: no family group for task $SLURM_ARRAY_TASK_ID" >&2; exit 1 ;;
-esac
+# Task -> (family, n): families in this order, each from its floor to its N_MAX.
+# The three slippery arms are separate tasks; the report groups them as one family.
+task_family=()
+task_n=()
+add_family() {  # NAME FLOOR N_MAX
+  local n
+  for ((n = $2; n <= $3; n++)); do task_family+=("$1"); task_n+=("$n"); done
+}
+for f in slippery-binary slippery-onehot slippery-binary-compact co-generated; do add_family "$f" 2 6; done
+for f in cons-prunes cons-inert knowledge-chain knowledge-chain-inert mirror-small mirror-degenerate; do add_family "$f" 2 12; done
+add_family hidden-counter 1 12
+task="${SLURM_ARRAY_TASK_ID:?run under sbatch --array}"
+if [[ ! "$task" =~ ^[0-9]+$ || -z "${task_family[$task]:-}" ]]; then
+  echo "sweep.sbatch: no (family, n) for task $task" >&2
+  exit 1
+fi
+families="${task_family[$task]}"
+n="${task_n[$task]}"
 subjects="otf-mtdfa-product,otf-mtdfa-product-otfsolve,otf-mtdfa-product-otfsolve-simp,otf-mtdfa-product-nk,otf-mtdfa-product-nk-otfsolve,otf-mtdfa-product-nk-otfsolve-simp,dfa-product,dfa-product-unpruned,dfa-product-nk,knowledge-sizes,nfa-product,mtdfa-product,mtnfa-product,nfa-product-nk,mtdfa-product-nk,mtnfa-product-nk"
 
 image="${EK_IMAGE:-$HOME/ltlf-ek.sif}"
@@ -70,7 +81,7 @@ part="part-${SLURM_ARRAY_TASK_ID}.json"
 # part directory is bound under it.
 inner="ulimit -v ${MEM_KIB:-8388608}; export TMPDIR=\$(mktemp -d);
 /src/build/ltlf-ek-bench --families=$families --subjects=$subjects \
-  --n-min=1 --n-max=${N_MAX:-6} --repeat=3 --timeout=20 --budget=4000000000 \
+  --n-min=$n --n-max=$n --repeat=3 --timeout=20 --budget=4000000000 \
   --ltlfsynt=\$(readlink -f /usr/local/bin/ltlfsynt) --out=/src/sweep-out/$part.new"
 
 cmd=(apptainer exec --cleanenv --bind "$out_dir:/src/sweep-out" "$image" bash -c "$inner")
@@ -94,7 +105,8 @@ lscpu
 # that does not parse, aborts with the bench's status. The bench writes to a
 # fresh path moved over the part only for a finished sweep, so a requeue never
 # loses an earlier part.
-# TODO[#433]: the `fail`-kind exit status is not named yet; it joins 3 once it is.
+# A `fail`-kind cell makes the bench exit 1, like an internal error, so it takes the
+# abort path too and its sweep is not kept.
 new_part="$out_dir/$part.new"
 rm -f -- "$new_part"
 bench_rc=0

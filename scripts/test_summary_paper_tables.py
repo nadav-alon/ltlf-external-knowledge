@@ -82,9 +82,17 @@ class Rq2(unittest.TestCase):
         self.assertIn("slippery-binary", rows)
         self.assertIn("slippery-onehot", rows)
 
-    def test_rq2_ignores_every_n_but_the_sweeps_largest(self):
-        s = hpc_sweep(timings=[timing("zeta", 1, True, K, 2e6, 2e6), timing("zeta", 1, True, NK, 8e6, 8e6)])
-        self.assertNotIn("zeta", spt.rq2(s))
+    def test_rq2_ignores_every_n_but_the_familys_largest(self):
+        s = hpc_sweep(timings=[timing("zeta", n, True, k, 2e6 * n, 2e6 * n) for n in (1, 2) for k in (K, NK)])
+        rows = [l for l in spt.rq2(s).splitlines() if l.startswith("zeta ")]
+        self.assertEqual(len(rows), 1)
+        self.assertTrue(rows[0].startswith("zeta & 2 &"))
+
+    def test_rq2_reads_each_family_at_its_own_largest_n_of_a_merged_per_n_sweep(self):
+        s = hpc_sweep(timings=[timing(f, n, True, k, 2e6, 2e6) for f, top in (("zeta", 2), ("eta", 4))
+                               for n in range(2, top + 1) for k in (K, NK)])
+        rows = {l.split(" & ")[0]: l.split(" & ")[1] for l in spt.rq2(s).splitlines() if " & " in l}
+        self.assertEqual((rows["zeta"], rows["eta"]), ("2", "4"))
 
 
 class Rq1(unittest.TestCase):
@@ -94,6 +102,13 @@ class Rq1(unittest.TestCase):
             timing("zeta", 1, True, "nfa-product", 9e6, 9e6)])
         row = [l for l in spt.rq1(s).splitlines() if l.startswith("zeta ")][0]
         self.assertEqual(row.split(" & ")[2], "3.00 / 6.00")
+
+    def test_rq1_reads_each_family_at_its_own_largest_n(self):
+        s = hpc_sweep(timings=[
+            timing("zeta", 2, True, "nfa-product", 3e6, 3e6), timing("eta", 2, True, "nfa-product", 9e6, 9e6),
+            timing("eta", 4, True, "nfa-product", 5e6, 5e6)])
+        rows = {l.split(" & ")[0]: l.split(" & ")[2] for l in spt.rq1(s).splitlines() if " & " in l}
+        self.assertEqual((rows["zeta"], rows["eta"]), ("3.00 / n/a", "5.00 / n/a"))
 
     def test_rq1_reads_t_o_for_a_variant_with_no_finished_cell(self):
         s = hpc_sweep(timings=[timing("zeta", 2, True, "dfa-product", 0, None, stage="TIMEOUT")])
