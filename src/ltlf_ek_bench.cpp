@@ -316,7 +316,7 @@ std::vector<const BenchSubject*> SelectSubjects(const std::string& csv) {
 // child reads through them before writing its reply, and the parent is done
 // with them once it returns) -- no longer the process-lifetime requirement
 // the detach-based strategy imposed; callers still keep every instantiated
-// BenchCase in a std::deque, but that is no longer load-bearing for this
+// BenchCase in a std::deque, but that is no longer required by this
 // function.  A case that dies is reported as a failure of kind `mem` (a
 // bad_alloc / length_error, or a SIGKILL the bench did not send) or `fail`
 // (everything else), recorded as FAILED_mem / FAILED_fail with the detail in

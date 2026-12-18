@@ -38,7 +38,7 @@ namespace {
 // (src/mtnfa_product.cpp) uses, with the goal half of the key widened from a
 // state subset R to a row BDD.
 //
-// Keying on the bdd OBJECT (not a bare int id) is load-bearing twice over:
+// Keying on the bdd OBJECT (not a bare int id) is essential twice over:
 // it is the fuse of I7.3 (Spot's fuse_same_bdds, applied componentwise
 // here), and holding the handle is what stops BuDDy recycling the id ---
 // the docs/prd/mtnfa.md F4 hazard, and the same reason Spot's own

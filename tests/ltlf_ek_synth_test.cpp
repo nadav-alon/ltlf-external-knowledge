@@ -133,7 +133,7 @@ TEST(LtlfEkSynth, RealizableFormulaPrintsAParsableHoaControllerOnStdout) {
 // --mtnfa-product shipped unreachable (docs/prd/mtnfa-product.md domain-review
 // finding D1); this test is the regression guard.  Kept as one loop so the next
 // wired flag is a one-line addition.
-// The MONA split is deliberate and load-bearing: only the NFA-route methods
+// The MONA split is deliberate and required: only the NFA-route methods
 // need mona (via ltlf_to_nfa), so gating the WHOLE loop on MONA_FOUND would
 // make a mona-less build skip the guard entirely --- including for the three
 // flags that need no mona, which is precisely when an unreachable-flag bug
