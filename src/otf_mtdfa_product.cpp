@@ -124,13 +124,13 @@ bdd Relabel(const bdd& node, ForwardProgression& fp,
 }
 
 // --project-dependent-outputs: leave the known outputs `dep` out of the game.
-// A row masked to `cons` (every Tout emits_region) fixes X_dep as lambda_Tout
-// of the state, so at any assignment of the other variables at most one
+// A row masked to `cons` (every Tout emits_region) determines X_dep as
+// lambda_Tout of the state, so at any assignment of the other variables at most one
 // X_dep valuation leads anywhere non-false.  Substituting X_dep := lambda is
 // then the existential quantification of `dep` over the MTBDD, merging two
 // cofactors by taking the one that is not bddfalse.  Two different non-false
-// leaves meeting means lambda does not fix X_dep (a non-functional Tout), and
-// the substitution is undefined: it throws rather than pick one.
+// leaves meeting means lambda does not determine X_dep (a non-functional
+// Tout), and the substitution is undefined: it throws rather than pick one.
 // Experimental, a negative result (no >=2x speedup over both NK and ltlfsynt
 // on the hard families).  TODO[#302]: a lemma that substituting
 // X_dep := lambda_Tout preserves realizability (def:outdep,
@@ -172,8 +172,8 @@ class DependentOutputs {
     bdd result;
     if (is_leaf(a) && is_leaf(b))
       throw std::runtime_error(
-          "--project-dependent-outputs: a known output is not fixed by Tout's "
-          "lambda (two letters of one input agree with it)");
+          "--project-dependent-outputs: a known output is not determined by "
+          "Tout's lambda (two letters of one input agree with it)");
     const int la = is_leaf(a) ? bdd_varnum() : bdd_var2level(bdd_var(a));
     const int lb = is_leaf(b) ? bdd_varnum() : bdd_var2level(bdd_var(b));
     const int top = std::min(la, lb);

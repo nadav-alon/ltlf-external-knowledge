@@ -90,9 +90,9 @@ struct CliArgs {
   bool otf_solve = false;       // --otf-solve (docs/prd/otf-mtdfa-product.md
                                 // Phase 2); OtfMtdfaProduct-only.
   bool simplify_formula = false;  // --simplify-formula; OtfMtdfaProduct-only.
-  bool project_dependent_outputs = false;  // --project-dependent-outputs (experimental,
-                                       // negative result);
-                                       // OtfMtdfaProduct-only.
+  // --project-dependent-outputs (experimental, negative result);
+  // OtfMtdfaProduct-only.
+  bool project_dependent_outputs = false;
 };
 
 struct Flag {

@@ -1117,16 +1117,17 @@ struct DependentOutputFixture {
   std::vector<const Transducer*> taus() const { return {&t_in, &t_out}; }
 };
 
-TEST(FixDependentOutputs, KeepsTheVerdictAndYieldsAVerifiedController) {
+TEST(ProjectDependentOutputs, KeepsTheVerdictAndYieldsAVerifiedController) {
   for (const char* text : {"G(o <-> i)", "G(o <-> d)", "G(d <-> i)", "G d",
                            "G(!d) | F(o & d)", "X[!] d"}) {
     for (const bool otf_solve : {false, true}) {
       SCOPED_TRACE(std::string(text) + (otf_solve ? " otf-solve" : ""));
       DependentOutputFixture f;
       const spot::formula phi = Phi(text);
-      OtfMtdfaProduct fixed(otf_solve, false, /*project_dependent_outputs=*/true);
+      OtfMtdfaProduct projected(otf_solve, false,
+                                /*project_dependent_outputs=*/true);
       OtfMtdfaProduct plain(otf_solve);
-      const auto a = fixed.synthesize(phi, f.vars, f.t_in, f.t_out);
+      const auto a = projected.synthesize(phi, f.vars, f.t_in, f.t_out);
       const auto b = plain.synthesize(phi, f.vars, f.t_in, f.t_out);
       EXPECT_EQ(a.has_value(), b.has_value());
       if (a)
@@ -1139,7 +1140,8 @@ TEST(FixDependentOutputs, KeepsTheVerdictAndYieldsAVerifiedController) {
 // A fixed-seed corpus past the hand-picked formulas: three free inputs, nested
 // temporal operators, and a two-state Tout whose lambda depends on the state
 // (d <-> i2 in state 0, d <-> !i3 in state 1; i1 moves 0 -> 1, then back).
-TEST(FixDependentOutputs, SeededCorpusWithAStateDependentToutKeepsTheVerdict) {
+TEST(ProjectDependentOutputs,
+     SeededCorpusWithAStateDependentToutKeepsTheVerdict) {
   const spot::bdd_dict_ptr dict = spot::make_bdd_dict();
   VariablePartition vars =
       VariablePartition::split({"i1", "i2", "i3"}, {"o"}, {});
@@ -1168,9 +1170,10 @@ TEST(FixDependentOutputs, SeededCorpusWithAStateDependentToutKeepsTheVerdict) {
         {"i1", "i2", "i3", "o", "d"}, rng, /*tree_size_max=*/10);
     SCOPED_TRACE("case " + std::to_string(case_idx) + ": phi=" + FormulaStr(phi));
     for (const bool otf_solve : {false, true}) {
-      OtfMtdfaProduct fixed(otf_solve, false, /*project_dependent_outputs=*/true);
+      OtfMtdfaProduct projected(otf_solve, false,
+                                /*project_dependent_outputs=*/true);
       OtfMtdfaProduct plain(otf_solve);
-      const auto a = fixed.synthesize(phi, vars, t_in, t_out);
+      const auto a = projected.synthesize(phi, vars, t_in, t_out);
       const auto b = plain.synthesize(phi, vars, t_in, t_out);
       EXPECT_EQ(a.has_value(), b.has_value());
       if (a)
@@ -1183,13 +1186,13 @@ TEST(FixDependentOutputs, SeededCorpusWithAStateDependentToutKeepsTheVerdict) {
   EXPECT_GT(unrealizable, 0u);
 }
 
-TEST(FixDependentOutputs, NoRowOfTheProductMentionsTheKnownOutput) {
+TEST(ProjectDependentOutputs, NoRowOfTheProductMentionsTheKnownOutput) {
   DependentOutputFixture f;
   const bdd d = bdd_ithvar(f.dict->varnum(spot::formula::ap("d")));
   const spot::formula phi = Phi("G(o <-> d)");
-  const auto mentions_d = [&](bool fix) {
+  const auto mentions_d = [&](bool project) {
     const spot::mtdfa_ptr product =
-        otf_product_to_mtdfa(phi, f.taus(), f.vars, f.dict, fix);
+        otf_product_to_mtdfa(phi, f.taus(), f.vars, f.dict, project);
     for (const bdd& row : product->states) {
       const bdd support = bdd_support(row);
       if ((support & d) == support) return true;
@@ -1200,19 +1203,22 @@ TEST(FixDependentOutputs, NoRowOfTheProductMentionsTheKnownOutput) {
   EXPECT_FALSE(mentions_d(true));
 }
 
-TEST(FixDependentOutputs, ALambdaThatDoesNotFixTheKnownOutputThrows) {
+TEST(ProjectDependentOutputs,
+     ALambdaThatDoesNotDetermineTheKnownOutputThrows) {
   DependentOutputFixture f([](bdd, bdd) { return bddtrue; });
-  OtfMtdfaProduct fixed(false, false, /*project_dependent_outputs=*/true);
-  EXPECT_THROW(fixed.synthesize(Phi("(d & X[!] o) | (!d & X[!] !o)"), f.vars,
+  OtfMtdfaProduct projected(false, false, /*project_dependent_outputs=*/true);
+  EXPECT_THROW(projected.synthesize(Phi("(d & X[!] o) | (!d & X[!] !o)"), f.vars,
                                 f.t_in, f.t_out),
                std::runtime_error);
 }
 
-TEST(MakeSynthesisMethod, FixDependentOutputsFlagBuildsAnOtfMtdfaProductWithTheKnob) {
+TEST(MakeSynthesisMethod,
+     ProjectDependentOutputsFlagBuildsAnOtfMtdfaProductWithTheKnob) {
   DependentOutputFixture f([](bdd, bdd) { return bddtrue; });
   std::unique_ptr<Synthesis> m = make_synthesis_method(
-      "otf-mtdfa-product", false, false, false, /*project_dependent_outputs=*/true);
-  // The knob is observable: only the fixing method refuses a lambda that
+      "otf-mtdfa-product", false, false, false,
+      /*project_dependent_outputs=*/true);
+  // The knob is observable: only the projecting method refuses a lambda that
   // leaves d free.
   EXPECT_THROW(m->synthesize(Phi("(d & X[!] o) | (!d & X[!] !o)"), f.vars,
                              f.t_in, f.t_out),

@@ -83,7 +83,8 @@ spot::formula simplify_ltlf_formula(const spot::formula& phi);
 std::optional<Controller> otf_solve_fused(
     const spot::formula& phi, const std::vector<const Transducer*>& taus,
     const VariablePartition& vars, const spot::bdd_dict_ptr& dict,
-    std::size_t* states_expanded = nullptr, bool project_dependent_outputs = false);
+    std::size_t* states_expanded = nullptr,
+    bool project_dependent_outputs = false);
 
 // Method 3.1 (main.tex §otfdfa) in the mtdfa Representation
 // (docs/GLOSSARY.md "The five methods", "Representation") --- a method, not
@@ -104,17 +105,18 @@ class OtfMtdfaProduct final : public Synthesis {
   // Default OFF; it rewrites phi alone and keeps its meaning, so it is sound
   // under any transducer.
   //
-  // project_dependent_outputs (--project-dependent-outputs, EXPERIMENTAL, a NEGATIVE
-  // RESULT: no >=2x speedup over NK and ltlfsynt on the hard families, per
-  // docs/runs/2026-11-14-full-hard-race.md; kept so the race's fixed arms can
-  // be rerun): the known
-  // outputs leave the controller's choice; the product substitutes
+  // project_dependent_outputs (--project-dependent-outputs, EXPERIMENTAL, a
+  // NEGATIVE RESULT: no >=2x speedup over NK and ltlfsynt on the hard
+  // families, per docs/runs/2026-11-14-full-hard-race.md; kept so the race's
+  // projected arms can be rerun): the known outputs leave the controller's
+  // choice; the product substitutes
   // X_dep := lambda_Tout(state), so the game is solved over output_free only.
   // The controller already carries no known output, so the verifier still
   // composes it with Tout.  TODO[#302]: a lemma that the substitution
   // preserves realizability; until then the tests and the race compare its
   // verdicts with the default's, NK's and ltlfsynt's.  A Tout whose lambda
-  // does not fix a known output makes synthesize throw std::runtime_error.
+  // does not determine a known output makes synthesize throw
+  // std::runtime_error.
   explicit OtfMtdfaProduct(bool otf_solve = false, bool simplify_formula = false,
                            bool project_dependent_outputs = false)
       : otf_solve_(otf_solve),
