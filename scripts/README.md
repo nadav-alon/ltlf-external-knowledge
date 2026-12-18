@@ -91,8 +91,7 @@ The cluster (CentOS 7, gcc 10, no Spot) runs the sweep from an Apptainer image
 instead of a native build.
 
 - `ltlf-ek.def` — the Release image: Spot 2.15.1, MONA, `ltlf-ek-bench`.
-- `sweep.sbatch` — a SLURM array, one family group per task (the three `slippery-*`
-  arms together), two CPUs per task (one physical core; the cluster refuses `--exclusive`), submitted unpinned (`sbatch -w NODE` pins every task to one node), constrained to
+- `sweep.sbatch` — a SLURM array, one task per (family, N) (98 tasks: N from each family's floor to 6 for the `slippery-*` arms and co-generated, to 12 for the rest; the report still groups the slippery arms), two CPUs per task (one physical core; the cluster refuses `--exclusive`), submitted unpinned (`sbatch -w NODE` pins every task to one node), constrained to
   `--constraint=gold6130` with the `--exclude` list and `--mem=16G`; each log opens with `hostname` and `lscpu`.
   Same settings as `run-sweep.sh`. `EK_DRY_RUN=1` prints the command.
 - `merge_sweep.py` (in `scripts/`) — joins the parts into one sweep JSON; it refuses
@@ -115,7 +114,7 @@ instead of a native build.
   with `git ls-remote`; if it cannot, give it a URL it can read).
 
 `test_build_image.sh` (ctest `build_image_sh`) runs `build-image.sh` against a stub
-apptainer. `test_sweep_sbatch.sh` (ctest `sweep_sbatch_sh`) keeps the array's families, subjects,
+apptainer. `test_sweep_sbatch.sh` (ctest `sweep_sbatch_sh`) keeps the array's (family, N) tasks, subjects,
 repeat and timeout equal to `run-sweep.sh`'s, and checks the gold6130 constraint, the
 memory reservation, the hostname/lscpu log and the wizard's gold6130 recon. The image compiles Spot and the bench
 with one baseline, `-O3 -march=x86-64-v3`.

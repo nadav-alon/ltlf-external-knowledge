@@ -93,7 +93,8 @@ json="$out_dir/sweep.json"
 # Exit 3 is a finished sweep with a verdict finding: its JSON is complete, so the
 # report is still built and the status re-raised afterwards. Any other non-zero
 # status, or a JSON that does not parse, aborts before the report.
-# TODO[#433]: the `fail`-kind exit status is not named yet; it joins 3 once it is.
+# A `fail`-kind cell makes the bench exit 1, like an internal error, so it takes the
+# abort path too and its sweep is not kept.
 new_json="$json.new"
 rm -f -- "$new_json"
 bench_rc=0
