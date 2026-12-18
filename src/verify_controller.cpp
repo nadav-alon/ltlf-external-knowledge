@@ -20,6 +20,13 @@
 // fixed and has no remaining moves.  NEVER reuses solve_dfa/solve_game --- the
 // product traversal, Bad nu-fixpoint, virtual-start split and witness
 // extraction are all hand-rolled here.
+// Not an independent check of the methods it verifies: it shares build_product
+// (the consistency filter agreeing_successor/emits and the Transducer
+// lambda/delta restriction), ltlf_to_dfa (the Spot LTLf->DFA translation the
+// dfa, mtdfa and otf methods use) and, for the Controller overload,
+// controller_as_transducer (unsplit_2step) with them.  A bug in any of those
+// passes here.  TODO[#490]: bounded_trace_check
+// (include/ltlf_ek/bounded_trace_check.hpp) shares none of them.
 namespace ltlf_ek {
 namespace {
 

@@ -12,6 +12,10 @@
 
 namespace ltlf_ek {
 
+// Shares build_product, ltlf_to_dfa and controller_as_transducer with the
+// methods it verifies, so not an independent check; TODO[#490]:
+// bounded_trace_check shares none of them.
+
 // A concrete adversarial play the controller cannot win: the environment's
 // letters from the virtual start into a not-F_phi cycle, or into a not-F_phi
 // dead-end (cycle empty) --- docs/GLOSSARY.md "Controller verifier".
