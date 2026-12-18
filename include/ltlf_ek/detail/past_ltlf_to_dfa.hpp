@@ -52,7 +52,11 @@ struct MirrorEncoding {
 //   f1 M f2    : exists j<=pos satisfying f1, f2 holding on [j,pos]
 //                (strong release = dual of W, mirrors "f2 U (f1 & f2)").
 // Throws std::runtime_error on an LTLf operator this table does not cover
-// (e.g. Star/Concat -- PSL-only, never produced by an LTLf formula).
+// (e.g. Star/Concat -- PSL-only, never produced by an LTLf formula); on an AP
+// name starting with the reserved fresh-position prefix "_ekpos"; and on an AP
+// name MONA cannot take as a `var2` variable (a MONA keyword, or not a letter
+// or '_' followed by letters, digits, '_' or apostrophes), since AP names are
+// emitted raw into the MONA source.
 MirrorEncoding encode_mirror(const spot::formula& phi);
 
 // PastLtlfToDfa(Mirror(phi)) folded into one black box (alg:ltlftonfa lines

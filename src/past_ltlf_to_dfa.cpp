@@ -20,18 +20,25 @@ namespace {
 // encode_mirror before emitting any source.
 constexpr char kFreshPrefix[] = "_ekpos";
 
-// MONA's reserved words (MONA manual, lexical conventions).  An AP named one
-// of these cannot be declared in `var2 ...;`.
+// Names MONA 1.4-18 refuses as a `var2` declaration, derived by feeding each
+// candidate word to `mona` as `m2l-str; var2 <name>; ex1 k: k in <name>;`
+// and keeping the ones that give a syntax error.  Words that read like
+// keywords but MONA accepts as variable names (and, else, if, inf, init, is,
+// mod, not, pconst, sup, then, ...) are deliberately absent.  The m2l-str /
+// m2l-tree keywords are omitted because IsMonaIdentifier already rejects the
+// '-'.  tests/encode_mirror_ap_names_test.cpp re-probes this list against the
+// installed `mona`.
 bool IsMonaKeyword(const std::string& name) {
   static const char* const kKeywords[] = {
-      "all0",  "all1",  "all2",  "and",    "assert",   "const",  "else",
-      "empty", "ex0",   "ex1",   "ex2",    "execute",  "export", "false",
-      "guide", "if",    "import","in",     "include",  "inf",    "init",
-      "inter", "is",    "lastpos","macro", "max",      "min",    "mod",
-      "not",   "notin", "pconst","pred",   "prefix",   "restrict","sub",
-      "sup",   "then",  "tree",  "true",   "type",     "union",  "universe",
-      "var0",  "var1",  "var2",  "where",  "defaultwhere1", "defaultwhere2",
-      "m2l-str", "m2l-tree", "ws1s", "ws2s", "allpos"};
+      "all0",    "all1",   "all2",    "allpos",        "assert",
+      "const",   "defaultwhere1",     "defaultwhere2", "empty",
+      "ex0",     "ex1",    "ex2",     "execute",       "export",
+      "false",   "guide",  "import",  "in",            "include",
+      "inter",   "lastpos","macro",   "max",           "min",
+      "notin",   "pred",   "prefix",  "restrict",      "root",
+      "sub",     "succ",   "tree",    "true",          "type",
+      "union",   "universe","var0",   "var1",          "var2",
+      "where",   "ws1s",   "ws2s"};
   return std::find_if(std::begin(kKeywords), std::end(kKeywords),
                       [&](const char* k) { return name == k; }) !=
          std::end(kKeywords);
@@ -204,20 +211,19 @@ MirrorEncoding encode_mirror(const spot::formula& phi) {
   for (const spot::formula& ap : *aps) var_order.push_back(ap.ap_name());
   std::sort(var_order.begin(), var_order.end());
 
-  for (const std::string& name : var_order)
+  for (const std::string& name : var_order) {
     if (name.rfind(kFreshPrefix, 0) == 0)
       throw std::runtime_error(
           "encode_mirror: AP name '" + name +
           "' collides with the encoder's reserved fresh-position-variable "
           "prefix '" + std::string(kFreshPrefix) + "'");
-
-  for (const std::string& name : var_order)
     if (!IsMonaIdentifier(name) || IsMonaKeyword(name))
       throw std::runtime_error(
           "encode_mirror: AP name '" + name +
           "' is not usable as a MONA variable (it is a MONA keyword or not "
           "a MONA identifier: a letter or '_' followed by letters, digits, "
           "'_' or apostrophes)");
+  }
 
   MirrorWalker walker;
   // Wrap: the mirror's evaluation point is rev(w)'s *last* position
