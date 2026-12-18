@@ -860,7 +860,16 @@ the existing term or update this file via `/glossary` — do not let drift happe
 - **`main.tex`:** Method 3.2 / 3.3 — key states on $[\psi]$ alone, collapsing
   transducer states.
 - **Definition:** merge product states sharing a formula part; bounds size by
-  the original DFA but **loses knowledge** (may be incomplete).
+  the original DFA but **may lose knowledge**. Alg 3.2's merge as written (the first
+  pair to reach $[\psi]$ represents it) can be wrong in **both** directions; a union
+  merge can only lose a "realizable". The rule is the **first-rep merge**, with an
+  **exactness certificate** that checks each merged transition's successor pair is
+  *Knowledge-equivalent* to the representative of its $[\psi]$. With no certificate
+  conflict it loses nothing. After a conflict the **gate** runs: `verify_controller`
+  plus the bounded trace check against the real T_in/T_out. If the gate fails, or the
+  merged game is unrealizable, **union-reach** is solved: the union merge over the
+  pairs reachable in T_in alone × T_out alone, with `I_known`/`O_known` as environment
+  moves. An unrealizable result there is "unknown".
 - **C++:** `aggregate(...)`.
 - **Do not call it:** minimization, dedup, quotient.
 
@@ -868,10 +877,21 @@ the existing term or update this file via `/glossary` — do not let drift happe
 - **`main.tex`:** none (implementation-only; a research-note measurement).
 - **Definition:** the coarsest merge of `t_in` states that agree on the observed
   valuation (λ) and, letter by letter, on their successors' blocks — the smallest
-  `t_in` with the same observable behaviour. Unlike *Aggregation* it loses no
+  `t_in` with the same observable behaviour. Unlike *Aggregation* it never loses
   knowledge: it merges states of the *transducer*, not product states on ψ.
 - **Python:** `quotient(...)`, `encode(..., moore_quotient=True)` in `scripts/fond_encode.py`.
 - **Do not call it:** minimization (reserved against *Aggregation*'s list), aggregation.
+
+### Knowledge-equivalent
+- **`main.tex`:** `\cl` note after `\cref{alg:otfdfa_agg_product}` (§3.2).
+- **Definition:** two transducer-state pairs `(q_in, q_out)` are knowledge-equivalent
+  when they enable the same letters (`cons`), and the successors on each enabled
+  letter are again knowledge-equivalent. In other words, a bisimulation over
+  `Q_in × Q_out`, analogous to *T_in Moore quotient*.
+- **Use:** if every two pairs that reach the same `[psi]` in the unmerged product
+  are knowledge-equivalent, *Aggregation* loses nothing, under any merge rule.
+- **C++:** — (none yet).
+- **Do not call it:** cons-bisimilar, residual-equal, equivalent (bare).
 
 ### Game solving (SolveDfa)
 - **`main.tex`:** `SolveDfa`$(P)$ (Methods 1 & 2, `alg:nfa_product:solve`
