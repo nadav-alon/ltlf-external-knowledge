@@ -25,6 +25,7 @@ enum class Stage {
   product_construction,     // Product (build_product_symbolic + materialize)
   game_solving,              // SolveDfa
   aggregation,               // Methods 3.2/3.3 aggregate (reserved; unused here)
+  simplification,            // Spot's LTLf simplifier on phi (only subjects that simplify)
 };
 
 // Stable key string for a canonical stage (the JSON "label").

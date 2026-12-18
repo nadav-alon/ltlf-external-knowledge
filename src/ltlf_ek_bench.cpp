@@ -678,7 +678,7 @@ TimedRunResult RunCaseWithTimeout(const BenchCase* case_ptr,
 }
 
 // ---------------------------------------------------------------------------
-// Canonical key classification (B2's charge table + Stage's four values):
+// Canonical key classification (B2's charge table + Stage's values):
 // used to bucket a BenchRow into the "timings" sheet (a Stage span, ns) or
 // the "structural" sheet (a SizeMetric, a count) without needing a type tag
 // on BenchRow itself (frozen interface, PRD "Interfaces & types").
@@ -690,6 +690,7 @@ const std::set<std::string>& CanonicalStageNames() {
       std::string(stage_name(Stage::product_construction)),
       std::string(stage_name(Stage::game_solving)),
       std::string(stage_name(Stage::aggregation)),
+      std::string(stage_name(Stage::simplification)),
   };
   return names;
 }
