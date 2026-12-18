@@ -103,8 +103,9 @@ std::optional<ProductState> agreeing_successor(
 // DfaProduct ORs alphabet.letters()[idx] into a per-dst guard; the verifier
 // reads alphabet.ifree_index(idx) for the Ifree combo --- preserving the
 // verifier's bitmask bucketing with zero extra bdd ops.  Edge order follows
-// `alphabet.letters()`; at most one edge per Ifree combo holds by
-// lambda-determinism (build_product does not enforce it).
+// `alphabet.letters()`.  An Ifree combo may carry several edges: a
+// relational lambda_C leaves outputs open, and build_product keeps every
+// agreeing letter.
 struct ProductNode {
   bool acc;
   std::vector<std::pair<std::size_t, ProductState>> edges;

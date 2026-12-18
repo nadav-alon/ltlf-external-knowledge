@@ -144,8 +144,10 @@ Witness extract_witness(const ProductState& init,
   }
 }
 
-// T_in / T_out must have a functional lambda (the same determinacy check
-// parse_transducer applies, over every state reachable by delta).
+// T_in / T_out must have a functional lambda: parse_transducer's determinacy
+// check (undetermined_variable), applied only to the states reachable by delta
+// --- an unreachable state cannot affect the verdict, so one with a
+// non-functional lambda is accepted here though the parser rejects it.
 // TODO[#412]: lifted once nondeterministic knowledge (NDT) is designed there.
 void require_functional(const Transducer& t, Role role,
                         const VariablePartition& vars,
@@ -181,18 +183,16 @@ VerifyResult verify_controller(const spot::formula& phi,
 
   const spot::bdd_dict_ptr dict = t_in.dict();
 
-  {
-    const spot::twa_graph_ptr registrar = spot::make_twa_graph(dict);
-    require_functional(t_in, Role::t_in, vars, registrar);
-    require_functional(t_out, Role::t_out, vars, registrar);
-  }
+  // Throwaway graph on the shared dict: it only registers APs.
+  const spot::twa_graph_ptr registrar = spot::make_twa_graph(dict);
+  require_functional(t_in, Role::t_in, vars, registrar);
+  require_functional(t_out, Role::t_out, vars, registrar);
 
   // --- A_phi on the shared dict (accepting states = F_phi). ---
   const spot::twa_graph_ptr dfa = ltlf_to_dfa(phi, dict);
 
   // --- Full-letter alphabet, Ifree-first (see LetterAlphabet) so a letter's
   //     enumeration index's low bits are the Ifree combo.
-  spot::twa_graph_ptr registrar = spot::make_twa_graph(dict);
   const LetterAlphabet alphabet(vars, registrar);
 
   const ProductState init{
@@ -203,8 +203,8 @@ VerifyResult verify_controller(const spot::formula& phi,
 
   // --- Non-empty-trace / virtual-start split (docs/prd/
   //     controller-verifier.md): correct(T_C) iff the virtual start has no
-  //     dead end and every agreeing letter's successor escapes Bad --- Acc(init) itself
-  //     is irrelevant (the system may not stop before consuming >=1 letter).
+  //     dead end and every agreeing letter's successor escapes Bad ---
+  //     Acc(init) itself is irrelevant (the system may not stop before consuming >=1 letter).
   const StateInfo& start = graph.at(init);
   bool ok = !start.has_dead_end;
   if (ok)

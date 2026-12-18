@@ -149,8 +149,9 @@ TEST(VerifyController, PartialControllerDeadEndsOnUndefinedLambda) {
 // environment move: the controller is SAFE only if all completions win.
 // Under `F !o`, state 1 (reached on !o) wins; state 2 (reached on o) is a sink
 // that commits o forever, unless `losing_branch_wins` makes it commit !o.  The
-// losing letter has the higher letter index, so a verifier that kept only the
-// first agreeing letter would miss it.
+// losing letter is the higher-indexed of the two agreeing letters, so a check
+// that looks at a single agreeing letter per free-input valuation is not
+// enough to catch it.
 OutputLabeledTransducer DontCareTc(const spot::bdd_dict_ptr& dict,
                                    bool losing_branch_wins) {
   auto probe = spot::make_twa_graph(dict);
@@ -183,6 +184,40 @@ TEST(VerifyController, DontCareWithOneLosingCompletionIsUnsafe) {
   auto probe = spot::make_twa_graph(dict);
   const bdd ov = bdd_ithvar(probe->register_ap("o"));
   EXPECT_EQ(r.counterexample->prefix.front() & !ov, bddfalse);
+}
+
+// The witness is deterministic: among the agreeing letters into Bad, the
+// lowest-indexed one is taken.  State 0 leaves o and p open, so each
+// free-input valuation has four agreeing letters; only o&p wins, so three
+// losing letters compete and the first witness letter must be the lowest.
+TEST(VerifyController, WitnessTakesLowestIndexedLosingLetter) {
+  auto dict = spot::make_bdd_dict();
+  const auto vars =
+      VariablePartition::split({"i"}, {"o", "p"}, /*governed=*/{});
+  auto t_in = trivial_transducer(vars, Role::t_in, dict);
+  auto t_out = trivial_transducer(vars, Role::t_out, dict);
+  auto probe = spot::make_twa_graph(dict);
+  const bdd iv = bdd_ithvar(probe->register_ap("i"));
+  const bdd ov = bdd_ithvar(probe->register_ap("o"));
+  const bdd pv = bdd_ithvar(probe->register_ap("p"));
+
+  auto g = spot::make_twa_graph(dict);
+  g->new_states(3);
+  g->set_init_state(0);
+  g->new_edge(0, 1, ov & pv);
+  g->new_edge(0, 2, !(ov & pv));
+  g->new_edge(1, 1, bddtrue);
+  g->new_edge(2, 2, bddtrue);
+  const std::vector<bdd> lambda = {bddtrue, ov & pv, !ov & !pv};
+  OutputLabeledTransducer t_c(g, lambda, /*sigma0=*/iv, /*sigma1=*/ov & pv);
+
+  const VerifyResult r =
+      verify_controller(Phi("F (o & p)"), vars, t_in, t_out, t_c);
+  EXPECT_FALSE(r.ok);
+  ASSERT_TRUE(r.counterexample.has_value());
+  ASSERT_FALSE(r.counterexample->prefix.empty());
+  // Letter index 0 (every variable false) is the lowest-indexed losing letter.
+  EXPECT_EQ(r.counterexample->prefix.front(), !iv & !ov & !pv);
 }
 
 TEST(VerifyController, DontCareWithEveryCompletionWinningIsSafe) {

@@ -40,7 +40,8 @@ struct VerifyResult {
 // Throws std::invalid_argument when an AP of phi is outside I∪O, or the
 // automata/transducers do not share one bdd_dict (same policy as
 // DfaProduct::synthesize), or when T_in or T_out has a non-functional lambda
-// (the message names the role).  T_C may be a relation: every agreeing letter
+// (the message names the role; only states reachable by delta are checked).
+// T_C may be a relation: every agreeing letter
 // of every free-input valuation must win.
 //
 // Caller precondition: keep I∪O registered with the shared bdd_dict for as
