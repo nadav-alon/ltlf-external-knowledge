@@ -1455,7 +1455,7 @@ states](#minimized-product-states), the *minimized nk-product ratio*.
 ### `failed_mem_count`, `failed_fail_count`
 - **`main.tex`:** none (implementation-only: provenance fields).
 - **Definition:** the number of failed repeats over the whole sweep, by kind (`mem` / `fail`). Any
-  `failed_fail_count > 0` makes `ltlf-ek-bench` exit non-zero; `mem` alone does not.
+  `failed_fail_count > 0` makes `ltlf-ek-bench` exit 4 (3 when a verdict finding also holds); `mem` alone does not.
 
 ### ltlfsynt internal time
 - **`main.tex`:** none (implementation-only: a benchmark quantity).
@@ -1484,7 +1484,7 @@ states](#minimized-product-states), the *minimized nk-product ratio*.
   the family's declared verdict, against every other finished method's on the same instance
   (`dfa-product-unpruned` excluded: it ignores the knowledge and decides a different game, so its
   verdict is recorded, never compared) and against the cell's other repetitions; a disagreement is
-  recorded in the report, printed on stderr and ends the run with exit status 3.
+  recorded in the report, printed on stderr and ends the run with exit status 3 (a finished sweep with only a `fail`-kind cell exits 4).
 - **C++:** `kVerdictMetric` (`"verdict_realizable"`, `include/ltlf_ek/bench_suite.hpp`), the row a
   subject reports it under; the report's `verdicts` array, whose entries carry `declared_verdict`,
   `declared_mismatch` (the verdict differs from the declared one) and `repetition_disagreement` (the

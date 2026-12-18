@@ -113,6 +113,10 @@ python3 "$repo/scripts/sweep_report.py" "$json" > "$out_dir/report.md"
 echo "sweep: $json"
 echo "report: $out_dir/report.md"
 if [[ $bench_rc -ne 0 ]]; then
-  echo "run-sweep: FINDING: ltlf-ek-bench exited $bench_rc; read $out_dir/report.md" >&2
+  case $bench_rc in
+    3) kind="verdict finding" ;;
+    *) kind="fail-kind cell" ;;
+  esac
+  echo "run-sweep: FINDING: ltlf-ek-bench exited $bench_rc ($kind); read $out_dir/report.md" >&2
   exit "$bench_rc"
 fi

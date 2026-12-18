@@ -118,5 +118,9 @@ fi
 mv -f -- "$new_part" "$out_dir/$part"
 echo "part: $out_dir/$part"
 if [[ $bench_rc -ne 0 ]]; then
-  echo "sweep.sbatch: FINDING: bench exited $bench_rc; the part is complete" >&2
+  case $bench_rc in
+    3) kind="verdict finding" ;;
+    *) kind="fail-kind cell" ;;
+  esac
+  echo "sweep.sbatch: FINDING: bench exited $bench_rc ($kind); the part is complete" >&2
 fi

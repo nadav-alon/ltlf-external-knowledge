@@ -12,7 +12,8 @@
 // workbook"); 2 usage error; 1 internal error (e.g. --out could not be
 // opened for writing after the sweep already ran -- the accumulated JSON
 // text is still printed to stderr as a last resort so the measurements are
-// not silently lost).
+// not silently lost); 3 a finished sweep with a verdict finding; 4 a finished
+// sweep with a `fail`-kind cell and no verdict finding (3 takes precedence).
 
 #include <algorithm>
 #include <array>
@@ -105,7 +106,7 @@ class UsageError : public std::runtime_error {
 
 // Exit status when the sweep finished but a subject's verdict disagreed with the
 // declared one, with another method's, or with itself across repetitions
-// (1 is an internal error, 2 a usage error).
+// (1 is an internal error, 2 a usage error, 4 is kExitFailCell).
 constexpr int kExitVerdictFinding = 3;
 
 // Exit status when the sweep finished, its JSON is written and a cell is `fail`-kind,

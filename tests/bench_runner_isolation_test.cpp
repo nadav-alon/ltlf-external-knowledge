@@ -820,7 +820,7 @@ TEST(BenchRunnerIsolation, APartialFailureIsMarkedPartialFailedAndKeepsTheSucces
        "--n-max=2", "--repeat=3"},
       "fault_partial");
   ASSERT_EQ(run.cli.exit_code, 4)
-      << "a partial `fail` makes the run exit non-zero; stdout=["
+      << "a partial `fail` makes the run exit 4 (a finished sweep with a fail-kind cell); stdout=["
       << run.cli.stdout_text << "] stderr=[" << run.cli.stderr_text << "]";
   ASSERT_TRUE(run.json_parsed) << "raw text=[" << run.report_text << "]";
   const JsonValue& timings = run.report.object_fields.at("timings");

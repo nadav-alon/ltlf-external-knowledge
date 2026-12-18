@@ -70,9 +70,10 @@ env -u TMPDIR SPOT_ROOT="$fakeroot/spot" PATH="$work/bin:$PATH" \
 [[ -f "$fakeroot/build/release.cmake.log" ]] || { echo "no cmake log in a clone without build/"; cat "$work/fresh.log"; exit 1; }
 
 # A bench that exits non-zero: with sweep.json written (a finished sweep with a
-# finding, exit 3, or a fail-kind cell, exit 4) the report is still built and the script exits with the
-# bench's status; any other status, a truncated file, or no sweep.json aborts
-# before the report and leaves an earlier sweep.json untouched.
+# finding, exit 3, or a fail-kind cell, exit 4) the report is still built and
+# the script exits with the bench's status; any other status, a truncated file,
+# or no sweep.json aborts before the report and leaves an earlier sweep.json
+# untouched.
 mkdir -p "$fakeroot/build/release"
 # stub_bench RC WRITE: a bench that exits RC, writing --out first when WRITE=1.
 stub_bench() {
@@ -95,11 +96,9 @@ for code in 3 4; do
 done
 mkdir -p "$(dirname "$report")"
 echo '{"earlier":1}' > "$fakeroot/build/benchout/sweep/sweep.json"
-for code in 1; do
-  stub_bench "$code" 1; run_fake
-  [[ $rc -eq $code ]] || { echo "bench $code: exit $rc"; cat "$work/fake.log"; exit 1; }
-  [[ ! -e "$report" ]] || { echo "report built after bench exit $code"; exit 1; }
-done
+stub_bench 1 1; run_fake
+[[ $rc -eq 1 ]] || { echo "bench 1: exit $rc"; cat "$work/fake.log"; exit 1; }
+[[ ! -e "$report" ]] || { echo "report built after bench exit 1"; exit 1; }
 stub_bench 1 0; run_fake
 [[ $rc -eq 1 ]] || { echo "unfinished sweep: exit $rc, want 1"; exit 1; }
 [[ ! -e "$report" ]] || { echo "report built for a sweep that did not finish"; exit 1; }
