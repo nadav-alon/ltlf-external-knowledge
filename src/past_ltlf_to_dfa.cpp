@@ -1,6 +1,7 @@
 #include "ltlf_ek/detail/past_ltlf_to_dfa.hpp"
 
 #include <algorithm>
+#include <iterator>
 #include <memory>
 #include <stdexcept>
 
@@ -18,6 +19,43 @@ namespace {
 // Must never collide with an AP name declared in `var2 ...;` -- checked in
 // encode_mirror before emitting any source.
 constexpr char kFreshPrefix[] = "_ekpos";
+
+// Names MONA 1.4-18 refuses as a `var2` declaration, derived by feeding each
+// candidate word to `mona` as `m2l-str; var2 <name>; ex1 k: k in <name>;`
+// and keeping the ones that give a syntax error.  Words that read like
+// keywords but MONA accepts as variable names (and, else, if, inf, init, is,
+// mod, not, pconst, sup, then, ...) are deliberately absent.  The m2l-str /
+// m2l-tree keywords are omitted because IsMonaIdentifier already rejects the
+// '-'.  tests/encode_mirror_ap_names_test.cpp re-probes this list against the
+// installed `mona`.
+bool IsMonaKeyword(const std::string& name) {
+  static const char* const kKeywords[] = {
+      "all0",    "all1",   "all2",    "allpos",        "assert",
+      "const",   "defaultwhere1",     "defaultwhere2", "empty",
+      "ex0",     "ex1",    "ex2",     "execute",       "export",
+      "false",   "guide",  "import",  "in",            "include",
+      "inter",   "lastpos","macro",   "max",           "min",
+      "notin",   "pred",   "prefix",  "restrict",      "root",
+      "sub",     "succ",   "tree",    "true",          "type",
+      "union",   "universe","var0",   "var1",          "var2",
+      "where",   "ws1s",   "ws2s"};
+  return std::find_if(std::begin(kKeywords), std::end(kKeywords),
+                      [&](const char* k) { return name == k; }) !=
+         std::end(kKeywords);
+}
+
+// MONA identifier: a letter or underscore, then letters, digits, underscores
+// or apostrophes.
+bool IsMonaIdentifier(const std::string& name) {
+  if (name.empty()) return false;
+  auto alpha = [](char c) {
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_';
+  };
+  if (!alpha(name[0])) return false;
+  return std::all_of(name.begin() + 1, name.end(), [&](char c) {
+    return alpha(c) || (c >= '0' && c <= '9') || c == '\'';
+  });
+}
 
 // Recursive spot::formula -> M2L-Str walk (see past_ltlf_to_dfa.hpp's
 // doc-comment for the per-operator table).  One MirrorWalker per
@@ -173,12 +211,19 @@ MirrorEncoding encode_mirror(const spot::formula& phi) {
   for (const spot::formula& ap : *aps) var_order.push_back(ap.ap_name());
   std::sort(var_order.begin(), var_order.end());
 
-  for (const std::string& name : var_order)
+  for (const std::string& name : var_order) {
     if (name.rfind(kFreshPrefix, 0) == 0)
       throw std::runtime_error(
           "encode_mirror: AP name '" + name +
           "' collides with the encoder's reserved fresh-position-variable "
           "prefix '" + std::string(kFreshPrefix) + "'");
+    if (!IsMonaIdentifier(name) || IsMonaKeyword(name))
+      throw std::runtime_error(
+          "encode_mirror: AP name '" + name +
+          "' is not usable as a MONA variable (it is a MONA keyword or not "
+          "a MONA identifier: a letter or '_' followed by letters, digits, "
+          "'_' or apostrophes)");
+  }
 
   MirrorWalker walker;
   // Wrap: the mirror's evaluation point is rev(w)'s *last* position
