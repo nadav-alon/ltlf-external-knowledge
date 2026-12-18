@@ -59,7 +59,7 @@ spot::mtdfa_ptr otf_product_to_mtdfa(const spot::formula& phi,
                                      const std::vector<const Transducer*>& taus,
                                      const VariablePartition& vars,
                                      const spot::bdd_dict_ptr& dict,
-                                     bool fix_dependent_outputs = false);
+                                     bool project_dependent_outputs = false);
 
 // Free-form size metric label (docs/GLOSSARY.md) for the number of states whose
 // row was expanded; recorded by OtfMtdfaProduct::synthesize on both paths so
@@ -83,7 +83,7 @@ spot::formula simplify_ltlf_formula(const spot::formula& phi);
 std::optional<Controller> otf_solve_fused(
     const spot::formula& phi, const std::vector<const Transducer*>& taus,
     const VariablePartition& vars, const spot::bdd_dict_ptr& dict,
-    std::size_t* states_expanded = nullptr, bool fix_dependent_outputs = false);
+    std::size_t* states_expanded = nullptr, bool project_dependent_outputs = false);
 
 // Method 3.1 (main.tex §otfdfa) in the mtdfa Representation
 // (docs/GLOSSARY.md "The five methods", "Representation") --- a method, not
@@ -104,7 +104,7 @@ class OtfMtdfaProduct final : public Synthesis {
   // Default OFF; it rewrites phi alone and keeps its meaning, so it is sound
   // under any transducer.
   //
-  // fix_dependent_outputs (--fix-dependent-outputs, EXPERIMENTAL, a NEGATIVE
+  // project_dependent_outputs (--project-dependent-outputs, EXPERIMENTAL, a NEGATIVE
   // RESULT: no >=2x speedup over NK and ltlfsynt on the hard families, per
   // docs/runs/2026-11-14-full-hard-race.md; kept so the race's fixed arms can
   // be rerun): the known
@@ -116,10 +116,10 @@ class OtfMtdfaProduct final : public Synthesis {
   // verdicts with the default's, NK's and ltlfsynt's.  A Tout whose lambda
   // does not fix a known output makes synthesize throw std::runtime_error.
   explicit OtfMtdfaProduct(bool otf_solve = false, bool simplify_formula = false,
-                           bool fix_dependent_outputs = false)
+                           bool project_dependent_outputs = false)
       : otf_solve_(otf_solve),
         simplify_formula_(simplify_formula),
-        fix_dependent_outputs_(fix_dependent_outputs) {}
+        project_dependent_outputs_(project_dependent_outputs) {}
 
   std::optional<Controller> synthesize(const spot::formula& phi,
                                        const VariablePartition& vars,
@@ -129,7 +129,7 @@ class OtfMtdfaProduct final : public Synthesis {
  private:
   bool otf_solve_;
   bool simplify_formula_;
-  bool fix_dependent_outputs_;
+  bool project_dependent_outputs_;
 };
 
 }  // namespace ltlf_ek

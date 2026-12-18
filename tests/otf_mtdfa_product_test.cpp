@@ -1078,7 +1078,7 @@ TEST(OtfProductToMtdfa, MoreTransducersThanTheStateKeyHoldsThrows) {
                std::invalid_argument);
 }
 
-// --fix-dependent-outputs: X_dep := lambda_Tout(state).  i is a free input, o
+// --project-dependent-outputs: X_dep := lambda_Tout(state).  i is a free input, o
 // a free output, d a known output whose Tout has one state and lambda d <-> i
 // (Sigma0 = {i}, Sigma1 = {d}), so the known output is fixed by the input.
 struct DependentOutputFixture {
@@ -1124,7 +1124,7 @@ TEST(FixDependentOutputs, KeepsTheVerdictAndYieldsAVerifiedController) {
       SCOPED_TRACE(std::string(text) + (otf_solve ? " otf-solve" : ""));
       DependentOutputFixture f;
       const spot::formula phi = Phi(text);
-      OtfMtdfaProduct fixed(otf_solve, false, /*fix_dependent_outputs=*/true);
+      OtfMtdfaProduct fixed(otf_solve, false, /*project_dependent_outputs=*/true);
       OtfMtdfaProduct plain(otf_solve);
       const auto a = fixed.synthesize(phi, f.vars, f.t_in, f.t_out);
       const auto b = plain.synthesize(phi, f.vars, f.t_in, f.t_out);
@@ -1168,7 +1168,7 @@ TEST(FixDependentOutputs, SeededCorpusWithAStateDependentToutKeepsTheVerdict) {
         {"i1", "i2", "i3", "o", "d"}, rng, /*tree_size_max=*/10);
     SCOPED_TRACE("case " + std::to_string(case_idx) + ": phi=" + FormulaStr(phi));
     for (const bool otf_solve : {false, true}) {
-      OtfMtdfaProduct fixed(otf_solve, false, /*fix_dependent_outputs=*/true);
+      OtfMtdfaProduct fixed(otf_solve, false, /*project_dependent_outputs=*/true);
       OtfMtdfaProduct plain(otf_solve);
       const auto a = fixed.synthesize(phi, vars, t_in, t_out);
       const auto b = plain.synthesize(phi, vars, t_in, t_out);
@@ -1202,7 +1202,7 @@ TEST(FixDependentOutputs, NoRowOfTheProductMentionsTheKnownOutput) {
 
 TEST(FixDependentOutputs, ALambdaThatDoesNotFixTheKnownOutputThrows) {
   DependentOutputFixture f([](bdd, bdd) { return bddtrue; });
-  OtfMtdfaProduct fixed(false, false, /*fix_dependent_outputs=*/true);
+  OtfMtdfaProduct fixed(false, false, /*project_dependent_outputs=*/true);
   EXPECT_THROW(fixed.synthesize(Phi("(d & X[!] o) | (!d & X[!] !o)"), f.vars,
                                 f.t_in, f.t_out),
                std::runtime_error);
@@ -1211,7 +1211,7 @@ TEST(FixDependentOutputs, ALambdaThatDoesNotFixTheKnownOutputThrows) {
 TEST(MakeSynthesisMethod, FixDependentOutputsFlagBuildsAnOtfMtdfaProductWithTheKnob) {
   DependentOutputFixture f([](bdd, bdd) { return bddtrue; });
   std::unique_ptr<Synthesis> m = make_synthesis_method(
-      "otf-mtdfa-product", false, false, false, /*fix_dependent_outputs=*/true);
+      "otf-mtdfa-product", false, false, false, /*project_dependent_outputs=*/true);
   // The knob is observable: only the fixing method refuses a lambda that
   // leaves d free.
   EXPECT_THROW(m->synthesize(Phi("(d & X[!] o) | (!d & X[!] !o)"), f.vars,
