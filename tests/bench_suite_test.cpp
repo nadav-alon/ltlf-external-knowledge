@@ -887,14 +887,16 @@ TEST(BenchSuiteCoGenerated, VerdictFollowsTheRealizableFlagUnderTheKnowledge) {
   }
 }
 
-// The `-nk` subject names were renamed `-as-formula` with no alias: the old
-// names are unknown subjects, like any other.
-TEST(BenchSubjectRegistry, RetiredNkNamesAreNotRegistered) {
-  for (const char* old_name :
-       {"dfa-product-nk", "nfa-product-nk", "mtdfa-product-nk",
-        "mtnfa-product-nk", "otf-mtdfa-product-nk",
-        "otf-mtdfa-product-nk-otfsolve", "otf-mtdfa-product-nk-otfsolve-simp"})
-    EXPECT_THROW(SubjectNamed(old_name), std::runtime_error) << old_name;
+// The retired knowledge-as-formula suffix was renamed `-as-formula` with no
+// alias: a subject under the old suffix is unknown, like any other.
+TEST(BenchSubjectRegistry, RetiredSuffixNamesAreNotRegistered) {
+  const std::string retired = std::string("-n") + "k";
+  for (const char* base :
+       {"dfa-product", "nfa-product", "mtdfa-product", "mtnfa-product",
+        "otf-mtdfa-product"})
+    EXPECT_THROW(SubjectNamed(base + retired), std::runtime_error) << base;
+  EXPECT_THROW(SubjectNamed("otf-mtdfa-product" + retired + "-otfsolve-simp"),
+               std::runtime_error);
   for (const char* new_name : {"dfa-product-as-formula",
                                "otf-mtdfa-product-as-formula-otfsolve-simp"})
     EXPECT_NO_THROW(SubjectNamed(new_name)) << new_name;

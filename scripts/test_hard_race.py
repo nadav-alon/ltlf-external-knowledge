@@ -71,7 +71,7 @@ class HardRace(unittest.TestCase):
         verified = hr.bar(shift21_cells("verified"), 60, {}, [])
         self.assertTrue(verified["met"])
         self.assertEqual(verified["evidence"][0]["checked"], 1)
-        # no mismatch is recorded, yet NK finished and disagrees: the unverifiable controller leaves it unchecked
+        # no mismatch is recorded, yet as-formula finished and disagrees: the unverifiable controller leaves it unchecked
         unchecked_despite_a_finished_baseline = [dict(cell("mux-16", "nk", "UNREALIZABLE"), wall_s=10.0),
                        dict(cell("mux-16", "ltlfsynt", None, "timeout"), wall_s=60.0),
                        dict(cell("mux-16", "ek-compact-fixed", "REALIZABLE"), wall_s=1.0, controller="unverifiable")]
