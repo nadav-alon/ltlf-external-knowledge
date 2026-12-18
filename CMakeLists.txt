@@ -47,6 +47,7 @@ add_library(ltlf_ek
   src/output_labeled_transducer.cpp
   src/transducer_io.cpp
   src/role.cpp
+  src/bounded_trace_check.cpp
   src/ltlf_to_dfa.cpp
   src/mona_dfa.cpp
   src/past_ltlf_to_dfa.cpp
@@ -154,6 +155,7 @@ if(LTLF_EK_BUILD_TESTS)
     tests/dependent_inputs_test.cpp
     tests/output_dependencies_controller_test.cpp
     tests/dependent_inputs_controller_test.cpp
+    tests/bounded_trace_check_test.cpp
     tests/ltlf_to_dfa_test.cpp
     tests/mona_dfa_test.cpp
     tests/encode_mirror_ap_names_test.cpp
