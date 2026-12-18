@@ -823,6 +823,45 @@ TEST(MakeSynthesisMethod, OtfSolveFlagBuildsAnOtfMtdfaProductWithTheKnob) {
   EXPECT_TRUE(found);
 }
 
+// Whether `report` holds a span labelled `label`, at any depth.
+bool HasSpan(const std::vector<ltlf_ek::BenchSpan>& spans, const std::string& label) {
+  for (const auto& span : spans)
+    if (span.label == label || HasSpan(span.children, label)) return true;
+  return false;
+}
+
+// The simplifier's run is its own canonical stage, so it counts in the
+// stage sum of the subjects that simplify -- in both build modes.
+TEST(OtfMtdfaProductSynthesize, SimplifyFormulaRecordsASimplificationStage) {
+  for (bool otf_solve : {false, true}) {
+    SCOPED_TRACE("otf_solve=" + std::to_string(otf_solve));
+    OtfSolveFixture f;
+    OtfMtdfaProduct method(otf_solve, /*simplify_formula=*/true);
+    BenchReport report;
+    {
+      BenchScope scope;
+      method.synthesize(Phi("G(i -> o)"), f.vars, f.t_in, f.t_out);
+      report = scope.report();
+    }
+    EXPECT_TRUE(HasSpan(report.roots, "simplification"));
+  }
+}
+
+TEST(OtfMtdfaProductSynthesize, NoSimplificationStageWithoutTheKnob) {
+  for (bool otf_solve : {false, true}) {
+    SCOPED_TRACE("otf_solve=" + std::to_string(otf_solve));
+    OtfSolveFixture f;
+    OtfMtdfaProduct method(otf_solve, /*simplify_formula=*/false);
+    BenchReport report;
+    {
+      BenchScope scope;
+      method.synthesize(Phi("G(i -> o)"), f.vars, f.t_in, f.t_out);
+      report = scope.report();
+    }
+    EXPECT_FALSE(HasSpan(report.roots, "simplification"));
+  }
+}
+
 // The knob is observable: on a formula the simplifier rewrites, the simplified
 // run expands a different number of states, so a dropped argument shows.
 TEST(MakeSynthesisMethod, SimplifyFormulaFlagBuildsAnOtfMtdfaProductWithTheKnob) {

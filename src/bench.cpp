@@ -20,6 +20,8 @@ std::string_view stage_name(Stage s) {
       return "game_solving";
     case Stage::aggregation:
       return "aggregation";
+    case Stage::simplification:
+      return "simplification";
   }
   return "unknown_stage";
 }

@@ -3,7 +3,9 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <map>
 #include <regex>
+#include <set>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -46,6 +48,39 @@ std::string RunSweep(const std::string& tag, const std::string& flags,
   ss << in.rdbuf();
   std::remove(out.c_str());
   return ss.str();
+}
+
+// A -simp subject's wall_total is the sum of its canonical stages,
+// simplification included; a subject that does not simplify has no
+// simplification row.
+TEST(BenchSweep, WallTotalOfASimpSubjectIncludesItsSimplificationStage) {
+  const std::string json = RunSweep(
+      "bench_sweep_simplification",
+      "--families=cons-prunes --subjects=otf-mtdfa-product-otfsolve-simp,"
+      "otf-mtdfa-product-otfsolve --n-min=2 --n-max=2 --repeat=1 --timeout=20 "
+      "--ltlfsynt=/nonexistent");
+  const std::regex row(
+      "\"realizable\":(true|false),\"subject\":\"([a-z-]+)\","
+      "\"stage\":\"([a-z_]+)\",\"ns\":([0-9]+)");
+  const std::set<std::string> canonical = {
+      "automaton_construction", "product_construction", "game_solving",
+      "aggregation", "simplification"};
+  std::map<std::string, std::uint64_t> stage_sum, wall_total;
+  std::set<std::string> simplified;
+  for (auto it = std::sregex_iterator(json.begin(), json.end(), row);
+       it != std::sregex_iterator(); ++it) {
+    const std::string cell = (*it)[2].str() + " realizable=" + (*it)[1].str();
+    const std::string stage = (*it)[3];
+    const std::uint64_t ns = std::stoull((*it)[4]);
+    if (stage == "wall_total") wall_total[cell] = ns;
+    if (canonical.count(stage)) stage_sum[cell] += ns;
+    if (stage == "simplification") simplified.insert((*it)[2]);
+  }
+  ASSERT_EQ(wall_total.size(), 4u) << json;
+  for (const auto& [cell, ns] : wall_total)
+    EXPECT_EQ(ns, stage_sum[cell]) << cell;
+  EXPECT_EQ(simplified,
+            std::set<std::string>{"otf-mtdfa-product-otfsolve-simp"});
 }
 
 TEST(BenchSweep, WallTotalRowCarriesAMedianNotBelowItsMin) {

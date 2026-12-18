@@ -542,8 +542,12 @@ std::optional<Controller> OtfMtdfaProduct::synthesize(const spot::formula& phi,
   validate_product_inputs(phi, vars, taus);  // product.hpp preamble
   const spot::bdd_dict_ptr dict = t_in.dict();
   require_turn_order_aps(vars, dict);  // BEFORE any automaton is built
-  const spot::formula goal =
-      simplify_formula_ ? simplify_ltlf_formula(phi) : phi;
+  // The simplification the -simp subjects benefit from counts against them.
+  spot::formula goal = phi;
+  if (simplify_formula_) {
+    BenchTimer t(Stage::simplification);
+    goal = simplify_ltlf_formula(phi);
+  }
 
   if (otf_solve_) {
     std::size_t expanded = 0;
