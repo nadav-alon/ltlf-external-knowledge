@@ -1598,6 +1598,20 @@ states](#minimized-product-states), the *minimized nk-product ratio*.
   for the formula parameter, not `psi_in` (it is `psi` — `role` decides which
   $\psi$ it is).
 
+### Bounded trace check
+- **`main.tex`:** none (implementation-only; the satisfaction relation $\models$ it
+  evaluates is the paper's finite-trace semantics, §Background, stated there in prose
+  only — `underspecified`).
+- **Definition:** deciding whether a given finite trace satisfies $\varphi$ without
+  any automaton: the semantic half is `holds_on_trace`, a recursive evaluator of
+  $\models$ that shares nothing with `ltlf_to_dfa`, Spot's translator, progression
+  or BDDs. Column "Bounded-checked" marks a result so checked.
+- **C++:** `bounded_trace_check` (header `ltlf_ek/bounded_trace_check.hpp`);
+  `holds_on_trace(phi, trace)` with `trace[i]` the atom names true at position $i$,
+  evaluated at position 0; an empty trace or an operator outside its list throws
+  `std::invalid_argument`.
+- **Do not call it:** independent check, trace oracle, model check.
+
 ### Produced-trace equivalence
 - **`main.tex`:** — (no symbol; library API, `docs/prd/engineered-domain-families.md`).
   Decides equality of the *Produced-trace language* $L(\tau)$ and a declared
