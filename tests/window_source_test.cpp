@@ -1,6 +1,10 @@
 #include <random>
 #include <string>
 #include <gtest/gtest.h>
+#include <sstream>
+#include "ltlf_ek/role.hpp"
+#include "ltlf_ek/transducer_io.hpp"
+#include "ltlf_ek/variables.hpp"
 #include "ltlf_ek/window_source.hpp"
 
 namespace ltlf_ek {
@@ -67,6 +71,90 @@ TEST(WindowSource, KindNamesAreTheLowercaseMemberNames) {
   EXPECT_STREQ(WindowKindName(WindowKind::kDelay), "delay");
   EXPECT_STREQ(WindowKindName(WindowKind::kWindow), "window");
   EXPECT_EQ(free_input_name(3), "a3");
+}
+
+TEST(WindowSource, DefaultTinPairTextIsUnchangedByTheSourcesField) {
+  const WindowSource src = delay_window_source(1);
+  EXPECT_TRUE(src.sources.empty());
+  EXPECT_EQ(src.target, "k");
+  const std::string text = window_tin_file(src);
+  EXPECT_NE(text.find("AP: 2 \"a0\" \"k\"\n"), std::string::npos);
+  EXPECT_NE(text.find("state 0: ((1 & !a0) & !k) | ((1 & a0) & !k)\n"),
+            std::string::npos);
+  EXPECT_EQ(window_psi_in(src).find("x"), std::string::npos);
+}
+
+VariablePartition ToutPartition() {
+  VariablePartition p;
+  p.input_free = {"a0", "a1"};
+  p.input_known = {"k"};
+  p.output_free = {"o0", "o1"};
+  p.output_known = {"x"};
+  return p;
+}
+
+WindowSource HandSource(WindowKind kind, int depth, const std::string& signal,
+                        std::vector<bool> table) {
+  WindowSource src;
+  src.kind = kind;
+  src.free_inputs = 1;
+  src.depth = depth;
+  src.table = std::move(table);
+  src.sources = {signal};
+  src.target = "x";
+  return src;
+}
+
+TEST(WindowSource, ToutCopyFromOfreeHasTheHandCheckedText) {
+  const WindowSource src = HandSource(WindowKind::kCopy, 0, "o0", {false, true});
+  EXPECT_EQ(window_tout_file(src),
+            "HOA: v1\nStates: 1\nStart: 0\nAP: 2 \"o0\" \"x\"\n"
+            "acc-name: all\nAcceptance: 0 t\n--BODY--\n"
+            "State: 0\n  [!0] 0\n  [0] 0\n--END--\n%%LAMBDA\n"
+            "state 0: ((1 & !o0) & !x) | ((1 & o0) & x)\n");
+  EXPECT_NE(window_psi_out(src).find("((1 & o0) -> x)"), std::string::npos);
+}
+
+TEST(WindowSource, ToutDelayOnOfreeHasTheHandCheckedText) {
+  const WindowSource src = delay_window_source(1);
+  WindowSource d = HandSource(WindowKind::kDelay, 1, "o0", src.table);
+  EXPECT_EQ(window_tout_file(d),
+            "HOA: v1\nStates: 2\nStart: 0\nAP: 2 \"o0\" \"x\"\n"
+            "acc-name: all\nAcceptance: 0 t\n--BODY--\n"
+            "State: 0\n  [!0] 0\n  [0] 1\n"
+            "State: 1\n  [!0] 0\n  [0] 1\n--END--\n%%LAMBDA\n"
+            "state 0: ((1 & !o0) & !x) | ((1 & o0) & !x)\n"
+            "state 1: ((1 & !o0) & x) | ((1 & o0) & x)\n");
+  const std::string psi = window_psi_out(d);
+  EXPECT_NE(psi.find("o0"), std::string::npos);
+  EXPECT_EQ(psi.find("X[!]"), std::string::npos);
+  EXPECT_EQ(psi.find("a0"), std::string::npos);
+}
+
+TEST(WindowSource, EveryDrawnToutParsesAsToutDeterministicAndTotal) {
+  const std::vector<std::string> readable = {"a0", "a1", "o0", "o1", "k"};
+  std::mt19937 rng(508);
+  for (int i = 0; i < 64; ++i) {
+    const WindowSource src = draw_output_window_source(rng, readable);
+    EXPECT_EQ(src.target, "x");
+    EXPECT_LE(src.free_inputs, 2);
+    EXPECT_LE(src.depth, 2);
+    EXPECT_LE(src.free_inputs * (src.depth + 1), 4);
+    const spot::bdd_dict_ptr dict = spot::make_bdd_dict();
+    std::istringstream in(window_tout_file(src));
+    const OutputLabeledTransducer tau =
+        parse_transducer(in, ToutPartition(), Role::t_out, dict);
+    const spot::const_twa_graph_ptr g = tau.delta_dfa();
+    // Total and deterministic: each state's outgoing guards partition 1.
+    for (unsigned q = 0; q < g->num_states(); ++q) {
+      bdd seen = bdd_false();
+      for (const auto& e : g->out(q)) {
+        EXPECT_EQ(seen & e.cond, bdd_false()) << "case " << i;
+        seen |= e.cond;
+      }
+      EXPECT_EQ(seen, bdd_true()) << "case " << i;
+    }
+  }
 }
 
 }  // namespace

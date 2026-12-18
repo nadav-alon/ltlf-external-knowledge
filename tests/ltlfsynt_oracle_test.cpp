@@ -109,8 +109,11 @@ using ltlf_ek::VariablePartition;
 using ltlf_ek::WindowKindName;
 using ltlf_ek::WindowSource;
 using ltlf_ek::draw_window_source;
+using ltlf_ek::draw_output_window_source;
 using ltlf_ek::free_input_name;
 using ltlf_ek::window_psi_in;
+using ltlf_ek::window_psi_out;
+using ltlf_ek::window_tout_file;
 using ltlf_ek::window_tin_file;
 using ltlf_ek::verify_controller;
 
@@ -3694,6 +3697,47 @@ TEST(CoGeneratedCorpus, EveryPairPassesTheFaithfulnessGuard) {
                            << "): " << result.detail
                            << "\npsi_in=" << p.psi_in;
   }
+}
+
+// The output-knowledge twin: 256 fixed-seed (T_out, psi_out) pairs over
+// I u Ofree, out-only (readable = Ifree u Ofree) and with the known input k.
+// The draw must read Ofree signals (the turn-order seam: Sigma0 of T_out
+// contains Ofree), and with k some must read k.
+void ExpectOutputWindowPairsPassTheGuard(bool with_k) {
+  std::vector<std::string> readable = {"a0", "a1", "o0", "o1"};
+  if (with_k) readable.push_back("k");
+  VariablePartition partition;
+  partition.input_free = {"a0", "a1"};
+  if (with_k) partition.input_known = {"k"};
+  partition.output_free = {"o0", "o1"};
+  partition.output_known = {"x"};
+
+  std::mt19937 rng(508);
+  int reads_ofree = 0, reads_k = 0;
+  for (int i = 0; i < 256; ++i) {
+    const WindowSource src = draw_output_window_source(rng, readable);
+    for (const std::string& n : src.sources) {
+      if (n[0] == 'o') ++reads_ofree;
+      if (n == "k") ++reads_k;
+    }
+    const GuardResult result =
+        run_faithfulness_guard(window_tout_file(src), window_psi_out(src),
+                               partition, Role::t_out);
+    EXPECT_TRUE(result.ok)
+        << "case " << i << " (" << WindowKindName(src.kind)
+        << " d=" << src.depth << "): " << result.detail
+        << "\npsi_out=" << window_psi_out(src);
+  }
+  EXPECT_GT(reads_ofree, 0);
+  if (with_k) EXPECT_GT(reads_k, 0);
+}
+
+TEST(CoGeneratedCorpus, EveryOutOnlyOutputPairPassesTheFaithfulnessGuard) {
+  ExpectOutputWindowPairsPassTheGuard(/*with_k=*/false);
+}
+
+TEST(CoGeneratedCorpus, EveryOutputPairWithKnownInputPassesTheFaithfulnessGuard) {
+  ExpectOutputWindowPairsPassTheGuard(/*with_k=*/true);
 }
 
 TEST(CoGeneratedCorpus, SameSeedYieldsSamePairs) {

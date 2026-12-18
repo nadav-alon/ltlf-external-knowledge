@@ -34,6 +34,10 @@ struct WindowSource {
   // Truth table of f, indexed by bit j*m + v = value of free input v at
   // position t-j.
   std::vector<bool> table;
+  // Window signals in bit order; empty = a0..a<free_inputs-1> (T_in).
+  std::vector<std::string> sources;
+  // The known atom f sets ("k" for T_in, "x" for T_out).
+  std::string target = "k";
 };
 
 // The window source's free input number `v`: "a<v>".
@@ -48,11 +52,27 @@ WindowSource delay_window_source(int depth);
 // A random member of the family, drawn from `rng`.
 WindowSource draw_window_source(std::mt19937& rng);
 
+// A random output-knowledge member: the known output x is a function of a
+// window of `readable` signals (T_out reads Sigma0 = I u Ofree, so the caller
+// passes Ifree u Ofree, plus k in both-transducer mode).  Same members and
+// bounds as draw_window_source; copy/delay pick their one source uniformly
+// from `readable`.  `target` is "x".
+WindowSource draw_output_window_source(std::mt19937& rng,
+                                       const std::vector<std::string>& readable);
+
 // The HOA + %%LAMBDA text of the table T_in of `src` (input file format of
 // parse_transducer).
 std::string window_tin_file(const WindowSource& src);
 
 // The LTLf psi_in of `src`.
 std::string window_psi_in(const WindowSource& src);
+
+// The HOA + %%LAMBDA text of the table T_out of `src` (parse_transducer
+// format, Role::t_out): state = the last d letters of the sources.
+std::string window_tout_file(const WindowSource& src);
+
+// The LTLf psi_out of `src`: window_psi_in's guarded weak-X shape with
+// target x.  Weak X only, never X[!].
+std::string window_psi_out(const WindowSource& src);
 
 }  // namespace ltlf_ek
