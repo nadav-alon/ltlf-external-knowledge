@@ -195,6 +195,51 @@ TEST(VerifyController, DontCareWithEveryCompletionWinningIsSafe) {
   EXPECT_TRUE(verify_controller(Phi("F !o"), vars, t_in, t_out, t_c).ok);
 }
 
+// T_in and T_out must be functional: the verifier asks "does this one
+// controller win", and a relational knowledge transducer would need a quantifier
+// over its completions.  A non-functional lambda on either role is rejected up
+// front, naming the role.  T_C is not checked.
+class RelationalKnowledge : public ::testing::TestWithParam<Role> {};
+
+TEST_P(RelationalKnowledge, VerifyControllerThrowsNamingTheRole) {
+  const Role role = GetParam();
+  auto dict = spot::make_bdd_dict();
+  VariablePartition vars;
+  vars.input_free = {"i"};
+  vars.input_known = {"k"};
+  vars.output_free = {"o"};
+  vars.output_known = {"p"};
+  auto probe = spot::make_twa_graph(dict);
+  auto cube_of = [&](const std::set<std::string>& names) {
+    bdd c = bddtrue;
+    for (const auto& n : names) c &= bdd_ithvar(probe->register_ap(n));
+    return c;
+  };
+  auto build = [&](Role r, bool relational) {
+    const ltlf_ek::SigmaSlices sl = ltlf_ek::sigma_slices(vars, r);
+    auto g = spot::make_twa_graph(dict);
+    g->new_states(1);
+    g->set_init_state(0);
+    g->new_edge(0, 0, bddtrue);
+    // Functional: commit every known variable true.  Relational: leave open.
+    return OutputLabeledTransducer(g, {relational ? bdd(bddtrue) : cube_of(sl.sigma1)},
+                                   cube_of(sl.sigma0), cube_of(sl.sigma1));
+  };
+  const auto t_in = build(Role::t_in, role == Role::t_in);
+  const auto t_out = build(Role::t_out, role == Role::t_out);
+  const auto t_c = build(Role::t_c, /*relational=*/true);  // not checked.
+  const std::string name = role == Role::t_in ? "T_in" : "T_out";
+  try {
+    verify_controller(Phi("F o"), vars, t_in, t_out, t_c);
+    FAIL() << "expected std::invalid_argument";
+  } catch (const std::invalid_argument& e) {
+    EXPECT_NE(std::string(e.what()).find(name), std::string::npos) << e.what();
+  }
+}
+
+INSTANTIATE_TEST_SUITE_P(Roles, RelationalKnowledge,
+                         ::testing::Values(Role::t_in, Role::t_out));
+
 // ---------------------------------------------------------------------------
 // Oracle #4: reachability-vs-inclusion discriminator --- X[!] o forces a
 // non-accepting length-1 prefix (strong next is unsatisfiable at length 1),

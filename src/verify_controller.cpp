@@ -11,9 +11,14 @@
 #include <bddx.h>
 #include <spot/twa/twagraph.hh>
 
+#include <string>
+
+#include "ltlf_ek/detail/util.hpp"
 #include "ltlf_ek/ltlf_to_dfa.hpp"
 #include "ltlf_ek/product.hpp"
+#include "ltlf_ek/role.hpp"
 #include "ltlf_ek/synthesis.hpp"
+#include "ltlf_ek/transducer_io.hpp"
 
 // docs/prd/controller-verifier.md "Behaviour / semantics": a one-player (env)
 // reachability/safety fixpoint on A_phi x T_in x T_out x T_C, since T_C is
@@ -139,6 +144,31 @@ Witness extract_witness(const ProductState& init,
   }
 }
 
+// T_in / T_out must have a functional lambda (the same determinacy check
+// parse_transducer applies, over every state reachable by delta).
+// TODO[#412]: lifted once nondeterministic knowledge (NDT) is designed there.
+void require_functional(const Transducer& t, Role role,
+                        const VariablePartition& vars,
+                        const spot::twa_graph_ptr& registrar) {
+  const std::set<std::string> produced = sigma_slices(vars, role).sigma1;
+  const bdd cube = detail::cube_of(produced, registrar);
+  std::set<unsigned> seen{t.initial_state()};
+  std::vector<unsigned> todo{t.initial_state()};
+  while (!todo.empty()) {
+    const unsigned q = todo.back();
+    todo.pop_back();
+    if (const std::optional<std::string> bad =
+            undetermined_variable(t.emits_region(q), produced, cube, registrar))
+      throw std::invalid_argument(
+          std::string("verify_controller: ") +
+          (role == Role::t_in ? "T_in" : "T_out") +
+          " has a non-functional lambda at state " + std::to_string(q) +
+          " (an observation leaves output '" + *bad + "' undetermined)");
+    for (const auto& [guard, dst] : t.delta_edges(q))
+      if (seen.insert(dst).second) todo.push_back(dst);
+  }
+}
+
 }  // namespace
 
 VerifyResult verify_controller(const spot::formula& phi,
@@ -150,6 +180,12 @@ VerifyResult verify_controller(const spot::formula& phi,
   validate_product_inputs(phi, vars, taus);
 
   const spot::bdd_dict_ptr dict = t_in.dict();
+
+  {
+    const spot::twa_graph_ptr registrar = spot::make_twa_graph(dict);
+    require_functional(t_in, Role::t_in, vars, registrar);
+    require_functional(t_out, Role::t_out, vars, registrar);
+  }
 
   // --- A_phi on the shared dict (accepting states = F_phi). ---
   const spot::twa_graph_ptr dfa = ltlf_to_dfa(phi, dict);
