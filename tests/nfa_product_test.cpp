@@ -16,7 +16,7 @@
 // Phase 2, "Edge cases"): phi=1 trivially realizable, phi=0 unrealizable
 // without crashing, and a free-input goal propagating nullopt (also
 // exercising the non-cons-vs-cons-dead distinction, Behaviour §1 -- the
-// load-bearing case the PRD flags as regression-prone).  The internal pieces
+// essential case the PRD flags as regression-prone).  The internal pieces
 // (nfa_to_dfa, build_product_nondet) already have their own unit fixtures
 // (tests/nfa_to_dfa_test.cpp, tests/product_test.cpp); the corpus-scale
 // cross-method / metamorphic / differential oracles and the benchmark-report

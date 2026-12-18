@@ -12,7 +12,7 @@ namespace ltlf_ek {
 // ABOVE every controllable variable (output_free u input_known u
 // output_known, decision 2) for the mtdfa game to read Mealy semantics; the
 // reverse silently yields Moore semantics and a WRONG verdict --- no crash,
-// which is exactly what makes this load-bearing.  register_ap is idempotent,
+// which is exactly what makes this essential.  register_ap is idempotent,
 // so the order can only be FIXED before the first registration of each AP ---
 // hence the split below: a registrar to run at dict setup, and a checker to
 // guard MtdfaProduct's use of that dict.

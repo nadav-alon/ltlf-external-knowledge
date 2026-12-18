@@ -102,7 +102,7 @@ the existing term or update this file via `/glossary` — do not let drift happe
     setup; `require_turn_order_aps(vars, dict)` throws `std::invalid_argument` if
     it is violated. See *Game solving*, `docs/prd/mtdfa-product.md` Phase 0/Q2.
 
-  Two properties of the mtdfa encoding are load-bearing and non-obvious.
+  Two properties of the mtdfa encoding are essential and non-obvious.
   **(1) The rule `require_turn_order_aps` enforces is the *necessary and
   sufficient* one:** every $\Ifree$ variable strictly **above** every
   *controllable* ($\Ofree\cup\Iknown\cup\Oknown$ — $\Iknown,\Oknown$ are
@@ -611,7 +611,7 @@ the existing term or update this file via `/glossary` — do not let drift happe
   letter whose $\Sigma_1$ slice agrees with $\lambda$ at $q$. For
   `OutputLabeledTransducer` it is exactly `lambda_by_state_[q]` — because that
   relation ranges over $\Sigma_0\cup\Sigma_1$ **only**, region membership ⟺
-  per-letter `emits(t,q,v)` (the load-bearing invariant is this variable scope,
+  per-letter `emits(t,q,v)` (the essential invariant is this variable scope,
   *not* λ-functionality — the equivalence holds even for a non-functional
   relation; `bddfalse` when λ is undefined, matching `emits`'s
   `nullopt`⇒`false`). The
@@ -1029,7 +1029,7 @@ adapted from *On Dependent Variables in Reactive Synthesis* (arXiv:2401.11290, t
   empty/length-0 cases that `main.tex` never fixes — see *Open theory
   questions*), but translation is the definition here and O5-in's state-index
   comparison needs both sides to call the same `ltlf_to_dfa`.
-  Completeness is load-bearing at emission — $\delta_{in}$ **is**
+  Completeness is required at emission — $\delta_{in}$ **is**
   $\delta_{\Aneg}$ of the complete automaton, so never purge before emitting.
 - **Do not call it:** the negated DFA (that names the construction, not the
   concept), the complement automaton (it names a construction the code does
@@ -1044,7 +1044,7 @@ adapted from *On Dependent Variables in Reactive Synthesis* (arXiv:2401.11290, t
   from $\Ydep$ to $\Xdep$ (*Determinacy witness*), and $\liveset{s}$ **totalised**
   with a default cube *is* the emitted $\lambda_{out}$
   (`\cref{lem:outdep-transducer}`).
-  **Liveness is reflexive, and that is load-bearing:** some accepting state is
+  **Liveness is reflexive, and the construction needs that:** some accepting state is
   reachable from $s$ **including $s$ itself**, so an accepting $s$ is live even
   when every successor of $s$ is dead. Reflexivity is what places the **last**
   letter of a trace in the $\liveset{s}$ of the state that emits it: under an
@@ -1074,8 +1074,8 @@ adapted from *On Dependent Variables in Reactive Synthesis* (arXiv:2401.11290, t
 - **Do not call it:** `emits_region` (that is a **transducer**'s λ-agreement
   region over $\Sigma_0\cup\Sigma_1$ — a different object on a different automaton;
   see *Output agreement*), live edges, useful letters, surviving letters, the
-  guard union (that would ignore liveness, which is precisely the load-bearing
-  part).
+  guard union (that would ignore liveness, which is precisely what makes the
+  guard work).
 
 ### Projected live-letter region
 - **`main.tex`:** $\liveproj{s}$ (`\cref{lem:indep-diagonal}`).
@@ -1343,7 +1343,7 @@ keeps the reserved-not-wired `--otf-dfa-product` (`src/cli.cpp`'s
   as a column and never merged into the T1 table, because racing there measures the
   *encoding*, not the method. **T3** — $\tau$ is non-aperiodic, so **no** $\psiin$
   exists at any size: `n/a` **by expressibility**, a capability separation rather
-  than a timing result. The load-bearing rule is that a tier is **declared by the
+  than a timing result. The essential rule is that a tier is **declared by the
   family and never sniffed at run time**; a T1 family therefore also carries its
   $\psiin$ as data (the hand-authored encodings in `tests/ltlfsynt_oracle_test.cpp`
   are the precedent), and nothing derives a $\psiin$ from a *Transducer*. If T2
@@ -1369,7 +1369,7 @@ keeps the reserved-not-wired `--otf-dfa-product` (`src/cli.cpp`'s
   larger than the knowledge-free one. It is not a "fraction kept"; read a value above
   1 as the knowledge costing states, not saving them. It selects **pruning** cases
   only (ratio below 1, no 0.5 cut); the other kind of case a benchmark selects for is
-  a [verdict flip](#verdict-flip). A pruning case may be realizable or unrealizable;
+  a [T_in flip](#verdict-flip). A pruning case may be realizable or unrealizable;
   the ranking, ascending by ratio, marks the verdict. Knowledge counts only when the
   Goal entails it (see [verdict flip](#verdict-flip)).
 - **C++:** the `dfa-product-unpruned` bench subject (`src/bench_suite.cpp`); the
@@ -1380,18 +1380,22 @@ keeps the reserved-not-wired `--otf-dfa-product` (`src/cli.cpp`'s
 
 ### Verdict flip
 - **`main.tex`:** none (implementation-only: a benchmark selection criterion).
-- **Definition:** the second kind of case a benchmark selects for, beside the
-  pruning cases of the [prune ratio](#prune-ratio): a case where the knowledge-free
-  instance is UNREALIZABLE and the instance with the knowledge is REALIZABLE (the
-  [ltlfsynt verdict](#ltlfsynt-verdict) strings). It is measured by the number of
-  states of the [T_in Moore quotient](#t_in-moore-quotient) of the case's `t_in`,
-  because the world model lives in $\Tin$ here, as in the FOND domains. Knowledge
-  counts toward either kind of case only when the Goal entails it: a $\tout$ split
-  counts only then, and knowledge that strengthens the Goal formula does not.
+- **Definition:** a case whose [ltlfsynt verdict](#ltlfsynt-verdict) with the
+  knowledge differs from its verdict without it. Two directions, named:
+  a **T_in flip** is UNREALIZABLE → REALIZABLE once $\psiin$ is assumed (knowledge
+  as assumption); a **T_out flip** is REALIZABLE → UNREALIZABLE once $\psiout$ is
+  guaranteed (knowledge as guarantee: it only removes controller choice).
+  Benchmark selection counts the T_in flip, the second kind of case it selects
+  for beside the pruning cases of the [prune ratio](#prune-ratio); whether it also
+  counts T_out flips is #423's decision, pending. A case's size is measured by the
+  number of states of the [T_in Moore quotient](#t_in-moore-quotient) of the
+  case's `t_in`, because the world model lives in $\Tin$ here, as in the FOND
+  domains. Knowledge counts toward either kind of case (pruning or T_in flip)
+  only when the Goal entails it: a $\tout$ split counts only then, and knowledge that strengthens the Goal
+  formula does not.
 - **Python:** the state count comes from `encode(..., moore_quotient=True)` in
   `scripts/fond_encode.py`; the flip itself is read off the two verdicts of a case.
-- **Do not call it:** a prune-ratio member, realizability flip, verdict change,
-  unrealizable-to-realizable case.
+- **Do not call it:** a prune-ratio member, load-bearing.
 
 ### Nk-product ratio
 - **`main.tex`:** none (implementation-only: a benchmark report column).
@@ -1550,8 +1554,8 @@ states](#minimized-product-states), the *minimized nk-product ratio*.
   (`MatchesLtlfsyntUnderAssumptionReduction`), `KnownOutputOracleTest`
   (`MatchesLtlfsyntUnderGuaranteeReduction`), and `MixedOracleTest`
   (`MatchesLtlfsyntUnderComposedReduction`, assumption `kMixedPsiIn`).
-- **Test-local helpers, deliberately absent as entries:** the **load-bearing guard**
-  (a `load_bearing` fixture must flip verdict once $\psiin$ is dropped), the
+- **Test-local helpers, deliberately absent as entries:** the **verdict-flip guard**
+  (a `verdict_flip` fixture must flip verdict once $\psiin$ is dropped), the
   **divergence witness** (`KnownOutputDivergenceTest`,
   `PartialTinDivergesFromLtlfsyntUnderXBangTtWitness`: a fixture on which the two
   tools are expected to disagree), the **empty-knowledge** corpus
@@ -1580,7 +1584,7 @@ states](#minimized-product-states), the *minimized nk-product ratio*.
   single-bit $\Sigma_1$ mutation of one). Mutation soundness carries across both
   roles because agreement is a **per-trace** predicate, so it does not matter that
   $\Tout$'s $\Sigma_0$ contains system-controlled variables.
-  **One caveat, and it is load-bearing** (Phase 1 theory review, 2026-08-02): the
+  **One caveat, and it matters** (Phase 1 theory review, 2026-08-02): the
   guard's own **negative control** is currently weaker on the $\Tout$ side than on
   the $\Tin$ side. Table J-bad's deliberately over-strong $\psiout$ is
   **unsatisfiable outright**, so the meta-oracle asserting the guard fires proves
@@ -1615,7 +1619,7 @@ states](#minimized-product-states), the *minimized nk-product ratio*.
   defaulted `Role` is how a $\Tout$ pair silently gets checked under $\Tin$
   slices and passes vacuously).
   **The empty word is excluded from the verdict and reported on its own field,
-  and this is load-bearing:** `emits_dfa`'s initial state is final by
+  and this is required:** `emits_dfa`'s initial state is final by
   construction (a run of length 0 vacuously agrees with $\lambda$) while the
   repo's $\text{LTL}_f$ convention rejects the empty word, so the two sides
   **always** disagree there. That is a mismatch between two encodings of
@@ -1798,7 +1802,7 @@ is seeded with them:
   Both *Game solving* routes depend on it and discharge it **differently** —
   `solve_dfa` arena-side, `solve_mtdfa` by pinning the variables as forced
   controllable moves and projecting strategy-side. Flagged for `/theory-review`
-  (`docs/prd/mtdfa-product.md`). Newly load-bearing; not previously listed here.
+  (`docs/prd/mtdfa-product.md`). Newly required; not previously listed here.
 - **Mealy is baked into the signatures; no Moore option** (`main.tex:105` `\na`) —
   *"these signatures are commiting to a mealy turn order, and are not ready for
   adding a moore option. For that, the signatures would be dependent on the order
@@ -1825,7 +1829,7 @@ is seeded with them:
   cross-method agreement between the two *Representation*s fails semantically
   rather than as a bug. Weak evidence it agrees: `ltlfsynt` runs that machinery and
   the existing differential already passes for `DfaProduct`.
-  **Newly load-bearing 2026-07-28:** Method 3.1's accepting-sink collapse (a
+  **Newly required 2026-07-28:** Method 3.1's accepting-sink collapse (a
   `bddtrue` leaf prunes its branch, *Product*) is sound **only** under the
   system-controlled-termination reading — the system reaching irrevocable
   satisfaction may stop there and win. If that reading changed, the collapse would
@@ -1838,7 +1842,7 @@ is seeded with them:
   deterministic, making the check per-state and linear in $|A|$;
   `\cref{lem:outdep-transducer}` claims the totalised construction is a valid
   $\Tout$ **and** that `\cref{def:probDefTransducer}` with it is equirealizable
-  with plain $\text{LTL}_f$ synthesis of $\varphi$. The second is the load-bearing
+  with plain $\text{LTL}_f$ synthesis of $\varphi$. The second is the essential
   one — it is what licenses the end-to-end `ltlfsynt` oracle — and its only
   evidence is that oracle passing, which is empirical, not a proof. Note the
   totality argument **depends on the trace-termination reading** below: the
@@ -1917,7 +1921,7 @@ is seeded with them:
   transducer was *extracted from*; the domain framing that
   `docs/prd/engineered-domain-families.md` rests on reuses one $\Tin$ across
   arbitrary $\gamma$ (there, one grid domain against both a corner goal and a
-  centre goal). That generalization is unwritten, and it is the load-bearing step
+  centre goal). That generalization is unwritten, and it is the essential step
   of the whole "external knowledge as a reusable domain" story — which is what
   `main.tex`'s Introduction already asserts informally about PDDL domains
   ("*when solving PDDL problems, the domain is external knowledge to the goal*").

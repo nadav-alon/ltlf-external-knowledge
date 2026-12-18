@@ -57,7 +57,7 @@ class Transducer {
   // For OutputLabeledTransducer this is exactly lambda_by_state_[q] (the stored
   // output relation over Sigma0∪Sigma1).  Because that relation ranges over
   // Sigma0∪Sigma1 *only*, region membership `(v & .) != bddfalse` <=> per-letter
-  // emits(t,q,v) --- the load-bearing invariant is this variable scope, not
+  // emits(t,q,v) --- the essential invariant is this variable scope, not
   // lambda-functionality (the equivalence holds even for a non-functional
   // relation).  bddfalse when lambda is undefined at q (matches emits's
   // nullopt => false).
