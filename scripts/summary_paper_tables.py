@@ -67,8 +67,18 @@ def _ltlfsynt_ns(sweep, group=family_group):
     return {k: (_med(f), _med(i)) for k, (f, i) in acc.items()}
 
 
+def _largest_n(sweep, group):
+    """{group: the largest N any of its timing rows ran}. Families run to different N_MAX, so a
+    merged sweep has no single largest N."""
+    out = {}
+    for r in sweep["timings"]:
+        g = group(r["family"])
+        out[g] = max(out.get(g, r["n"]), r["n"])
+    return out
+
+
 def rq2(sweep):
-    """Per family (slippery by arm) at the sweep's largest N: knowledge vs no knowledge, and ltlfsynt.
+    """Per family (slippery by arm) at its own largest N: knowledge vs no knowledge, and ltlfsynt.
 
     A column reads `t/o`, `mem` or `fail` (the worst, `fail` > `mem` > `t/o`) when any of the
     family's cells did not finish on that side, never a median over the cells that did. With the
@@ -76,12 +86,13 @@ def rq2(sweep):
     over the knowledge median; with the knowledge side unfinished it is `n/a`. A no-knowledge cell
     that ran out of memory or crashed gives neither a speed-up nor a bound; `excluded` counts them.
     """
-    n = sweep["provenance"]["n_max"]
+    largest = _largest_n(sweep, lambda family: family)
     pairs = sweep_pairs.build_rows(sweep, SIMP, SIMP_NK, arms=True)
     ltlfsynt_ms = _ltlfsynt_ns(sweep, group=lambda family: family)
     lt_timed_out = {(r["family"], r["n"]) for r in sweep["ltlfsynt"] if sweep_report.ltlfsynt_timed_out(r)}
     rows = []
     for g in sorted({g for g, _ in pairs}):
+        n = largest.get(g)
         p = pairs.get((g, n))
         if p is None:
             continue
@@ -133,7 +144,7 @@ def cross_method_disagreements(sweep):
 
 
 def rq1(sweep):
-    """Per family at the sweep's largest N: each variant's median wall time with / without knowledge.
+    """Per family at its own largest N: each variant's median wall time with / without knowledge.
 
     A variant reads `t/o`, `mem` or `fail` (the worst of its cells) when any of the family's cells
     has an unfinished repeat, so a median is always over every cell the family ran. A variant the
@@ -141,20 +152,21 @@ def rq1(sweep):
     reads `n/a`.
     The last column counts the family's ltlfsynt verdicts that differ from its declared verdict, over every N.
     """
-    n = sweep["provenance"]["n_max"]
-    groups = sorted({family_group(r["family"]) for r in sweep["timings"]})
+    largest = _largest_n(sweep, family_group)
+    groups = sorted(largest)
     wall = sweep_report.finished_wall(sweep["timings"])
     meds = defaultdict(list)
     for (fam, cell_n, _, subject), (_, med) in wall.items():
-        if cell_n == n:
+        if cell_n == largest[family_group(fam)]:
             meds[(family_group(fam), subject)].append(med / 1e6)
     markers = sweep_report.cell_markers(sweep["timings"])
     cell_marker = defaultdict(list)
     for (fam, cell_n, _, subject), m in markers.items():
-        if cell_n == n:
+        if cell_n == largest[family_group(fam)]:
             cell_marker[(family_group(fam), subject)].append(m)
     cells_ran = defaultdict(int)
-    for fam, _, subject in {(r["family"], r["realizable"], r["subject"]) for r in sweep["timings"] if r["n"] == n}:
+    for fam, _, subject in {(r["family"], r["realizable"], r["subject"]) for r in sweep["timings"]
+                                        if r["n"] == largest[family_group(r["family"])]}:
         cells_ran[(family_group(fam), subject)] += 1
     mismatches = defaultdict(int)
     for r in sweep["ltlfsynt"]:
