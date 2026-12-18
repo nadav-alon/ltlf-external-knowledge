@@ -1240,7 +1240,8 @@ keeps the reserved-not-wired `--otf-dfa-product` (`src/cli.cpp`'s
   that are **comparable across methods** — `automaton_construction` (*Goal DFA
   construction*, or the future NFA build), `product_construction` (*Product*),
   `game_solving` (*Game solving / SolveDfa*), `aggregation` (*Aggregation*,
-  Methods 3.2/3.3 only). Two methods' same-named canonical stages are comparable
+  Methods 3.2/3.3 only), `simplification` (Spot's LTLf formula simplifier run
+  on $\varphi$, `simplify_ltlf_formula`; only the subjects that simplify emit it). Two methods' same-named canonical stages are comparable
   **only when they charge the same work to it**; a stage only *some* methods emit
   is fine (comparability means "when both emit it, they compare").
   **One live exception, and it is not a bug** (`docs/prd/otf-mtdfa-product.md`,
@@ -1257,7 +1258,7 @@ keeps the reserved-not-wired `--otf-dfa-product` (`src/cli.cpp`'s
   counterpart is the **free-form sub-span** — an arbitrary-string nested span
   needing no registry change (the "a new phase needs no infra" tier).
 - **C++:** `enum class Stage { automaton_construction, product_construction,
-  game_solving, aggregation }` with `stage_name(Stage)` → `std::string_view`
+  game_solving, aggregation, simplification }` with `stage_name(Stage)` → `std::string_view`
   (`include/ltlf_ek/bench.hpp`). The recording / emission plumbing (`BenchScope`,
   `BenchTimer`, `BenchSpan`, `BenchReport`) is **infra, not a domain concept**, so
   — like the `cli.hpp` CLI plumbing — it gets **no** glossary entry.
