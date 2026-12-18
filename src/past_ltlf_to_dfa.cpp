@@ -4,6 +4,8 @@
 #include <iterator>
 #include <memory>
 #include <stdexcept>
+#include <unordered_map>
+#include <utility>
 
 #include <bddx.h>
 #include <spot/tl/apcollect.hh>
@@ -14,11 +16,14 @@ namespace ltlf_ek::detail {
 
 namespace {
 
-// Reserved prefix for the encoder's own bound position variables (the fresh
-// "j"/"k"/"__last" MONA quantifier names introduced per temporal operator).
-// Must never collide with an AP name declared in `var2 ...;` -- checked in
+// Reserved prefixes for the encoder's own MONA names: first-order position
+// variables ("_ekpos<n>") and second-order set variables ("_ekset<n>", one per
+// distinct temporal subformula).  Both are MONA identifiers and no MONA
+// keyword, so every name built from them is a legal variable.  An AP name
+// declared in `var2 ...;` must never start with either -- checked in
 // encode_mirror before emitting any source.
 constexpr char kFreshPrefix[] = "_ekpos";
+constexpr char kSetPrefix[] = "_ekset";
 
 // Names MONA 1.4-18 refuses as a `var2` declaration, derived by feeding each
 // candidate word to `mona` as `m2l-str; var2 <name>; ex1 k: k in <name>;`
@@ -57,22 +62,75 @@ bool IsMonaIdentifier(const std::string& name) {
   });
 }
 
-// Recursive spot::formula -> M2L-Str walk (see past_ltlf_to_dfa.hpp's
-// doc-comment for the per-operator table).  One MirrorWalker per
-// encode_mirror call; `next_` hands out strictly-increasing fresh position
-// names so nested quantifiers (e.g. inside `f1 U f2`'s two bound variables)
-// never collide.
-class MirrorWalker {
- public:
-  std::string Fresh() { return kFreshPrefix + std::to_string(next_++); }
+bool IsTemporal(const spot::formula& f) {
+  switch (f.kind()) {
+    case spot::op::X:
+    case spot::op::strong_X:
+    case spot::op::F:
+    case spot::op::G:
+    case spot::op::U:
+    case spot::op::R:
+    case spot::op::M:
+      return true;
+    default:
+      return false;
+  }
+}
 
-  // Trans(f, pos): the M2L-Str clause for f's *mirror* dual, holding at
-  // rev(w) position `pos` iff f (in phi's ordinary future reading) holds at
-  // the corresponding original position.  `pos` is always either the
-  // top-level "last position" variable or a variable this walker itself
-  // freshly bound -- never a compound expression -- so arithmetic like
-  // "pos-1" below is always applied to a single MONA var1 name.
-  std::string Trans(const spot::formula& f, const std::string& pos) {
+[[noreturn]] void ThrowUncovered(const spot::formula& f) {
+  throw std::runtime_error(
+      "encode_mirror: LTLf operator '" + f.kindstr() +
+      "' has no M2L-Str clause (past_ltlf_to_dfa.hpp's table covers "
+      "ap/tt/ff/boolean/X/strong_X/F/G/U/R/W/M only)");
+}
+
+// The set-variable encoding of one formula (see past_ltlf_to_dfa.hpp's
+// doc-comment for the rules and why they are exact).  Register(phi) first
+// gives every distinct temporal subformula its set and its pinning rule,
+// children before parents; At(f, pos) then reads f at a position variable,
+// with every temporal subformula replaced by membership in its set.
+class SetEncoder {
+ public:
+  // Gives each distinct temporal subformula of f a set and its rule.  Spot
+  // formulas are hash-consed, so a subformula repeated in f is one key here.
+  void Register(const spot::formula& f) {
+    switch (f.kind()) {
+      case spot::op::ap:
+      case spot::op::tt:
+      case spot::op::ff:
+        return;
+      case spot::op::Not:
+      case spot::op::And:
+      case spot::op::Or:
+      case spot::op::Xor:
+      case spot::op::Implies:
+      case spot::op::Equiv:
+        for (const spot::formula& child : f) Register(child);
+        return;
+      case spot::op::W: {
+        const auto [since, historically] = WeakUntilParts(f);
+        Register(since);
+        Register(historically);
+        return;
+      }
+      default:
+        break;
+    }
+    if (!IsTemporal(f)) ThrowUncovered(f);
+    if (sets_.count(f)) return;
+    for (const spot::formula& child : f) Register(child);
+    const std::string set = kSetPrefix + std::to_string(sets_.size());
+    sets_.emplace(f, set);
+    set_names_.push_back(set);
+    const std::string p = Fresh();
+    rules_.push_back("(all1 " + p + ": (" + p + " in " + set + ") <=> " +
+                     Rule(f, set, p) + ")");
+  }
+
+  // f's clause at position variable `pos`: the boolean structure of f over
+  // APs and, for each temporal subformula, membership of `pos` in its set.
+  // f must have been Register()ed.
+  std::string At(const spot::formula& f, const std::string& pos) {
     switch (f.kind()) {
       case spot::op::ap:
         return "(" + pos + " in " + f.ap_name() + ")";
@@ -81,122 +139,88 @@ class MirrorWalker {
       case spot::op::ff:
         return "(false)";
       case spot::op::Not:
-        return "(~" + Trans(f[0], pos) + ")";
+        return "(~" + At(f[0], pos) + ")";
       case spot::op::And: {
         std::string s = "(true";
-        for (unsigned i = 0; i < f.size(); ++i)
-          s += " & " + Trans(f[i], pos);
+        for (const spot::formula& child : f) s += " & " + At(child, pos);
         return s + ")";
       }
       case spot::op::Or: {
         std::string s = "(false";
-        for (unsigned i = 0; i < f.size(); ++i)
-          s += " | " + Trans(f[i], pos);
+        for (const spot::formula& child : f) s += " | " + At(child, pos);
         return s + ")";
       }
       case spot::op::Xor:
-        return "(~(" + Trans(f[0], pos) + " <=> " + Trans(f[1], pos) + "))";
+        return "(~(" + At(f[0], pos) + " <=> " + At(f[1], pos) + "))";
       case spot::op::Implies:
-        return "(" + Trans(f[0], pos) + " => " + Trans(f[1], pos) + ")";
+        return "(" + At(f[0], pos) + " => " + At(f[1], pos) + ")";
       case spot::op::Equiv:
-        return "(" + Trans(f[0], pos) + " <=> " + Trans(f[1], pos) + ")";
-      case spot::op::X:
-        return TransWeakYesterday(f[0], pos);
-      case spot::op::strong_X:
-        return TransStrongYesterday(f[0], pos);
-      case spot::op::F:
-        return TransOnce(f[0], pos);
-      case spot::op::G:
-        return TransHistorically(f[0], pos);
-      case spot::op::U:
-        return TransSince(f[0], f[1], pos);
-      case spot::op::R:
-        return TransTrigger(f[0], f[1], pos);
-      case spot::op::W:
-        return "(" + TransSince(f[0], f[1], pos) + " | " +
-              TransHistorically(f[0], pos) + ")";
-      case spot::op::M:
-        return TransStrongTrigger(f[0], f[1], pos);
+        return "(" + At(f[0], pos) + " <=> " + At(f[1], pos) + ")";
+      case spot::op::W: {
+        const auto [since, historically] = WeakUntilParts(f);
+        return "(" + At(since, pos) + " | " + At(historically, pos) + ")";
+      }
       default:
-        throw std::runtime_error(
-            "encode_mirror: LTLf operator '" + f.kindstr() +
-            "' has no M2L-Str clause (past_ltlf_to_dfa.hpp's table covers "
-            "ap/tt/ff/boolean/X/strong_X/F/G/U/R/W/M only)");
+        return "(" + pos + " in " + sets_.at(f) + ")";
     }
   }
 
+  std::string Fresh() { return kFreshPrefix + std::to_string(next_++); }
+
+  const std::vector<std::string>& set_names() const { return set_names_; }
+  const std::vector<std::string>& rules() const { return rules_; }
+
  private:
-  // X f (weak next), mirrored: dual is a *weak* Yesterday.  Holds at pos if
-  // there is no predecessor (pos=0, vacuously true, matching Spot's weak X
-  // being satisfied at the last original position) or the predecessor
-  // satisfies f's clause.
-  std::string TransWeakYesterday(const spot::formula& f,
-                                 const std::string& pos) {
-    const std::string j = Fresh();
-    return "((" + pos + "=0) | (ex1 " + j + ": " + j + "=" + pos + "-1 & " +
-          Trans(f, j) + "))";
+  // f1 W f2 == (f1 U f2) | G f1, so its mirror is Since or Historically.
+  static std::pair<spot::formula, spot::formula> WeakUntilParts(
+      const spot::formula& w) {
+    return {spot::formula::U(w[0], w[1]), spot::formula::G(w[0])};
   }
 
-  // strong_X f, mirrored: dual is a *strong* Yesterday -- a predecessor must
-  // exist (pos!=0) and satisfy f's clause.
-  std::string TransStrongYesterday(const spot::formula& f,
-                                   const std::string& pos) {
-    const std::string j = Fresh();
-    return "(~(" + pos + "=0) & (ex1 " + j + ": " + j + "=" + pos + "-1 & " +
-          Trans(f, j) + "))";
-  }
-
-  // F f, mirrored: dual is Once -- some j at or before pos satisfies f.
-  std::string TransOnce(const spot::formula& f, const std::string& pos) {
-    const std::string j = Fresh();
-    return "(ex1 " + j + ": " + j + "<=" + pos + " & " + Trans(f, j) + ")";
-  }
-
-  // G f, mirrored: dual is Historically -- every j at or before pos
-  // satisfies f.
-  std::string TransHistorically(const spot::formula& f,
-                                const std::string& pos) {
-    const std::string j = Fresh();
-    return "(all1 " + j + ": " + j + "<=" + pos + " => " + Trans(f, j) + ")";
-  }
-
-  // f1 U f2, mirrored: dual is Since -- some j<=pos satisfies f2, and f1
-  // holds on every position strictly after j up to and including pos.
-  std::string TransSince(const spot::formula& f1, const spot::formula& f2,
+  // "the predecessor q of pos satisfies `inner_at_q`" (`inner_at_q` reads q).
+  // False at pos=0, so each rule pairs it with a "pos=0" alternative or guard.
+  std::string AtPrevious(const std::string& inner_at_q, const std::string& q,
                          const std::string& pos) {
-    const std::string j = Fresh();
-    const std::string k = Fresh();
-    return "(ex1 " + j + ": " + j + "<=" + pos + " & " + Trans(f2, j) +
-          " & (all1 " + k + ": (" + k + ">" + j + " & " + k + "<=" + pos +
-          ") => " + Trans(f1, k) + "))";
+    return "(ex1 " + q + ": " + q + "=" + pos + "-1 & " + inner_at_q + ")";
   }
 
-  // f1 R f2, mirrored: R is U's De Morgan dual, so its mirror is Since's De
-  // Morgan dual (a "Trigger"): every j<=pos satisfies f2, unless f1 already
-  // held at some position strictly after j (up to and including pos), which
-  // releases f2 from that point on.
-  std::string TransTrigger(const spot::formula& f1, const spot::formula& f2,
-                           const std::string& pos) {
-    const std::string j = Fresh();
-    const std::string k = Fresh();
-    return "(all1 " + j + ": " + j + "<=" + pos + " => (" + Trans(f2, j) +
-          " | (ex1 " + k + ": (" + k + ">" + j + " & " + k + "<=" + pos +
-          ") & " + Trans(f1, k) + ")))";
+  // The one-step rule pinning `set` (f's set) at position variable p: f's
+  // mirror dual at p, from its operands at p and f's own set at p-1.
+  std::string Rule(const spot::formula& f, const std::string& set,
+                   const std::string& p) {
+    const std::string first = "(" + p + "=0)";
+    const std::string later = "(~" + first + ")";
+    const std::string q = Fresh();
+    const std::string self_before =
+        AtPrevious("(" + q + " in " + set + ")", q, p);
+    switch (f.kind()) {
+      case spot::op::X:  // weak Yesterday
+        return "(" + first + " | " + AtPrevious(At(f[0], q), q, p) + ")";
+      case spot::op::strong_X:  // strong Yesterday
+        return "(" + later + " & " + AtPrevious(At(f[0], q), q, p) + ")";
+      case spot::op::F:  // Once
+        return "(" + At(f[0], p) + " | (" + later + " & " + self_before +
+               "))";
+      case spot::op::G:  // Historically
+        return "(" + At(f[0], p) + " & (" + first + " | " + self_before +
+               "))";
+      case spot::op::U:  // Since
+        return "(" + At(f[1], p) + " | (" + At(f[0], p) + " & " + later +
+               " & " + self_before + "))";
+      case spot::op::R:  // Trigger
+        return "(" + At(f[1], p) + " & (" + At(f[0], p) + " | " + first +
+               " | " + self_before + "))";
+      case spot::op::M:  // strong Trigger
+        return "(" + At(f[1], p) + " & (" + At(f[0], p) + " | (" + later +
+               " & " + self_before + ")))";
+      default:
+        ThrowUncovered(f);
+    }
   }
 
-  // f1 M f2 (strong release, dual of W), mirrored directly (equivalent to
-  // "f2 U (f1 & f2)" mirrored): some j<=pos satisfies f1, and f2 holds on
-  // every position from j through pos, inclusive.
-  std::string TransStrongTrigger(const spot::formula& f1,
-                                 const spot::formula& f2,
-                                 const std::string& pos) {
-    const std::string j = Fresh();
-    const std::string k = Fresh();
-    return "(ex1 " + j + ": " + j + "<=" + pos + " & " + Trans(f1, j) +
-          " & (all1 " + k + ": (" + k + ">=" + j + " & " + k + "<=" + pos +
-          ") => " + Trans(f2, k) + "))";
-  }
-
+  std::unordered_map<spot::formula, std::string> sets_;
+  std::vector<std::string> set_names_;
+  std::vector<std::string> rules_;
   unsigned next_ = 0;
 };
 
@@ -212,11 +236,12 @@ MirrorEncoding encode_mirror(const spot::formula& phi) {
   std::sort(var_order.begin(), var_order.end());
 
   for (const std::string& name : var_order) {
-    if (name.rfind(kFreshPrefix, 0) == 0)
-      throw std::runtime_error(
-          "encode_mirror: AP name '" + name +
-          "' collides with the encoder's reserved fresh-position-variable "
-          "prefix '" + std::string(kFreshPrefix) + "'");
+    for (const char* prefix : {kFreshPrefix, kSetPrefix})
+      if (name.rfind(prefix, 0) == 0)
+        throw std::runtime_error(
+            "encode_mirror: AP name '" + name +
+            "' collides with the encoder's reserved variable prefix '" +
+            std::string(prefix) + "'");
     if (!IsMonaIdentifier(name) || IsMonaKeyword(name))
       throw std::runtime_error(
           "encode_mirror: AP name '" + name +
@@ -225,17 +250,26 @@ MirrorEncoding encode_mirror(const spot::formula& phi) {
           "'_' or apostrophes)");
   }
 
-  MirrorWalker walker;
-  // Wrap: the mirror's evaluation point is rev(w)'s *last* position
-  // (def:mirror: "rev(w), |w|-1 |= mirror(phi)").  "ex1 __last: (all1 __q:
-  // __q<=__last) & ..." both selects that unique position and has no
-  // witness on the empty string, so the non-empty-trace exclusion is a
-  // consequence of the encoding, not a special case.
-  const std::string last = walker.Fresh();
-  const std::string q = walker.Fresh();
-  const std::string body = walker.Trans(phi, last);
-  const std::string formula_line = "ex1 " + last + ": (all1 " + q + ": " +
-                                   q + "<=" + last + ") & " + body + ";\n";
+  SetEncoder encoder;
+  encoder.Register(phi);
+  // The mirror's evaluation point is rev(w)'s *last* position (def:mirror:
+  // "rev(w), |w|-1 |= mirror(phi)").  "ex1 last: (all1 q: q<=last) & ..."
+  // both selects that unique position and has no witness on the empty
+  // string, so the non-empty-trace exclusion is a consequence of the
+  // encoding, not a special case.
+  const std::string last = encoder.Fresh();
+  const std::string q = encoder.Fresh();
+  std::string formula;
+  if (!encoder.set_names().empty()) {
+    formula = "ex2 ";
+    for (std::size_t i = 0; i < encoder.set_names().size(); ++i)
+      formula += (i ? ", " : "") + encoder.set_names()[i];
+    formula += ": ";
+    for (const std::string& rule : encoder.rules()) formula += rule + " & ";
+  }
+  formula += "(ex1 " + last + ": (all1 " + q + ": " + q + "<=" + last +
+             ") & " + encoder.At(phi, last) + ")";
+  const std::string formula_line = formula + ";\n";
 
   std::string source = "m2l-str;\n";
   if (!var_order.empty()) {

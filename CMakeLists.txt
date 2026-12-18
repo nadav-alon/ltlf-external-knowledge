@@ -157,6 +157,7 @@ if(LTLF_EK_BUILD_TESTS)
     tests/ltlf_to_dfa_test.cpp
     tests/mona_dfa_test.cpp
     tests/encode_mirror_ap_names_test.cpp
+    tests/encode_mirror_equivalence_test.cpp
     tests/reverse_dfa_to_nfa_test.cpp
     tests/nfa_to_dfa_test.cpp
     tests/product_test.cpp

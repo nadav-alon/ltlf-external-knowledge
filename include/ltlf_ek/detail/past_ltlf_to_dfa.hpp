@@ -27,36 +27,49 @@ struct MirrorEncoding {
   std::vector<std::string> var_order;
 };
 
-// Encodes phi's mirror as M2L-Str source (PRD "Novel mechanisms (a)"): a
-// recursive spot::formula walk emitting, for each *future* operator, the
-// FO/M2L-Str clause of its *past* dual (Y/O/H/S/Trigger) evaluated against
-// *decreasing* positions -- literally the same source a genuine
-// mirror-formula-then-forward-translate pipeline would produce, since M2L-Str
-// is first-order-over-positions and the two direction conventions coincide.
-// The wrapping formula existentially quantifies the string's *last* position
-// and evaluates the walk there (def:mirror: "rev(w), |w|-1 |= mirror(phi)"),
-// which has no witness for the empty string -- the non-empty-trace exclusion
-// falls out of the encoding rather than being special-cased.
+// Encodes phi's mirror as M2L-Str source (PRD "Novel mechanisms (a)"), in the
+// set-variable form: one existentially quantified MONA set S_psi per
+// *distinct* temporal subformula psi of phi (Spot formulas are hash-consed, so
+// a repeated subformula is one set), meaning "the positions of rev(w) where
+// psi's past dual holds".  Each set is pinned by its operator's one-step rule,
+//   all1 p: (p in S_psi) <=> rule_psi(p),
+// whose right side reads psi's operands at p and S_psi at p-1; boolean
+// structure is written out over APs and "p in S_chi".  The formula is
+//   ex2 S...: rules & (ex1 last: (all1 q: q<=last) & phi(last)),
+// evaluating phi at rev(w)'s *last* position (def:mirror: "rev(w), |w|-1 |=
+// mirror(phi)"), which has no witness for the empty string -- the non-empty-
+// trace exclusion falls out of the encoding rather than being special-cased.
 //
-// Per-operator clauses (parameter `pos`, decreasing = later in the mirror's
-// *past* reading = earlier in phi's original future reading):
-//   ap p       : "pos in p"
-//   X  f (weak): pos=0 (no predecessor -- vacuously true) or the
-//                predecessor satisfies f's clause.
-//   strong_X f : pos!=0 and the predecessor satisfies f's clause.
-//   F f        : Once -- exists j<=pos satisfying f's clause.
-//   G f        : Historically -- every j<=pos satisfies f's clause.
-//   f1 U f2    : Since -- exists j<=pos satisfying f2, f1 holding on (j,pos].
-//   f1 R f2    : Trigger, R's own De Morgan dual of U's clause.
-//   f1 W f2    : (f1 U f2) or (G f1) (weak until = until-or-globally).
-//   f1 M f2    : exists j<=pos satisfying f1, f2 holding on [j,pos]
-//                (strong release = dual of W, mirrors "f2 U (f1 & f2)").
+// Rules (f(p): the operand's clause at p; S(p-1): p's predecessor is in this
+// operator's own set; decreasing positions = earlier in phi's future reading):
+//   ap a       : "p in a" (written inline, no set)
+//   X  f       : weak Yesterday       p=0 | f(p-1)
+//   strong_X f : strong Yesterday     p>0 & f(p-1)
+//   F f        : Once                 f(p) | (p>0 & S(p-1))
+//   G f        : Historically         f(p) & (p=0 | S(p-1))
+//   f1 U f2    : Since                f2(p) | (f1(p) & p>0 & S(p-1))
+//   f1 R f2    : Trigger              f2(p) & (f1(p) | p=0 | S(p-1))
+//   f1 M f2    : strong Trigger       f2(p) & (f1(p) | (p>0 & S(p-1)))
+//   f1 W f2    : (f1 U f2) | G f1, both sets of their own (no set for W)
+//
+// Why the encoding is exact.  By induction on p, each rule has exactly one
+// solution: at p=0 it mentions no set at p-1, so S_psi's membership of 0 is
+// fixed by its operands, and membership of p depends only on p-1.  So the ex2
+// adds no choice.  Each rule is the standard one-step unfolding of its past
+// operator, e.g. f1 S f2 == f2 | (f1 & Y(f1 S f2)).  So S_psi is exactly the
+// set of positions where psi's mirror holds, and the source defines the same
+// language as the first-order encoding that gives each operator occurrence
+// its own position variables -- which MONA cannot compile on large formulas,
+// since every occurrence costs a variable index and repeated subformulas are
+// copied (tests/support/first_order_mirror.hpp keeps it as the test oracle).
+//
 // Throws std::runtime_error on an LTLf operator this table does not cover
 // (e.g. Star/Concat -- PSL-only, never produced by an LTLf formula); on an AP
-// name starting with the reserved fresh-position prefix "_ekpos"; and on an AP
-// name MONA cannot take as a `var2` variable (a MONA keyword, or not a letter
-// or '_' followed by letters, digits, '_' or apostrophes), since AP names are
-// emitted raw into the MONA source.
+// name starting with a reserved encoder prefix ("_ekpos" for position
+// variables, "_ekset" for sets); and on an AP name MONA cannot take as a
+// `var2` variable (a MONA keyword, or not a letter or '_' followed by letters,
+// digits, '_' or apostrophes), since AP names are emitted raw into the MONA
+// source.
 MirrorEncoding encode_mirror(const spot::formula& phi);
 
 // PastLtlfToDfa(Mirror(phi)) folded into one black box (alg:ltlftonfa lines

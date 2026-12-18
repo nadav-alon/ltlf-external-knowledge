@@ -59,6 +59,7 @@
 
 #include "ltlf_ek/cli.hpp"
 #include "ltlf_ek/detail/past_ltlf_to_dfa.hpp"
+#include "support/first_order_mirror.hpp"
 #include "ltlf_ek/detail/util.hpp"
 #include "ltlf_ek/dfa_product.hpp"
 #include "ltlf_ek/ltlf_to_dfa.hpp"
@@ -4051,6 +4052,31 @@ TEST(GeneratedCorpus, PastLtlfToDfaReverseLanguageMembershipFuzz) {
               << "D.accepts(w) != ltlf_to_dfa(phi).accepts(reverse(w)) for a "
                  "length-" << w.size() << " trace";
         }
+      });
+  RecordProperty("levels_reached", static_cast<int>(stats.levels_reached));
+  RecordProperty("cases_run", static_cast<int>(stats.cases_run));
+  RecordProperty("cases_skipped", static_cast<int>(stats.cases_skipped));
+}
+
+// encode_mirror's set-variable encoding against the first-order reference
+// (tests/support/first_order_mirror.hpp) on the same corpus: MONA decides the
+// two encodings equivalent for every case.
+TEST(GeneratedCorpus, EncodeMirrorMatchesFirstOrderReference) {
+#ifndef MONA_FOUND
+  GTEST_SKIP() << "mona not found (CMake find_program(mona)); skipping the "
+                  "encode_mirror equivalence oracle";
+#endif
+  const CorpusConfig base = corpus_config_from_env();
+  const RunCorpusStats stats = run_corpus(
+      base, [](const GeneratedCase& c, const CorpusConfig& cfg,
+               unsigned level, std::size_t i) {
+        std::ostringstream phi_os;
+        phi_os << c.phi;
+        SCOPED_TRACE("case " + std::to_string(i) + ": phi=" + phi_os.str() +
+                     ", level=" + std::to_string(level) + " " +
+                     DescribeCorpusConfig(cfg));
+        EXPECT_TRUE(
+            ltlf_ek::test_support::MonaFindsEncodingsEquivalent(c.phi));
       });
   RecordProperty("levels_reached", static_cast<int>(stats.levels_reached));
   RecordProperty("cases_run", static_cast<int>(stats.cases_run));
