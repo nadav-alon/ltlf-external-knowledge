@@ -757,17 +757,17 @@ void ExpectFailedCellIsMarkedAndOthersStayReal(
 
 TEST(BenchRunnerIsolation, ASignalKilledChildIsMarkedFailedFailWithSignal11AndOthersStayReal) {
   ExpectFailedCellIsMarkedAndOthersStayReal(
-      "segv:2", "FAILED_fail", "signal_11", 1, "fault_segv");
+      "segv:2", "FAILED_fail", "signal_11", 4, "fault_segv");
 }
 
 TEST(BenchRunnerIsolation, ANonzeroExitChildIsMarkedFailedFailWithExit1AndOthersStayReal) {
   ExpectFailedCellIsMarkedAndOthersStayReal(
-      "exit1:2", "FAILED_fail", "exit_1", 1, "fault_exit1");
+      "exit1:2", "FAILED_fail", "exit_1", 4, "fault_exit1");
 }
 
 TEST(BenchRunnerIsolation, AChildThrowingRuntimeErrorIsMarkedFailedFailWithTypeAndWhat) {
   ExpectFailedCellIsMarkedAndOthersStayReal(
-      "throw_runtime:2", "FAILED_fail", "runtime_error: x", 1, "fault_rt");
+      "throw_runtime:2", "FAILED_fail", "runtime_error: x", 4, "fault_rt");
 }
 
 TEST(BenchRunnerIsolation, AChildThrowingBadAllocIsMarkedFailedMemAndTheRunStaysZero) {
@@ -791,7 +791,7 @@ TEST(BenchRunnerIsolation, FailuresAreReportedOnStderrAndCountedInProvenanceByKi
       {"--families=cons-prunes", "--subjects=dfa-product", "--n-min=2",
        "--n-max=2", "--repeat=1"},
       "fault_stderr");
-  EXPECT_EQ(run.cli.exit_code, 1);
+  EXPECT_EQ(run.cli.exit_code, 4);
   for (const char* part : {"cons-prunes", "n=2", "realizable=1",
                            "dfa-product", "runtime_error: x"})
     EXPECT_NE(run.cli.stderr_text.find(part), std::string::npos)
@@ -819,8 +819,8 @@ TEST(BenchRunnerIsolation, APartialFailureIsMarkedPartialFailedAndKeepsTheSucces
       {"--families=cons-prunes", "--subjects=dfa-product", "--n-min=2",
        "--n-max=2", "--repeat=3"},
       "fault_partial");
-  ASSERT_EQ(run.cli.exit_code, 1)
-      << "a partial `fail` makes the run exit non-zero; stdout=["
+  ASSERT_EQ(run.cli.exit_code, 4)
+      << "a partial `fail` makes the run exit 4 (a finished sweep with a fail-kind cell); stdout=["
       << run.cli.stdout_text << "] stderr=[" << run.cli.stderr_text << "]";
   ASSERT_TRUE(run.json_parsed) << "raw text=[" << run.report_text << "]";
   const JsonValue& timings = run.report.object_fields.at("timings");

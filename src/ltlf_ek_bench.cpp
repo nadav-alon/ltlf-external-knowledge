@@ -12,7 +12,8 @@
 // workbook"); 2 usage error; 1 internal error (e.g. --out could not be
 // opened for writing after the sweep already ran -- the accumulated JSON
 // text is still printed to stderr as a last resort so the measurements are
-// not silently lost).
+// not silently lost); 3 a finished sweep with a verdict finding; 4 a finished
+// sweep with a `fail`-kind cell and no verdict finding (3 takes precedence).
 
 #include <algorithm>
 #include <array>
@@ -105,8 +106,13 @@ class UsageError : public std::runtime_error {
 
 // Exit status when the sweep finished but a subject's verdict disagreed with the
 // declared one, with another method's, or with itself across repetitions
-// (1 is an internal error, 2 a usage error).
+// (1 is an internal error, 2 a usage error, 4 is kExitFailCell).
 constexpr int kExitVerdictFinding = 3;
+
+// Exit status when the sweep finished, its JSON is written and a cell is `fail`-kind,
+// with no verdict finding (which takes precedence); the JSON's failed_fail_count
+// records the cells either way.
+constexpr int kExitFailCell = 4;
 
 struct CliArgs {
   std::string families = "all";
@@ -1786,8 +1792,8 @@ int main(int argc, char** argv) {
                 << " cell(s) with disagreeing repetitions\n";
       return kExitVerdictFinding;
     }
-    // A `fail` (full or partial) fails the run; `mem` alone does not.
-    return failed_fail_count > 0 ? 1 : 0;
+    // A `fail` (full or partial) is a finished sweep with a failed cell; `mem` alone is not.
+    return failed_fail_count > 0 ? kExitFailCell : 0;
   } catch (const UsageError& e) {
     std::cerr << "usage error: " << e.what() << "\n";
     return 2;

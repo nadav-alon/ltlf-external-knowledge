@@ -458,6 +458,9 @@ TEST(BenchSweepVerdicts, LtlfsyntDisagreeingWithTheDeclaredVerdictFailsTheRunAlo
   EXPECT_EQ(r.exit_code, 3) << r.stderr_text;
   EXPECT_NE(r.json.find("\"verdicts\":[]"), std::string::npos);
   EXPECT_NE(r.json.find("\"verdict_mismatch_count\":1"), std::string::npos);
+  // The verdict finding takes precedence over the failed cells, which the JSON still records.
+  EXPECT_EQ(r.json.find("\"failed_fail_count\":0"), std::string::npos);
+  EXPECT_NE(r.json.find("\"failed_fail_count\":"), std::string::npos);
 }
 
 TEST(BenchSweepVerdicts, RepetitionsOfOneCellThatDisagreeAreFlagged) {
@@ -473,7 +476,7 @@ TEST(BenchSweepVerdicts, AFailedCellCarriesNoVerdictAndIsNotAMismatch) {
   const SweepRun r = RunSweepWithEnv(
       "bench_verdict_failed", "LTLF_EK_BENCH_FAULT_INJECT=exit1",
       kTwoPolarities + "--subjects=dfa-product --repeat=1");
-  EXPECT_EQ(r.exit_code, 1) << r.stderr_text;  // a failed cell fails the run
+  EXPECT_EQ(r.exit_code, 4) << r.stderr_text;  // a finished sweep with a failed cell
   EXPECT_NE(r.json.find("\"verdicts\":[]"), std::string::npos);
   EXPECT_NE(r.stderr_text.find("FAILED_fail"), std::string::npos);
   EXPECT_NE(r.stderr_text.find("exit_1"), std::string::npos);
@@ -498,7 +501,7 @@ TEST(BenchSweepRepetitions, AFailedRepetitionIsLeftOutOfTheListAndTheMax) {
   const SweepRun r = RunSweepWithEnv(
       "bench_reps_partial_fail", "LTLF_EK_BENCH_FAULT_INJECT=exit1:2",
       kTwoPolarities + "--subjects=dfa-product --repeat=3");
-  EXPECT_EQ(r.exit_code, 1) << r.stderr_text;  // a failed repetition fails the run
+  EXPECT_EQ(r.exit_code, 4) << r.stderr_text;  // a finished sweep with a failed repetition
   const std::regex row(
       "\"stage\":\"wall_total\",\"ns\":([0-9]+),\"median_ns\":([0-9]+),"
       "\"timed_out\":false,\"max_ns\":([0-9]+),\"repetition_ns\":\\[([0-9,]+)\\]");

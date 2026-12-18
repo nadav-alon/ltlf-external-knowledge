@@ -90,11 +90,10 @@ json="$out_dir/sweep.json"
 # The bench writes to a fresh path and the result is moved over sweep.json only
 # for a finished sweep, so an aborted run leaves an earlier sweep.json untouched
 # and a stale or truncated file never passes for this run's.
-# Exit 3 is a finished sweep with a verdict finding: its JSON is complete, so the
-# report is still built and the status re-raised afterwards. Any other non-zero
-# status, or a JSON that does not parse, aborts before the report.
-# A `fail`-kind cell makes the bench exit 1, like an internal error, so it takes the
-# abort path too and its sweep is not kept.
+# Exit 3 is a finished sweep with a verdict finding, exit 4 one with a `fail`-kind
+# cell and no finding: either way its JSON is complete, so the report is still built
+# and the status re-raised afterwards. Any other non-zero status (1 is an internal
+# error), or a JSON that does not parse, aborts before the report.
 new_json="$json.new"
 rm -f -- "$new_json"
 bench_rc=0
@@ -104,7 +103,7 @@ bench_rc=0
     --n-min=1 --n-max="${N_MAX:-6}" --repeat=3 --timeout=20 \
     --budget="${BUDGET:-4000000000}" --ltlfsynt="$ltlfsynt" --out="$new_json"
 ) || bench_rc=$?
-if [[ $bench_rc -ne 0 ]] && { [[ $bench_rc -ne 3 ]] || ! python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$new_json" 2>/dev/null; }; then
+if [[ $bench_rc -ne 0 ]] && { [[ $bench_rc -ne 3 && $bench_rc -ne 4 ]] || ! python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$new_json" 2>/dev/null; }; then
   echo "run-sweep: ltlf-ek-bench exited $bench_rc without a finished sweep" >&2
   rm -f -- "$new_json"
   exit "$bench_rc"
@@ -114,6 +113,10 @@ python3 "$repo/scripts/sweep_report.py" "$json" > "$out_dir/report.md"
 echo "sweep: $json"
 echo "report: $out_dir/report.md"
 if [[ $bench_rc -ne 0 ]]; then
-  echo "run-sweep: FINDING: ltlf-ek-bench exited $bench_rc; read $out_dir/report.md" >&2
+  case $bench_rc in
+    3) kind="verdict finding" ;;
+    *) kind="fail-kind cell" ;;
+  esac
+  echo "run-sweep: FINDING: ltlf-ek-bench exited $bench_rc ($kind); read $out_dir/report.md" >&2
   exit "$bench_rc"
 fi

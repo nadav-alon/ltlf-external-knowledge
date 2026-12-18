@@ -99,19 +99,18 @@ mkdir -p "$out_dir"
 # The gold6130 tag is a label, not hardware proof: record what actually ran.
 hostname
 lscpu
-# Exit 3 is a finished sweep with a verdict finding: the part is kept and the
-# task ends 0, so Slurm records COMPLETED and the finding is the FINDING line in
-# the log, not an infrastructure failure. Any other non-zero status, or a part
-# that does not parse, aborts with the bench's status. The bench writes to a
+# Exit 3 is a finished sweep with a verdict finding, exit 4 one with a `fail`-kind
+# cell and no finding: the part is kept and the task ends 0, so Slurm records
+# COMPLETED and the finding is the FINDING line in the log, not an infrastructure
+# failure. Any other non-zero status (1 is an internal error), or a part that does
+# not parse, aborts with the bench's status. The bench writes to a
 # fresh path moved over the part only for a finished sweep, so a requeue never
 # loses an earlier part.
-# A `fail`-kind cell makes the bench exit 1, like an internal error, so it takes the
-# abort path too and its sweep is not kept.
 new_part="$out_dir/$part.new"
 rm -f -- "$new_part"
 bench_rc=0
 "${cmd[@]}" || bench_rc=$?
-if [[ $bench_rc -ne 0 ]] && { [[ $bench_rc -ne 3 ]] || ! python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$new_part" 2>/dev/null; }; then
+if [[ $bench_rc -ne 0 ]] && { [[ $bench_rc -ne 3 && $bench_rc -ne 4 ]] || ! python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$new_part" 2>/dev/null; }; then
   echo "sweep.sbatch: bench exited $bench_rc without a finished sweep" >&2
   rm -f -- "$new_part"
   exit "$bench_rc"
@@ -119,5 +118,9 @@ fi
 mv -f -- "$new_part" "$out_dir/$part"
 echo "part: $out_dir/$part"
 if [[ $bench_rc -ne 0 ]]; then
-  echo "sweep.sbatch: FINDING: bench exited $bench_rc; the part is complete" >&2
+  case $bench_rc in
+    3) kind="verdict finding" ;;
+    *) kind="fail-kind cell" ;;
+  esac
+  echo "sweep.sbatch: FINDING: bench exited $bench_rc ($kind); the part is complete" >&2
 fi
