@@ -83,7 +83,7 @@ def rq2(sweep):
     A column reads `t/o`, `mem` or `fail` (the worst, `fail` > `mem` > `t/o`) when any of the
     family's cells did not finish on that side, never a median over the cells that did. With the
     as-formula side timed out the speed-up becomes the lower bound sweep_pairs counts at timeout
-    over the knowledge median; with the knowledge side unfinished it is `n/a`. A as-formula cell
+    over the knowledge median; with the knowledge side unfinished it is `n/a`. An as-formula cell
     that ran out of memory or crashed gives neither a speed-up nor a bound; `excluded` counts them.
     """
     largest = _largest_n(sweep, lambda family: family)
