@@ -16,9 +16,8 @@ sif="${EK_SIF:-$HOME/ltlf-ek.sif}"
 log="${EK_BUILD_LOG:-$HOME/ltlf-ek-build.log}"
 compile_jobs="${EK_JOBS:-${SLURM_CPUS_PER_TASK:-8}}"
 
-# One build at a time: a re-run after a dropped ssh session waits for the first job.
-exec 9> "$sif.lock"
-flock 9
+# One build at a time is build-image.sbatch's --dependency=singleton: the cluster's home
+# filesystem has no flock (it fails with an I/O error), so the lock cannot live here.
 
 echo "build log: $log"
 exec > "$log" 2>&1
