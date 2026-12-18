@@ -4,8 +4,8 @@
     python3 scripts/summary_paper_tables.py SWEEP.json OUT_DIR
 
 Writes OUT_DIR/rq1.tex, rq2.tex (tabular bodies for tab:rq1, tab:rq2) and prune-ratio.tex,
-speedup.tex (pgfplots series for fig:prune, fig:speedup). The knowledge / no-knowledge pair is
-`otf-mtdfa-product-otfsolve-simp` against `otf-mtdfa-product-nk-otfsolve-simp`; ltlfsynt is full
+speedup.tex (pgfplots series for fig:prune, fig:speedup). The knowledge / knowledge-as-formula pair is
+`otf-mtdfa-product-otfsolve-simp` against `otf-mtdfa-product-as-formula-otfsolve-simp`; ltlfsynt is full
 synthesis, with the summed stage times it prints as its internal time: the stages column is their
 median, followed by (min--max) over every repetition when the sweep recorded them and they differ.
 """
@@ -22,14 +22,14 @@ import sweep_report  # noqa: E402
 from sweep_report import family_group  # noqa: E402
 
 SIMP = "otf-mtdfa-product-otfsolve-simp"
-SIMP_NK = "otf-mtdfa-product-nk-otfsolve-simp"
-# RQ1 alone also lists the explicit and MTDFA variants; each is a (knowledge, no-knowledge) pair.
+SIMP_AS_FORMULA = "otf-mtdfa-product-as-formula-otfsolve-simp"
+# RQ1 alone also lists the explicit and MTDFA variants; each is a (knowledge, knowledge-as-formula) pair.
 RQ1_VARIANTS = [
-    ("dfa", "dfa-product", "dfa-product-nk"),
-    ("nfa", "nfa-product", "nfa-product-nk"),
-    ("mtdfa", "mtdfa-product", "mtdfa-product-nk"),
-    ("mtnfa", "mtnfa-product", "mtnfa-product-nk"),
-    ("otf-solve-simp", SIMP, SIMP_NK),
+    ("dfa", "dfa-product", "dfa-product-as-formula"),
+    ("nfa", "nfa-product", "nfa-product-as-formula"),
+    ("mtdfa", "mtdfa-product", "mtdfa-product-as-formula"),
+    ("mtnfa", "mtnfa-product", "mtnfa-product-as-formula"),
+    ("otf-solve-simp", SIMP, SIMP_AS_FORMULA),
 ]
 
 
@@ -121,16 +121,16 @@ def rq2(sweep):
 
     A column reads `t/o`, `mem` or `fail` (the worst, `fail` > `mem` > `t/o`) when any of the
     family's cells did not finish on that side, never a median over the cells that did. With the
-    no-knowledge side timed out the speed-up becomes the lower bound sweep_pairs counts at timeout
+    as-formula side timed out the speed-up becomes the lower bound sweep_pairs counts at timeout
     over the knowledge median; with the knowledge side unfinished it is `n/a`. Where every cell
     finished, the speed-up is the ratio of the two printed medians, so a row recomputes from itself.
     The ltlfsynt stages column is the median stage sum, with (min--max) of every repetition when all
-    the cells recorded them and the two differ. A no-knowledge cell
+    the cells recorded them and the two differ. An as-formula cell
     that ran out of memory or crashed gives neither a speed-up nor a bound; `excluded` counts them.
     """
     largest = _largest_n(sweep, lambda family: family)
     timeout_ms = sweep["provenance"]["timeout_seconds"] * 1e3
-    pairs = sweep_pairs.build_rows(sweep, SIMP, SIMP_NK, arms=True)
+    pairs = sweep_pairs.build_rows(sweep, SIMP, SIMP_AS_FORMULA, arms=True)
     ltlfsynt_ms = _ltlfsynt_ns(sweep, group=lambda family: family)
     sums = defaultdict(list)
     for (fam, cell_n, _, subject), rng in stage_sums(sweep["timings"]).items():
@@ -207,7 +207,7 @@ def rq1(sweep):
 
     A variant reads `t/o`, `mem` or `fail` (the worst of its cells) when any of the family's cells
     has an unfinished repeat, so a median is always over every cell the family ran. A variant the
-    family never ran (no psi_in, so no -nk subject), or with an unfinished cell that has no marker,
+    family never ran (no psi_in, so no -as-formula subject), or with an unfinished cell that has no marker,
     reads `n/a`.
     The last column counts the family's ltlfsynt verdicts that differ from its declared verdict, over every N.
     """
@@ -242,7 +242,7 @@ def rq1(sweep):
             return sweep_report.worst_marker(cell_marker[(g, subject)]) or "n/a"
         return _fmt_range(_pool(meds[(g, subject)]))
 
-    rows = [[g, f"{largest[g]}"] + [f"{cell(g, k)} / {cell(g, nk)}" for _, k, nk in RQ1_VARIANTS] + [str(mismatches[g])]
+    rows = [[g, f"{largest[g]}"] + [f"{cell(g, k)} / {cell(g, af)}" for _, k, af in RQ1_VARIANTS] + [str(mismatches[g])]
             for g in groups]
     head = ["family", "$N$"] + [name for name, _, _ in RQ1_VARIANTS] + ["\\tool{ltlfsynt} vs declared"]
     return _tabular(head, rows)
@@ -262,7 +262,7 @@ def _plot(rows, field):
 def prune_ratio(sweep):
     """fig:prune: explored product roots of the otf-solve-simp pair, with knowledge over without."""
     rows = defaultdict(dict)
-    for (g, n), r in sweep_pairs.build_rows(sweep, SIMP, SIMP_NK).items():
+    for (g, n), r in sweep_pairs.build_rows(sweep, SIMP, SIMP_AS_FORMULA).items():
         rows[g][n] = r
     return _plot(rows, "roots")
 
