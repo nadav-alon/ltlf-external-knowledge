@@ -3,7 +3,8 @@
 
     python3 scripts/merge_sweep.py [--expect-families=A,B,...] [--cpu-model-from-logs DIR] PART.json [PART.json ...] > sweep.json
 
-Each part is one ltlf-ek-bench invocation over a subset of the families. The
+Each part is one ltlf-ek-bench invocation over a subset of the families, or of the grid
+(sweep.sbatch runs one family at one n per part; the merged n_min and n_max span the parts). The
 row lists (timings, structural, ltlfsynt, and any other top-level list) are
 concatenated; the provenance of the first part stands, with the family list
 unioned, stopped_early OR-ed, verdict_mismatch_count summed, failed_mem_count, failed_fail_count and the
@@ -13,7 +14,7 @@ sweep_wall_seconds the sum of the parts. Parts may come from different hostnames
 provenance lists every hostname under "machines" (each task times EK and
 ltlfsynt itself, so a cell's speedup never crosses nodes). Parts that disagree
 on cpu_model, build type, Spot version, commit, repeat,
-timeout, grid bounds, budget, subjects or resolved Spot path were not one sweep, so
+timeout, budget, subjects or resolved Spot path were not one sweep, so
 the merge refuses them. With --expect-families, a merged family set that is not
 exactly the expected one is refused too.
 
@@ -29,7 +30,7 @@ import re
 import sys
 
 SAME = ("cpu_model", "cmake_build_type", "spot_version", "repo_commit", "repeat", "timeout_seconds",
-        "n_min", "n_max", "subjects", "budget_seconds", "spot_resolved_path")
+        "subjects", "budget_seconds", "spot_resolved_path")
 # Provenance counts of cells that ran out of memory / crashed; absent when a part does not record them.
 FAILED_COUNTS = ("failed_mem_count", "failed_fail_count")
 # Provenance counts of the subjects' own verdicts disagreeing; absent in a part from before the bench recorded them.
@@ -60,6 +61,9 @@ def merge(parts, expect_families=None):
             raise ValueError(f"merge_sweep: part {i} has no usable cpu_model ({model!r}); "
                              f"its hardware is unknown, so it cannot be told to match the others")
     prov = dict(parts[0]["provenance"])
+    # Per-(family, N) parts each cover one n: the merged grid spans them all.
+    prov["n_min"] = min(p["provenance"]["n_min"] for p in parts)
+    prov["n_max"] = max(p["provenance"]["n_max"] for p in parts)
     for i, part in enumerate(parts[1:], 1):
         for key in SAME:
             if part["provenance"].get(key) != prov.get(key):

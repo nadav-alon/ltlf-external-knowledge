@@ -80,17 +80,17 @@ class MergeSweep(unittest.TestCase):
         self.assertEqual(m["provenance"]["n_min"], 1)
         self.assertEqual(m["timings"][1]["n"], 1)
 
-    def test_parts_from_before_and_after_the_n_min_change_are_refused(self):
-        with self.assertRaisesRegex(ValueError, "n_min"):
-            ms.merge([part("a", n_min=2), part("b", n_min=1)])
+    def test_per_family_n_parts_merge_into_the_spanning_grid(self):
+        parts = [part("a", n_min=n, n_max=n) for n in (3, 2, 4)] + [part("b", n_min=12, n_max=12)]
+        m = ms.merge(parts)
+        self.assertEqual((m["provenance"]["n_min"], m["provenance"]["n_max"]), (2, 12))
+        self.assertEqual(m["provenance"]["families"], ["a", "b"])
 
     def test_parts_of_different_sweeps_are_refused(self):
         with self.assertRaisesRegex(ValueError, "repeat"):
             ms.merge([part("a"), part("b", repeat=1)])
 
-    def test_parts_with_different_grid_or_subjects_are_refused(self):
-        with self.assertRaisesRegex(ValueError, "n_max"):
-            ms.merge([part("a"), part("b", n_max=4)])
+    def test_parts_with_different_subjects_are_refused(self):
         with self.assertRaisesRegex(ValueError, "subjects"):
             ms.merge([part("a"), part("b", subjects=["t"])])
 
