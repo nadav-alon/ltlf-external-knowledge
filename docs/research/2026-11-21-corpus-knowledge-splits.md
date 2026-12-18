@@ -54,7 +54,7 @@ For every case the knowledge instance, the monolithic instance under `dfa-produc
 
 `K` is `product_states` of `dfa-product` with `t_out` over the residual Goal.
 `U` is `product_states` of `dfa-product` on the same Goal with the known variables demoted to free (the same quantity as the `dfa-product-unpruned` bench subject): the **prune ratio** is `K/U`.
-`M` is `product_states` of `dfa-product` on the published monolithic formula, so `K/M` is a **monolithic ratio**, specific to this note (not the glossary's *nk-product ratio*, which needs a ψ_in and a `-as-formula` baseline; these cases have none).
+`M` is `product_states` of `dfa-product` on the published monolithic formula, so `K/M` is a **monolithic ratio**, specific to this note (not the glossary's *as-formula product ratio*, which needs a ψ_in and a `-as-formula` baseline; these cases have none).
 "Goal" is the Goal DFA's state count.
 
 | case | Goal | `t_out` states | K | U | prune ratio | M | monolithic ratio K/M | verdict (ltlfsynt / ours) |

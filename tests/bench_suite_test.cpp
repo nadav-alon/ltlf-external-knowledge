@@ -779,7 +779,7 @@ TEST(BenchSuiteExtractorColumn, OnACaseWithoutPsiInYieldsEmptyRowsNeverAZeroRow)
 }
 
 TEST(BenchSuiteExtractorColumn,
-    MeasuresUnderTheNoKnowledgeFrameWhereTheDomainPartitionWouldThrow) {
+    MeasuresUnderTheKnowledgeAsFormulaFrameWhereTheDomainPartitionWouldThrow) {
   // D9's knowledge-as-formula frame is mandatory, not stylistic: dependent_inputs
   // throws std::invalid_argument on a partition with non-empty input_known
   // (I9, src/detail/dependency_core.cpp). Pin both halves on the SAME case:
@@ -808,7 +808,7 @@ TEST(BenchSuiteExtractorColumn,
   EXPECT_TRUE(RowValue(rows, "dependent_inputs"));
 }
 
-TEST(BenchSuiteNoKnowledgeColumn, RefusesACaseThatDeclaresOutputKnowledge) {
+TEST(BenchSuiteKnowledgeAsFormulaColumn, RefusesACaseThatDeclaresOutputKnowledge) {
   // The reduction swaps in a trivial T_out, so a case with output_known would
   // silently lose that knowledge; it must fail loudly instead.
   BenchCase c = FamilyNamed("slippery-binary").instantiate(Params(2, true));
@@ -887,8 +887,7 @@ TEST(BenchSuiteCoGenerated, VerdictFollowsTheRealizableFlagUnderTheKnowledge) {
   }
 }
 
-// The retired knowledge-as-formula suffix was renamed `-as-formula` with no
-// alias: a subject under the old suffix is unknown, like any other.
+// A subject name under the retired suffix is unknown, like any other.
 TEST(BenchSubjectRegistry, RetiredSuffixNamesAreNotRegistered) {
   const std::string retired = std::string("-n") + "k";
   for (const char* base :
