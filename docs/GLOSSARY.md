@@ -1369,7 +1369,7 @@ keeps the reserved-not-wired `--otf-dfa-product` (`src/cli.cpp`'s
   larger than the knowledge-free one. It is not a "fraction kept"; read a value above
   1 as the knowledge costing states, not saving them. It selects **pruning** cases
   only (ratio below 1, no 0.5 cut); the other kind of case a benchmark selects for is
-  a [verdict flip](#verdict-flip). A pruning case may be realizable or unrealizable;
+  a [T_in flip](#verdict-flip). A pruning case may be realizable or unrealizable;
   the ranking, ascending by ratio, marks the verdict. Knowledge counts only when the
   Goal entails it (see [verdict flip](#verdict-flip)).
 - **C++:** the `dfa-product-unpruned` bench subject (`src/bench_suite.cpp`); the
@@ -1387,16 +1387,15 @@ keeps the reserved-not-wired `--otf-dfa-product` (`src/cli.cpp`'s
   guaranteed (knowledge as guarantee: it only removes controller choice).
   Benchmark selection counts the T_in flip, the second kind of case it selects
   for beside the pruning cases of the [prune ratio](#prune-ratio); whether it also
-  counts T_out flips is #423's decision, pending. That count is measured by the
+  counts T_out flips is #423's decision, pending. A case's size is measured by the
   number of states of the [T_in Moore quotient](#t_in-moore-quotient) of the
   case's `t_in`, because the world model lives in $\Tin$ here, as in the FOND
-  domains. Knowledge counts toward either kind of case only when the Goal entails
-  it: a $\tout$ split counts only then, and knowledge that strengthens the Goal
+  domains. Knowledge counts toward either kind of case (pruning or T_in flip)
+  only when the Goal entails it: a $\tout$ split counts only then, and knowledge that strengthens the Goal
   formula does not.
 - **Python:** the state count comes from `encode(..., moore_quotient=True)` in
   `scripts/fond_encode.py`; the flip itself is read off the two verdicts of a case.
-- **Do not call it:** a prune-ratio member, realizability flip, verdict change,
-  unrealizable-to-realizable case, load-bearing.
+- **Do not call it:** a prune-ratio member, load-bearing.
 
 ### Nk-product ratio
 - **`main.tex`:** none (implementation-only: a benchmark report column).

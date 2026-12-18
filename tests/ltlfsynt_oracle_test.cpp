@@ -476,7 +476,7 @@ TEST_P(KnownInputOracleTest, MatchesLtlfsyntUnderAssumptionReduction) {
       << "phi=" << row.phi << ", psi_in=" << row.psi_in;
 
   if (row.verdict_flip) {
-    // Verdict-flip guard (PRD "Behaviour" #4): the bare-phi verdict (drop
+    // Verdict-flip guard (see PRD "Behaviour" #4): the bare-phi verdict (drop
     // psi_in, keep k on --ins) must be the *opposite* of the reduction's
     // verdict, proving psi_in actually changed the outcome.
     const CliResult bare =
@@ -627,7 +627,7 @@ TEST(LtlfsyntOracleApNaming, EmptyKnowledgeCorpusApsMatchPartition) {
 // instead of delay) -- not a genuine reduction divergence.
 // ---------------------------------------------------------------------------
 
-TEST_F(LtlfsyntOracleTest, DelayCorrectedPsiInAgreesVerdictFlipWithBarePhi) {
+TEST_F(LtlfsyntOracleTest, DelayCorrectedPsiInAgreesAndFlipsTheBarePhiVerdict) {
   const std::string phi = "X[!](a -> X[!] k)";
   const ScopedTempFile part_file(kPartFileAKO);
   const ScopedTempFile transducer_file(kTinDelay);
@@ -645,8 +645,8 @@ TEST_F(LtlfsyntOracleTest, DelayCorrectedPsiInAgreesVerdictFlipWithBarePhi) {
                    "--realizability", "-f", reduced});
   EXPECT_EQ(ParseLtlfsyntVerdict(synt), Verdict::kRealizable);
 
-  // Verdict-flip guard (docs/prd/oracle-faithfulness-guard.md "Behaviour" #1,
-  // the "verdict flip"): the bare-phi verdict (drop psi_in) must be the
+  // Verdict-flip guard (see docs/prd/oracle-faithfulness-guard.md
+  // "Behaviour" #1): the bare-phi verdict (drop psi_in) must be the
   // opposite, proving psi_in actually changed the outcome.
   const CliResult bare = RunLtlfsynt({"--ins=a,k", "--outs=o",
                                        "--semantics=Mealy", "--realizability",
@@ -889,7 +889,7 @@ TEST_P(KnownOutputOracleTest, MatchesLtlfsyntUnderGuaranteeReduction) {
       << "phi=" << row.phi << ", psi_out=" << row.psi_out;
 
   if (row.verdict_flip) {
-    // Verdict-flip guard (PRD "Behaviour" #3): drop psi_out, keep x on
+    // Verdict-flip guard (see PRD "Behaviour" #3): drop psi_out, keep x on
     // --outs; the bare verdict must be the *opposite* of the reduction's,
     // proving psi_out actually changed the outcome. psi_out=top is the
     // extremal weakening, so no weaker-but-nonzero guarantee could
