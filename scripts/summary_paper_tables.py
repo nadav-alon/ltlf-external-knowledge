@@ -154,19 +154,23 @@ def rq1(sweep):
     """
     largest = _largest_n(sweep, family_group)
     groups = sorted(largest)
+
+    def at_largest(fam, n):
+        return n == largest[family_group(fam)]
+
     wall = sweep_report.finished_wall(sweep["timings"])
     meds = defaultdict(list)
     for (fam, cell_n, _, subject), (_, med) in wall.items():
-        if cell_n == largest[family_group(fam)]:
+        if at_largest(fam, cell_n):
             meds[(family_group(fam), subject)].append(med / 1e6)
     markers = sweep_report.cell_markers(sweep["timings"])
     cell_marker = defaultdict(list)
     for (fam, cell_n, _, subject), m in markers.items():
-        if cell_n == largest[family_group(fam)]:
+        if at_largest(fam, cell_n):
             cell_marker[(family_group(fam), subject)].append(m)
     cells_ran = defaultdict(int)
     for fam, _, subject in {(r["family"], r["realizable"], r["subject"]) for r in sweep["timings"]
-                                        if r["n"] == largest[family_group(r["family"])]}:
+                            if at_largest(r["family"], r["n"])}:
         cells_ran[(family_group(fam), subject)] += 1
     mismatches = defaultdict(int)
     for r in sweep["ltlfsynt"]:

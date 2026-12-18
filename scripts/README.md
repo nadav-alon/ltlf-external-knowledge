@@ -91,9 +91,9 @@ The cluster (CentOS 7, gcc 10, no Spot) runs the sweep from an Apptainer image
 instead of a native build.
 
 - `ltlf-ek.def` — the Release image: Spot 2.15.1, MONA, `ltlf-ek-bench`.
-- `sweep.sbatch` — a SLURM array, one task per (family, N) (98 tasks: N from each family's floor to 6 for the `slippery-*` arms and co-generated, to 12 for the rest; the report still groups the slippery arms), two CPUs per task (one physical core; the cluster refuses `--exclusive`), submitted unpinned (`sbatch -w NODE` pins every task to one node), constrained to
+- `sweep.sbatch` — a SLURM array, one task per (family, N) (N from each family's floor to 6 for the `slippery-*` arms and co-generated, to 12 for the rest; the report still groups the slippery arms), two CPUs per task (one physical core; the cluster refuses `--exclusive`), submitted unpinned (`sbatch -w NODE` pins every task to one node), constrained to
   `--constraint=gold6130` with the `--exclude` list and `--mem=16G`; each log opens with `hostname` and `lscpu`.
-  Same settings as `run-sweep.sh`. `EK_DRY_RUN=1` prints the command.
+  Same subjects, repeat, timeout and caps as `run-sweep.sh` (the grid differs: that script runs every family at N 1 to `N_MAX` in one invocation). `EK_DRY_RUN=1` prints the command.
 - `merge_sweep.py` (in `scripts/`) — joins the parts into one sweep JSON; it refuses
   parts from different CPU models, builds, commits, repeat or timeout.
 - `build-image.sh` — clones the repo and builds the image on the cluster (the developer's
