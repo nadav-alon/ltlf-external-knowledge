@@ -82,9 +82,17 @@ class MergeSweep(unittest.TestCase):
 
     def test_per_family_n_parts_merge_into_the_spanning_grid(self):
         parts = [part("a", n_min=n, n_max=n) for n in (3, 2, 4)] + [part("b", n_min=12, n_max=12)]
+        for p in parts:
+            p["timings"][0]["n"] = p["provenance"]["n_min"]
         m = ms.merge(parts)
         self.assertEqual((m["provenance"]["n_min"], m["provenance"]["n_max"]), (2, 12))
         self.assertEqual(m["provenance"]["families"], ["a", "b"])
+
+    def test_a_family_and_n_in_two_parts_is_refused(self):
+        a, b = part("a", n_min=3, n_max=3), part("a", n_min=3, n_max=6)
+        a["timings"][0]["n"] = b["timings"][0]["n"] = 3
+        with self.assertRaisesRegex(ValueError, "both ran family 'a' at n=3"):
+            ms.merge([a, b])
 
     def test_parts_of_different_sweeps_are_refused(self):
         with self.assertRaisesRegex(ValueError, "repeat"):

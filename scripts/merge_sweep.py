@@ -6,7 +6,7 @@
 Each part is one ltlf-ek-bench invocation over a subset of the families, or of the grid
 (sweep.sbatch runs one family at one n per part; the merged n_min and n_max span the parts). The
 row lists (timings, structural, ltlfsynt, and any other top-level list) are
-concatenated; the provenance of the first part stands, with the family list
+concatenated (a (family, n) timed in two parts is refused: they were two runs); the provenance of the first part stands, with the family list
 unioned, stopped_early OR-ed, verdict_mismatch_count summed, failed_mem_count, failed_fail_count and the
 verdict-provenance counts (declared_verdict_mismatch_count, cross_method_disagreement_count,
 repetition_disagreement_count) summed when every part has them (omitted otherwise: unknown, not 0) and
@@ -69,6 +69,11 @@ def merge(parts, expect_families=None):
             if part["provenance"].get(key) != prov.get(key):
                 raise ValueError(f"merge_sweep: part {i} differs on {key}: "
                                  f"{part['provenance'].get(key)!r} vs {prov.get(key)!r}")
+    cells = {}
+    for i, part in enumerate(parts):
+        for key in {(r["family"], r["n"]) for r in part.get("timings", []) if "n" in r}:
+            if cells.setdefault(key, i) != i:
+                raise ValueError(f"merge_sweep: parts {cells[key]} and {i} both ran family {key[0]!r} at n={key[1]}")
     seen = [f for p in parts for f in p["provenance"].get("families", [])]
     machines = [p["provenance"].get("machine") for p in parts]
     prov.pop("machine", None)
