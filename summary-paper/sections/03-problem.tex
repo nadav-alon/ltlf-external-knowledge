@@ -59,7 +59,7 @@ If no such controller exists, we report that the problem is unrealizable.
 Let $\Ifree = \{r\}$, $\Iknown = \{k\}$, $\Ofree = \{o\}$ and $\Oknown = \emptyset$.
 The specification is
 \[
-  \varphi \;=\; X[!]\,\top \;\wedge\; (o \leftrightarrow X\,k),
+  \varphi \;=\; \Xs\,\top \;\wedge\; (o \leftrightarrow \X\,k),
 \]
 which asks the controller to announce at step~$0$ the value that $k$ will take at step~$1$.
 
@@ -70,11 +70,11 @@ The output knowledge $\Tout$ is trivial: one state, which always outputs the emp
 
 \textbf{Without knowledge, $\varphi$ is unrealizable.}
 If $k$ is an ordinary free input, the environment chooses $k$ at step~$1$ after seeing $o$ at step~$0$, and sets $k$ to the opposite of $o$.
-The controller cannot escape by ending the trace at step~$0$, because $X[!]\,\top$ is false at the last position.
+The controller cannot escape by ending the trace at step~$0$, because $\Xs\,\top$ is false at the last position.
 
 \textbf{With knowledge, $\varphi$ is realizable.}
 At step~$0$ the controller sees $r$ and copies it, $o := r$.
-On every trace consistent with $\Tin$, $k$ at step~$1$ equals $r$ at step~$0$, so $o \leftrightarrow X\,k$ holds, and the controller ends the trace at step~$1$.
+On every trace consistent with $\Tin$, $k$ at step~$1$ equals $r$ at step~$0$, so $o \leftrightarrow \X\,k$ holds, and the controller ends the trace at step~$1$.
 The controller still knows nothing about future values of $r$; it only knows that $k$ will copy the current one.
 \end{example}
 
