@@ -67,7 +67,7 @@ done
 if grep -qE '^#SBATCH[[:space:]]+(-w|--nodelist)' "$here/sweep.sbatch"; then
   echo "sweep.sbatch pins a node"; exit 1
 fi
-# A bench exiting 3 with its part written is a finished sweep: the task
+# A bench exiting 3 or 4 with its part written is a finished sweep: the task
 # keeps the part and ends 0 (COMPLETED); any other status or no part aborts.
 work="$(mktemp -d "${TMPDIR:-/tmp}/ek_sweep_sbatch.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
@@ -87,7 +87,10 @@ run_task 3 1
 [[ $rc -eq 0 && -s "$work/part-0.json" ]] || { echo "exit 3 with a part: rc=$rc"; cat "$work/log"; exit 1; }
 grep -q FINDING "$work/log" || { echo "exit 3 not recorded as a finding"; exit 1; }
 run_task 4 1
-[[ $rc -eq 4 && ! -e "$work/part-0.json" ]] || { echo "exit 4 with a part: rc=$rc"; exit 1; }
+[[ $rc -eq 0 && -s "$work/part-0.json" ]] || { echo "exit 4 with a part: rc=$rc"; cat "$work/log"; exit 1; }
+grep -q FINDING "$work/log" || { echo "exit 4 not recorded as a finding"; exit 1; }
+run_task 1 1
+[[ $rc -eq 1 && ! -e "$work/part-0.json" ]] || { echo "exit 1 with a part: rc=$rc"; exit 1; }
 run_task 1 0
 [[ $rc -eq 1 ]] && ! grep -q FINDING "$work/log" || { echo "no part: rc=$rc, want a plain failure"; exit 1; }
 run_task 0 1
