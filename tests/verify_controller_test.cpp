@@ -144,6 +144,57 @@ TEST(VerifyController, PartialControllerDeadEndsOnUndefinedLambda) {
       << "one step (into state 1) before the dead-end on the next Ifree";
 }
 
+// A T_C that leaves the free output `o` open (a don't-care) at state 0 has two
+// agreeing letters per free-input valuation.  Every one of them is an
+// environment move: the controller is SAFE only if all completions win.
+// Under `F !o`, state 1 (reached on !o) wins; state 2 (reached on o) is a sink
+// that commits o forever, unless `losing_branch_wins` makes it commit !o.  The
+// losing letter has the higher letter index, so a verifier that kept only the
+// first agreeing letter would miss it.
+OutputLabeledTransducer DontCareTc(const spot::bdd_dict_ptr& dict,
+                                   bool losing_branch_wins) {
+  auto probe = spot::make_twa_graph(dict);
+  const bdd ov = bdd_ithvar(probe->register_ap("o"));
+  const bdd iv = bdd_ithvar(probe->register_ap("i"));
+  auto g = spot::make_twa_graph(dict);
+  g->new_states(3);
+  g->set_init_state(0);
+  g->new_edge(0, 1, !ov);  // o := false -> state 1.
+  g->new_edge(0, 2, ov);   // o := true  -> state 2.
+  g->new_edge(1, 1, bddtrue);
+  g->new_edge(2, 2, bddtrue);
+  // State 0's lambda is a relation: o is left open.
+  const std::vector<bdd> lambda = {bddtrue, !ov, losing_branch_wins ? !ov : ov};
+  return OutputLabeledTransducer(g, lambda, /*sigma0=*/iv, /*sigma1=*/ov);
+}
+
+TEST(VerifyController, DontCareWithOneLosingCompletionIsUnsafe) {
+  auto dict = spot::make_bdd_dict();
+  auto vars = IoFreeVars();
+  auto t_in = trivial_transducer(vars, Role::t_in, dict);
+  auto t_out = trivial_transducer(vars, Role::t_out, dict);
+  const auto t_c = DontCareTc(dict, /*losing_branch_wins=*/false);
+
+  const VerifyResult r = verify_controller(Phi("F !o"), vars, t_in, t_out, t_c);
+  EXPECT_FALSE(r.ok);
+  ASSERT_TRUE(r.counterexample.has_value());
+  // The witness takes the losing letter: its first letter has o true.
+  ASSERT_FALSE(r.counterexample->prefix.empty());
+  auto probe = spot::make_twa_graph(dict);
+  const bdd ov = bdd_ithvar(probe->register_ap("o"));
+  EXPECT_EQ(r.counterexample->prefix.front() & !ov, bddfalse);
+}
+
+TEST(VerifyController, DontCareWithEveryCompletionWinningIsSafe) {
+  auto dict = spot::make_bdd_dict();
+  auto vars = IoFreeVars();
+  auto t_in = trivial_transducer(vars, Role::t_in, dict);
+  auto t_out = trivial_transducer(vars, Role::t_out, dict);
+  const auto t_c = DontCareTc(dict, /*losing_branch_wins=*/true);
+
+  EXPECT_TRUE(verify_controller(Phi("F !o"), vars, t_in, t_out, t_c).ok);
+}
+
 // ---------------------------------------------------------------------------
 // Oracle #4: reachability-vs-inclusion discriminator --- X[!] o forces a
 // non-accepting length-1 prefix (strong next is unsatisfiable at length 1),
