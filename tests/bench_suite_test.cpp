@@ -189,13 +189,13 @@ TEST(ComparabilityTierName, RejectsAnOutOfRangeValue) {
 
 // ---------------------------------------------------------------------------
 // Unit: the minimized product count is emitted by both sides of the
-// nk-product ratio, by the same procedure (minimized_state_count: completion
+// as-formula product ratio, by the same procedure (minimized_state_count: completion
 // sink counted on neither side), so it never exceeds the raw count.
 // ---------------------------------------------------------------------------
 
-TEST(BenchProductStatesMin, BothSidesOfTheNkRatioEmitItWithTheSinkLeftOut) {
+TEST(BenchProductStatesMin, BothSidesOfTheAsFormulaRatioEmitItWithTheSinkLeftOut) {
   const BenchCase c = FamilyNamed("co-generated").instantiate(Params(2, true));
-  for (const char* name : {"dfa-product", "dfa-product-nk"}) {
+  for (const char* name : {"dfa-product", "dfa-product-as-formula"}) {
     SCOPED_TRACE(name);
     const std::vector<BenchRow> rows = run_bench_case(c, SubjectNamed(name));
     const std::optional<std::uint64_t> raw =
@@ -301,7 +301,7 @@ TEST(BenchSuiteAbsentNeverZero, OtfMtdfaProductEmitsNoGoalMetricAtAllViaTheRegis
 // ---------------------------------------------------------------------------
 // --otf-solve through the registry: on every sweep-family case at the small
 // sizes sweep(2, 4) (a ctest budget; larger sizes are the bench's job), and for both
-// the EK subject and its -nk baseline, the verdict (controller_states is
+// the EK subject and its -as-formula baseline, the verdict (controller_states is
 // present iff realizable) is the build-then-solve subject's, and no more
 // states are expanded.  No timing is asserted.
 // ---------------------------------------------------------------------------
@@ -345,7 +345,7 @@ void ExpectPairsAgreeOnEverySweepFamily(
 TEST(BenchSuiteOtfSolve, VerdictAndExpandedStatesAgreeWithBuildThenSolveOnEverySweepFamily) {
   ExpectPairsAgreeOnEverySweepFamily(
       {{"otf-mtdfa-product", "otf-mtdfa-product-otfsolve"},
-       {"otf-mtdfa-product-nk", "otf-mtdfa-product-nk-otfsolve"}},
+       {"otf-mtdfa-product-as-formula", "otf-mtdfa-product-as-formula-otfsolve"}},
       /*bound_expanded=*/true);
 }
 
@@ -354,7 +354,7 @@ TEST(BenchSuiteOtfSolve, VerdictAndExpandedStatesAgreeWithBuildThenSolveOnEveryS
 TEST(BenchSuiteSimplifyFormula, SimplifyFormulaKeepsTheVerdictOnEverySweepFamily) {
   ExpectPairsAgreeOnEverySweepFamily(
       {{"otf-mtdfa-product-otfsolve", "otf-mtdfa-product-otfsolve-simp"},
-       {"otf-mtdfa-product-nk-otfsolve", "otf-mtdfa-product-nk-otfsolve-simp"}},
+       {"otf-mtdfa-product-as-formula-otfsolve", "otf-mtdfa-product-as-formula-otfsolve-simp"}},
       /*bound_expanded=*/false);
 }
 
@@ -595,7 +595,7 @@ TEST(BenchSuiteCrossMethodAgreement, AllFiveMethodsAgreeWithEachOtherAndTheDecla
           // PRD engineered-domain-families.md Stop-list 8 -- a reportable
           // data point about the one-hot arm, not a bug to tune around.
           if ((subject->name() == "nfa-product" ||
-               subject->name() == "nfa-product-nk") &&
+               subject->name() == "nfa-product-as-formula") &&
               family->name() == "slippery-onehot" && n >= 3) {
             continue;
           }
@@ -743,8 +743,8 @@ TEST(BenchSuiteTierDeclaration, ExactlyTheDeclaredT1FamiliesAreT1AndParityT3IsT3
 // ---------------------------------------------------------------------------
 // D9 -- the extractor column (docs/prd/engineered-domain-families.md Phase 4):
 // "dependent-inputs-extraction" times dependent_inputs on the SAME whole-
-// monolithic-task reduction the "-nk" subjects already build via
-// build_nk_case (psi_in -> phi under Iknown/Oknown demoted to free). Kept to
+// monolithic-task reduction the "-as-formula" subjects already build via
+// build_as_formula_case (psi_in -> phi under Iknown/Oknown demoted to free). Kept to
 // n=2, the sweep floor every family shares.
 // ---------------------------------------------------------------------------
 
@@ -756,7 +756,7 @@ TEST(BenchSuiteExtractorColumn, OnAPsiInBearingCaseYieldsANonEmptyDependentInput
   const BenchCase c = FamilyNamed("slippery-binary").instantiate(Params(2, true));
   ASSERT_TRUE(c.psi_in.has_value())
       << "slippery-binary is T1 (PRD B3): a psi_in-bearing case is exactly "
-        "what build_nk_case needs to produce a reduction";
+        "what build_as_formula_case needs to produce a reduction";
   const std::vector<BenchRow> rows =
       run_bench_case(c, SubjectNamed("dependent-inputs-extraction"));
   EXPECT_FALSE(rows.empty());
@@ -767,26 +767,26 @@ TEST(BenchSuiteExtractorColumn, OnAPsiInBearingCaseYieldsANonEmptyDependentInput
 
 TEST(BenchSuiteExtractorColumn, OnACaseWithoutPsiInYieldsEmptyRowsNeverAZeroRow) {
   // knowledge-chain is t2 (BenchSuiteTierDeclaration above): no psi_in, so
-  // build_nk_case has no reduction to build and the subject must skip
+  // build_as_formula_case has no reduction to build and the subject must skip
   // cleanly -- B2 rule 1, "absent, never zero", extended to an absent case.
   const BenchCase c = FamilyNamed("knowledge-chain").instantiate(Params(2, true));
   ASSERT_FALSE(c.psi_in.has_value());
   const std::vector<BenchRow> rows =
       run_bench_case(c, SubjectNamed("dependent-inputs-extraction"));
   EXPECT_TRUE(rows.empty())
-      << "no psi_in: build_nk_case returns nullopt, so the subject must "
+      << "no psi_in: build_as_formula_case returns nullopt, so the subject must "
         "record nothing, not a zero row";
 }
 
 TEST(BenchSuiteExtractorColumn,
     MeasuresUnderTheNoKnowledgeFrameWhereTheDomainPartitionWouldThrow) {
-  // D9's no-knowledge frame is mandatory, not stylistic: dependent_inputs
+  // D9's knowledge-as-formula frame is mandatory, not stylistic: dependent_inputs
   // throws std::invalid_argument on a partition with non-empty input_known
   // (I9, src/detail/dependency_core.cpp). Pin both halves on the SAME case:
   // the domain partition (which slippery-binary declares with non-empty
   // input_known, the position APs) throws when handed to dependent_inputs
   // directly, yet the subject succeeds on that exact case -- which is only
-  // possible because build_nk_case demotes Iknown -> Ifree first (D7) before
+  // possible because build_as_formula_case demotes Iknown -> Ifree first (D7) before
   // the subject's own dependent_inputs call, i.e. the frame it actually
   // measures under has EMPTY input_known.
   const BenchCase c = FamilyNamed("slippery-binary").instantiate(Params(2, true));
@@ -804,7 +804,7 @@ TEST(BenchSuiteExtractorColumn,
   EXPECT_FALSE(rows.empty())
       << "the subject succeeds on the identical case, so it cannot be "
         "calling dependent_inputs under the domain partition above -- it "
-        "measures under build_nk_case's demoted, no-knowledge partition";
+        "measures under build_as_formula_case's demoted, knowledge-as-formula partition";
   EXPECT_TRUE(RowValue(rows, "dependent_inputs"));
 }
 
@@ -816,7 +816,7 @@ TEST(BenchSuiteNoKnowledgeColumn, RefusesACaseThatDeclaresOutputKnowledge) {
   ASSERT_TRUE(c.vars.output_known.empty())
       << "sanity: no shipped family populates output_known";
   c.vars.output_known.insert("o_known");
-  EXPECT_THROW(run_bench_case(c, SubjectNamed("dfa-product-nk")),
+  EXPECT_THROW(run_bench_case(c, SubjectNamed("dfa-product-as-formula")),
                std::invalid_argument);
   EXPECT_THROW(run_bench_case(c, SubjectNamed("dependent-inputs-extraction")),
                std::invalid_argument);
@@ -885,4 +885,17 @@ TEST(BenchSuiteCoGenerated, VerdictFollowsTheRealizableFlagUnderTheKnowledge) {
         RealizabilityVerdict(run_bench_case(c, SubjectNamed("dfa-product"))),
         std::optional<bool>(realizable));
   }
+}
+
+// The `-nk` subject names were renamed `-as-formula` with no alias: the old
+// names are unknown subjects, like any other.
+TEST(BenchSubjectRegistry, RetiredNkNamesAreNotRegistered) {
+  for (const char* old_name :
+       {"dfa-product-nk", "nfa-product-nk", "mtdfa-product-nk",
+        "mtnfa-product-nk", "otf-mtdfa-product-nk",
+        "otf-mtdfa-product-nk-otfsolve", "otf-mtdfa-product-nk-otfsolve-simp"})
+    EXPECT_THROW(SubjectNamed(old_name), std::runtime_error) << old_name;
+  for (const char* new_name : {"dfa-product-as-formula",
+                               "otf-mtdfa-product-as-formula-otfsolve-simp"})
+    EXPECT_NO_THROW(SubjectNamed(new_name)) << new_name;
 }

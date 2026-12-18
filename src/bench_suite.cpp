@@ -1395,18 +1395,18 @@ class OtfMtdfaProductSubject final : public BenchSubject {
 };
 
 // ---------------------------------------------------------------------------
-// The no-knowledge column (PRD "engineered-domain-families.md" D7): five
-// `<method>-nk` subjects that run the same five methods on the SAME case but
+// The knowledge-as-formula column (PRD "engineered-domain-families.md" D7): five
+// `<method>-as-formula` subjects that run the same five methods on the SAME case but
 // with the domain knowledge collapsed into the formula (psi_in -> phi) and
 // Iknown/Oknown demoted to free, so the pairing with the EK row is exactly
 // (family, params) with no new pairing convention.
 // ---------------------------------------------------------------------------
 
-// One knowledge-free instance: `goal` is psi_in -> phi for the -nk subjects
-// and phi for the prune baseline. build_nk_case yields nullopt iff `c.psi_in`
+// One bare instance: `goal` is psi_in -> phi for the -as-formula subjects
+// and phi for the prune baseline. build_as_formula_case yields nullopt iff `c.psi_in`
 // is absent --- a case without it is skipped cleanly, recording nothing (D7,
 // "Edge cases": the five landed non-T1 families are unaffected).
-struct NkCase {
+struct AsFormulaCase {
   spot::formula goal;
   VariablePartition vars;  // Iknown -> Ifree, Oknown -> Ofree
   OutputLabeledTransducer t_in;
@@ -1414,9 +1414,9 @@ struct NkCase {
 };
 
 // The knowledge-free shell of `c` around `goal`: Iknown/Oknown demoted to free
-// and both transducers trivial. Shared by the -nk subjects (goal = psi_in ->
+// and both transducers trivial. Shared by the -as-formula subjects (goal = psi_in ->
 // phi) and the prune baseline (goal = phi).
-NkCase build_knowledge_free_case(const BenchCase& c, const spot::formula& goal) {
+AsFormulaCase build_knowledge_free_case(const BenchCase& c, const spot::formula& goal) {
   // The reduction below demotes Oknown to free and swaps in a trivial T_out,
   // which discards whatever knowledge c.t_out carried. That is only sound
   // while no case declares output knowledge (psi_in speaks for Tin alone), so
@@ -1424,17 +1424,17 @@ NkCase build_knowledge_free_case(const BenchCase& c, const spot::formula& goal) 
   if (!c.vars.output_known.empty())
     throw std::invalid_argument(
         "build_knowledge_free_case: case '" + c.family +
-        "' declares output_known, which the no-knowledge reduction would "
+        "' declares output_known, which the knowledge-as-formula reduction would "
         "silently discard along with T_out");
 
   // Demote FIRST (D7): trivial_transducer only accepts a role whose produced
   // slice is empty, and it is the demotion below that empties Iknown/Oknown
   // --- building against the domain partition would throw.
-  VariablePartition nk_vars = c.vars;
-  nk_vars.input_free.insert(nk_vars.input_known.begin(), nk_vars.input_known.end());
-  nk_vars.input_known.clear();
-  nk_vars.output_free.insert(nk_vars.output_known.begin(), nk_vars.output_known.end());
-  nk_vars.output_known.clear();
+  VariablePartition as_formula_vars = c.vars;
+  as_formula_vars.input_free.insert(as_formula_vars.input_known.begin(), as_formula_vars.input_known.end());
+  as_formula_vars.input_known.clear();
+  as_formula_vars.output_free.insert(as_formula_vars.output_known.begin(), as_formula_vars.output_known.end());
+  as_formula_vars.output_known.clear();
 
   // A fresh dict: the demoted partition's turn-order requirement (every
   // Ifree var, now including what was Iknown, strictly above every
@@ -1442,82 +1442,82 @@ NkCase build_knowledge_free_case(const BenchCase& c, const spot::formula& goal) 
   // levels, and register_ap is idempotent --- reusing c.t_in's dict could not
   // repair a level a prior registration already set.
   const spot::bdd_dict_ptr dict = spot::make_bdd_dict();
-  register_turn_order_aps(nk_vars, dict);
+  register_turn_order_aps(as_formula_vars, dict);
 
-  OutputLabeledTransducer t_in = trivial_transducer(nk_vars, Role::t_in, dict);
-  OutputLabeledTransducer t_out = trivial_transducer(nk_vars, Role::t_out, dict);
+  OutputLabeledTransducer t_in = trivial_transducer(as_formula_vars, Role::t_in, dict);
+  OutputLabeledTransducer t_out = trivial_transducer(as_formula_vars, Role::t_out, dict);
 
-  return NkCase{goal, nk_vars, std::move(t_in), std::move(t_out)};
+  return AsFormulaCase{goal, as_formula_vars, std::move(t_in), std::move(t_out)};
 }
 
-std::optional<NkCase> build_nk_case(const BenchCase& c) {
+std::optional<AsFormulaCase> build_as_formula_case(const BenchCase& c) {
   if (!c.psi_in.has_value()) return std::nullopt;
   const std::string phi_str = spot::str_psl(c.phi);
   return build_knowledge_free_case(
       c, parse_or_throw("(" + *c.psi_in + ") -> (" + phi_str + ")"));
 }
 
-class DfaProductNkSubject final : public BenchSubject {
+class DfaProductAsFormulaSubject final : public BenchSubject {
  public:
-  std::string name() const override { return "dfa-product-nk"; }
+  std::string name() const override { return "dfa-product-as-formula"; }
   void run(const BenchCase& c) const override {
-    const auto nk = build_nk_case(c);
-    if (!nk) return;
+    const auto af = build_as_formula_case(c);
+    if (!af) return;
     DfaProduct method;
-    RunAndRecordVerdict(method, nk->goal, nk->vars, nk->t_in, nk->t_out);
+    RunAndRecordVerdict(method, af->goal, af->vars, af->t_in, af->t_out);
   }
 };
 
-class NfaProductNkSubject final : public BenchSubject {
+class NfaProductAsFormulaSubject final : public BenchSubject {
  public:
-  std::string name() const override { return "nfa-product-nk"; }
+  std::string name() const override { return "nfa-product-as-formula"; }
   void run(const BenchCase& c) const override {
     if (!c.psi_in.has_value()) return;
     if (!mona_available()) return;  // same MONA gate as NfaProductSubject.
-    const auto nk = build_nk_case(c);
-    if (!nk) return;
+    const auto af = build_as_formula_case(c);
+    if (!af) return;
     NfaProduct method;
-    RunAndRecordVerdict(method, nk->goal, nk->vars, nk->t_in, nk->t_out);
+    RunAndRecordVerdict(method, af->goal, af->vars, af->t_in, af->t_out);
   }
 };
 
-class MtdfaProductNkSubject final : public BenchSubject {
+class MtdfaProductAsFormulaSubject final : public BenchSubject {
  public:
-  std::string name() const override { return "mtdfa-product-nk"; }
+  std::string name() const override { return "mtdfa-product-as-formula"; }
   void run(const BenchCase& c) const override {
-    const auto nk = build_nk_case(c);
-    if (!nk) return;
+    const auto af = build_as_formula_case(c);
+    if (!af) return;
     MtdfaProduct method;
-    RunAndRecordVerdict(method, nk->goal, nk->vars, nk->t_in, nk->t_out);
+    RunAndRecordVerdict(method, af->goal, af->vars, af->t_in, af->t_out);
   }
 };
 
-class MtnfaProductNkSubject final : public BenchSubject {
+class MtnfaProductAsFormulaSubject final : public BenchSubject {
  public:
-  std::string name() const override { return "mtnfa-product-nk"; }
+  std::string name() const override { return "mtnfa-product-as-formula"; }
   void run(const BenchCase& c) const override {
     if (!c.psi_in.has_value()) return;
     if (!mona_available()) return;  // same MONA gate as MtnfaProductSubject.
-    const auto nk = build_nk_case(c);
-    if (!nk) return;
+    const auto af = build_as_formula_case(c);
+    if (!af) return;
     MtnfaProduct method;
-    RunAndRecordVerdict(method, nk->goal, nk->vars, nk->t_in, nk->t_out);
+    RunAndRecordVerdict(method, af->goal, af->vars, af->t_in, af->t_out);
   }
 };
 
-class OtfMtdfaProductNkSubject final : public BenchSubject {
+class OtfMtdfaProductAsFormulaSubject final : public BenchSubject {
  public:
-  OtfMtdfaProductNkSubject(std::string name, bool otf_solve,
+  OtfMtdfaProductAsFormulaSubject(std::string name, bool otf_solve,
                            bool simplify_formula = false)
       : name_(std::move(name)),
         otf_solve_(otf_solve),
         simplify_formula_(simplify_formula) {}
   std::string name() const override { return name_; }
   void run(const BenchCase& c) const override {
-    const auto nk = build_nk_case(c);
-    if (!nk) return;
+    const auto af = build_as_formula_case(c);
+    if (!af) return;
     OtfMtdfaProduct method(otf_solve_, simplify_formula_);
-    RunAndRecordVerdict(method, nk->goal, nk->vars, nk->t_in, nk->t_out);
+    RunAndRecordVerdict(method, af->goal, af->vars, af->t_in, af->t_out);
   }
 
  private:
@@ -1530,7 +1530,7 @@ class OtfMtdfaProductNkSubject final : public BenchSubject {
 // The prune baseline: DfaProduct on the case's own Goal with the knowledge
 // ignored (Iknown/Oknown free, trivial transducers). Its product_states over
 // the knowledge row's is the prune ratio's denominator --- the reachable
-// product the knowledge would otherwise have cut. Unlike the -nk subjects it
+// product the knowledge would otherwise have cut. Unlike the -as-formula subjects it
 // needs no psi_in, so it covers the T2 families too. It decides a different
 // (harder) game than the case, so its verdict is not the case's.
 // ---------------------------------------------------------------------------
@@ -1539,7 +1539,7 @@ class DfaProductUnprunedSubject final : public BenchSubject {
  public:
   std::string name() const override { return "dfa-product-unpruned"; }
   void run(const BenchCase& c) const override {
-    const NkCase bare = build_knowledge_free_case(c, c.phi);
+    const AsFormulaCase bare = build_knowledge_free_case(c, c.phi);
     DfaProduct method;
     RunAndRecordVerdict(method, bare.goal, bare.vars, bare.t_in, bare.t_out);
   }
@@ -1548,10 +1548,10 @@ class DfaProductUnprunedSubject final : public BenchSubject {
 // ---------------------------------------------------------------------------
 // The extractor column (PRD "engineered-domain-families.md" D9): the wall-
 // clock of deriving the domain knowledge instead of authoring it, i.e.
-// dependent_inputs on the SAME whole-monolithic-task case the -nk subjects
-// above already build (psi_in -> phi under the no-knowledge partition) --
-// reusing build_nk_case rather than re-deriving that reduction. A case
-// without psi_in skips cleanly, recording nothing (same rule as the -nk
+// dependent_inputs on the SAME whole-monolithic-task case the -as-formula subjects
+// above already build (psi_in -> phi under the knowledge-as-formula partition) --
+// reusing build_as_formula_case rather than re-deriving that reduction. A case
+// without psi_in skips cleanly, recording nothing (same rule as the -as-formula
 // subjects, B2 rule 1).
 // ---------------------------------------------------------------------------
 
@@ -1559,10 +1559,10 @@ class DependentInputsExtractionSubject final : public BenchSubject {
  public:
   std::string name() const override { return "dependent-inputs-extraction"; }
   void run(const BenchCase& c) const override {
-    const auto nk = build_nk_case(c);
-    if (!nk) return;
+    const auto af = build_as_formula_case(c);
+    if (!af) return;
     BenchTimer timer("dependent_inputs");  // D9: the extractor's own wall-clock
-    dependent_inputs(nk->goal, nk->vars, nk->t_in.dict());
+    dependent_inputs(af->goal, af->vars, af->t_in.dict());
   }
 };
 
@@ -1632,13 +1632,13 @@ const std::vector<std::unique_ptr<BenchSubject>>& bench_subjects() {
     v.push_back(std::make_unique<OtfMtdfaProductSubject>("otf-mtdfa-product", false));
     v.push_back(std::make_unique<OtfMtdfaProductSubject>("otf-mtdfa-product-otfsolve", true));
     v.push_back(std::make_unique<OtfMtdfaProductSubject>("otf-mtdfa-product-otfsolve-simp", /*otf_solve=*/true, /*simplify_formula=*/true));
-    v.push_back(std::make_unique<DfaProductNkSubject>());
-    v.push_back(std::make_unique<NfaProductNkSubject>());
-    v.push_back(std::make_unique<MtdfaProductNkSubject>());
-    v.push_back(std::make_unique<MtnfaProductNkSubject>());
-    v.push_back(std::make_unique<OtfMtdfaProductNkSubject>("otf-mtdfa-product-nk", false));
-    v.push_back(std::make_unique<OtfMtdfaProductNkSubject>("otf-mtdfa-product-nk-otfsolve", true));
-    v.push_back(std::make_unique<OtfMtdfaProductNkSubject>("otf-mtdfa-product-nk-otfsolve-simp", /*otf_solve=*/true, /*simplify_formula=*/true));
+    v.push_back(std::make_unique<DfaProductAsFormulaSubject>());
+    v.push_back(std::make_unique<NfaProductAsFormulaSubject>());
+    v.push_back(std::make_unique<MtdfaProductAsFormulaSubject>());
+    v.push_back(std::make_unique<MtnfaProductAsFormulaSubject>());
+    v.push_back(std::make_unique<OtfMtdfaProductAsFormulaSubject>("otf-mtdfa-product-as-formula", false));
+    v.push_back(std::make_unique<OtfMtdfaProductAsFormulaSubject>("otf-mtdfa-product-as-formula-otfsolve", true));
+    v.push_back(std::make_unique<OtfMtdfaProductAsFormulaSubject>("otf-mtdfa-product-as-formula-otfsolve-simp", /*otf_solve=*/true, /*simplify_formula=*/true));
     v.push_back(std::make_unique<DependentInputsExtractionSubject>());
     v.push_back(std::make_unique<DfaProductUnprunedSubject>());
     v.push_back(std::make_unique<KnowledgeSizesSubject>());
