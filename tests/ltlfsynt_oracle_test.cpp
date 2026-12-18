@@ -394,7 +394,7 @@ struct KnownInputRow {
   std::string psi_in;
   std::string phi;
   bool realizable;
-  bool load_bearing;  // if true: the bare-phi verdict must differ (a flip)
+  bool verdict_flip;  // if true: the bare-phi verdict must differ (a flip)
 };
 
 // Without this, GoogleTest's `--gtest_list_tests` (which CMake's
@@ -475,8 +475,8 @@ TEST_P(KnownInputOracleTest, MatchesLtlfsyntUnderAssumptionReduction) {
   EXPECT_EQ(IsRealizable(ek_verdict), IsRealizable(synt_verdict))
       << "phi=" << row.phi << ", psi_in=" << row.psi_in;
 
-  if (row.load_bearing) {
-    // Load-bearing guard (PRD "Behaviour" #4): the bare-phi verdict (drop
+  if (row.verdict_flip) {
+    // Verdict-flip guard (PRD "Behaviour" #4): the bare-phi verdict (drop
     // psi_in, keep k on --ins) must be the *opposite* of the reduction's
     // verdict, proving psi_in actually changed the outcome.
     const CliResult bare =
@@ -484,7 +484,7 @@ TEST_P(KnownInputOracleTest, MatchesLtlfsyntUnderAssumptionReduction) {
                      "--realizability", "-f", row.phi});
     const Verdict bare_verdict = ParseLtlfsyntVerdict(bare);
     EXPECT_NE(IsRealizable(bare_verdict), IsRealizable(synt_verdict))
-        << "load-bearing guard failed: psi_in did not change the verdict "
+        << "verdict-flip guard failed: psi_in did not change the verdict "
            "for phi="
         << row.phi;
   }
@@ -618,16 +618,16 @@ TEST(LtlfsyntOracleApNaming, EmptyKnowledgeCorpusApsMatchPartition) {
 }
 
 // ---------------------------------------------------------------------------
-// Corrected-witness load-bearing flip (docs/prd/oracle-faithfulness-guard.md
+// Corrected-witness verdict flip (docs/prd/oracle-faithfulness-guard.md
 // "Behaviour" #1, formerly the DISABLED_ "excluded class" divergence
 // witness): with the corrected delay psi_in this pairing is a normal
-// PASSING agreement (both REALIZABLE), and it is load-bearing (bare phi is
+// PASSING agreement (both REALIZABLE), and it is a verdict flip (bare phi is
 // UNREALIZABLE).  What looked like a soundness boundary of the assumption
 // reduction was a psi_in <-> transducer mis-encoding (copy-from-step-1
 // instead of delay) -- not a genuine reduction divergence.
 // ---------------------------------------------------------------------------
 
-TEST_F(LtlfsyntOracleTest, DelayCorrectedPsiInAgreesLoadBearingWithBarePhi) {
+TEST_F(LtlfsyntOracleTest, DelayCorrectedPsiInAgreesVerdictFlipWithBarePhi) {
   const std::string phi = "X[!](a -> X[!] k)";
   const ScopedTempFile part_file(kPartFileAKO);
   const ScopedTempFile transducer_file(kTinDelay);
@@ -645,8 +645,8 @@ TEST_F(LtlfsyntOracleTest, DelayCorrectedPsiInAgreesLoadBearingWithBarePhi) {
                    "--realizability", "-f", reduced});
   EXPECT_EQ(ParseLtlfsyntVerdict(synt), Verdict::kRealizable);
 
-  // Load-bearing guard (docs/prd/oracle-faithfulness-guard.md "Behaviour" #1,
-  // the "load-bearing flip"): the bare-phi verdict (drop psi_in) must be the
+  // Verdict-flip guard (docs/prd/oracle-faithfulness-guard.md "Behaviour" #1,
+  // the "verdict flip"): the bare-phi verdict (drop psi_in) must be the
   // opposite, proving psi_in actually changed the outcome.
   const CliResult bare = RunLtlfsynt({"--ins=a,k", "--outs=o",
                                        "--semantics=Mealy", "--realizability",
@@ -659,7 +659,7 @@ TEST_F(LtlfsyntOracleTest, DelayCorrectedPsiInAgreesLoadBearingWithBarePhi) {
 // ltlfsynt-oracle-known-output.md "Test oracles", Phase 1). Oknown goes on
 // --outs beside Ofree (PRD "Behaviour" #1): the reduction is a conjunction
 // phi & psi_out, never an implication -- putting x on --ins would model an
-// adversarial Oknown, a different game. The load-bearing flip direction is
+// adversarial Oknown, a different game. The verdict flip direction is
 // INVERTED relative to Tables A-C (PRD "Behaviour" #2): psi_out only removes
 // system choice, so a discriminating row is bare-R -> guarantee-U, never the
 // Tin U -> R shape. Every row below was executed live against both binaries
@@ -786,7 +786,7 @@ struct KnownOutputRow {
   std::string psi_out;
   std::string phi;
   bool realizable;
-  bool load_bearing;  // if true: the bare-phi verdict must differ (a flip)
+  bool verdict_flip;  // if true: the bare-phi verdict must differ (a flip)
 };
 
 void PrintTo(const KnownOutputRow& row, std::ostream* os) { *os << row.name; }
@@ -888,8 +888,8 @@ TEST_P(KnownOutputOracleTest, MatchesLtlfsyntUnderGuaranteeReduction) {
   EXPECT_EQ(IsRealizable(ek_verdict), IsRealizable(synt_verdict))
       << "phi=" << row.phi << ", psi_out=" << row.psi_out;
 
-  if (row.load_bearing) {
-    // Load-bearing guard (PRD "Behaviour" #3): drop psi_out, keep x on
+  if (row.verdict_flip) {
+    // Verdict-flip guard (PRD "Behaviour" #3): drop psi_out, keep x on
     // --outs; the bare verdict must be the *opposite* of the reduction's,
     // proving psi_out actually changed the outcome. psi_out=top is the
     // extremal weakening, so no weaker-but-nonzero guarantee could
@@ -899,7 +899,7 @@ TEST_P(KnownOutputOracleTest, MatchesLtlfsyntUnderGuaranteeReduction) {
                      "--realizability", "-f", row.phi});
     const Verdict bare_verdict = ParseLtlfsyntVerdict(bare);
     EXPECT_NE(IsRealizable(bare_verdict), IsRealizable(synt_verdict))
-        << "load-bearing guard failed: psi_out did not change the verdict "
+        << "verdict-flip guard failed: psi_out did not change the verdict "
            "for phi="
         << row.phi;
   }
@@ -1044,7 +1044,7 @@ TEST_F(LtlfsyntOracleTest, EmptyOfreeWithNonEmptyOknownForcesXAndStaysUnrealizab
                                        "-f", "(!x) & (G(x))"});
   EXPECT_FALSE(IsRealizable(ParseLtlfsyntVerdict(synt)));
 
-  // Load-bearing: bare phi=!x alone (drop psi_out) is trivially realizable
+  // Verdict flip: bare phi=!x alone (drop psi_out) is trivially realizable
   // (the system can just always output !x), proving G(x) carried the flip.
   const CliResult bare = RunLtlfsynt(
       {"--ins=a", "--outs=x", "--semantics=Mealy", "--realizability", "-f",
@@ -1109,7 +1109,7 @@ struct MixedRow {
   std::string psi_out;
   std::string phi;
   bool realizable;
-  bool load_bearing;  // if true: the bare-phi verdict must differ (a flip)
+  bool verdict_flip;  // if true: the bare-phi verdict must differ (a flip)
 };
 
 void PrintTo(const MixedRow& row, std::ostream* os) { *os << row.name; }
@@ -1177,8 +1177,8 @@ TEST_P(MixedOracleTest, MatchesLtlfsyntUnderComposedReduction) {
   EXPECT_EQ(IsRealizable(ek_verdict), IsRealizable(synt_verdict))
       << "phi=" << row.phi << ", psi_out=" << row.psi_out;
 
-  if (row.load_bearing) {
-    // Load-bearing guard: bare phi alone (drop BOTH psi_in and psi_out)
+  if (row.verdict_flip) {
+    // Verdict-flip guard: bare phi alone (drop BOTH psi_in and psi_out)
     // must give the opposite verdict, proving the composed guarantee
     // actually changed the outcome -- regardless of which half (assumption
     // or guarantee) is doing the work for this particular row.
@@ -1187,7 +1187,7 @@ TEST_P(MixedOracleTest, MatchesLtlfsyntUnderComposedReduction) {
                      "--realizability", "-f", row.phi});
     const Verdict bare_verdict = ParseLtlfsyntVerdict(bare);
     EXPECT_NE(IsRealizable(bare_verdict), IsRealizable(synt_verdict))
-        << "load-bearing guard failed: the composed reduction did not "
+        << "verdict-flip guard failed: the composed reduction did not "
            "change the verdict for phi="
         << row.phi;
   }
@@ -1581,7 +1581,7 @@ constexpr char kPhiO5[] = "X[!] 1";
 constexpr char kPsiInO5[] = "(k <-> a) & !(X[!] 1)";
 
 TEST_F(LtlfsyntOracleTest, PartialTinDivergesFromLtlfsyntUnderXBangTtWitness) {
-  // Precondition, load-bearing (PRD O5 / Stop-list 2): if the guard fails,
+  // Precondition, required (PRD O5 / Stop-list 2): if the guard fails,
   // the witness is a psi_in mis-encoding, not a soundness boundary -- the
   // exact 2026-07-05 delay-fixture trap.  Fatal: nothing below is meaningful
   // if this does not hold.
@@ -2453,7 +2453,7 @@ RunCorpusStats run_corpus(const CorpusConfig& base, PerCase&& per_case) {
        ++level) {
     CorpusConfig cfg = ladder(base, level);
     cfg.seed = seed_rng();
-    spot::srand(cfg.seed);  // Load-bearing: see comment above.
+    spot::srand(cfg.seed);  // Required: see comment above.
     std::mt19937 rng(cfg.seed);
     stats.levels_reached = level + 1;
     for (std::size_t i = 0; i < cfg.case_count; ++i) {
@@ -3128,7 +3128,7 @@ std::string DumpToutForReplay(const OutputLabeledTransducer& t_out,
 // the standing "every ...Product controller verifies" invariant
 // (docs/prd/controller-verifier.md), now exercised on generated phi AND
 // generated Tin, for all three methods independently.  The (b) vs (c) pair is
-// the load-bearing one for otf-mtdfa-product ("same solver, same substrate,
+// the essential one for otf-mtdfa-product ("same solver, same substrate,
 // same interning rule, so a disagreement isolates laziness", PRD "Goal"):
 // checked directly (not just transitively through (a)) so a message names it
 // specifically.  Unrealizable cases assert nothing further for that method --
@@ -3459,7 +3459,7 @@ std::string JoinCsv(const std::set<std::string>& names,
 // whose width |I union O| <= 3 (PRD "Partition generation" "Differential
 // width cap"), ltlf-ek-synth and `ltlfsynt --semantics=Mealy` must agree on
 // the bare-phi REALIZABLE/UNREALIZABLE verdict -- no assumption reduction, so
-// no load-bearing guard (that concept only applies when psi_in != top).
+// no verdict-flip guard (that concept only applies when psi_in != top).
 // Random Tin is never fed here: this body only reads phi/partition off the
 // generated case, matching the PRD's "differential body needs only phi +
 // partition". Gated on ltlfsynt via LtlfsyntOracleTest (GTEST_SKIPs cleanly
@@ -3718,22 +3718,22 @@ const std::vector<std::string> kKnownKnowledgeMethods = {
 };
 
 // Bars from #29's split decision for the default 256-case corpus, which
-// reaches 12-14 load-bearing cases with none skipped: a generator change
+// reaches 12-14 verdict-flip cases with none skipped: a generator change
 // that makes most psi_in vacuous, or a corpus that mostly times out, must
 // fail rather than pass quietly.
-constexpr std::size_t kCoGenLoadBearingFloor = 10;
+constexpr std::size_t kCoGenVerdictFlipFloor = 10;
 constexpr std::size_t kCoGenSkippedCeiling = 8;
 
 // Known-knowledge differential: ltlf-ek-synth under the co-generated T_in
 // against ltlfsynt on `psi_in -> phi`.  Covers the wrongly-unrealizable
-// direction the metamorphic round-trip cannot see.  A case is load-bearing
+// direction the metamorphic round-trip cannot see.  A case is a verdict flip
 // when dropping psi_in flips the ltlfsynt verdict, i.e. the knowledge
 // changed the outcome; the corpus must contain some, else the differential
 // would pass vacuously.
 TEST_F(LtlfsyntOracleTest, CoGeneratedKnownKnowledgeDifferential) {
   const CorpusConfig base = corpus_config_from_env();
   const std::vector<CoGeneratedCase> corpus = BuildCoGeneratedCorpus(base);
-  std::size_t load_bearing = 0, skipped = 0;
+  std::size_t verdict_flips = 0, skipped = 0;
   for (std::size_t i = 0; i < corpus.size(); ++i) {
     const CoGeneratedCase& c = corpus[i];
     const VariablePartition& part = c.pair.partition;
@@ -3789,13 +3789,13 @@ TEST_F(LtlfsyntOracleTest, CoGeneratedKnownKnowledgeDifferential) {
           << method << ": co-generated known-knowledge differential "
                        "disagreement";
     if (IsRealizable(ParseLtlfsyntVerdict(bare)) != synt_realizable)
-      ++load_bearing;
+      ++verdict_flips;
   }
-  RecordProperty("load_bearing", static_cast<int>(load_bearing));
+  RecordProperty("verdict_flips", static_cast<int>(verdict_flips));
   RecordProperty("differential_skipped", static_cast<int>(skipped));
   if (corpus.size() >= kCorpusCaseCount) {
-    EXPECT_GE(load_bearing, kCoGenLoadBearingFloor)
-        << "too few load-bearing co-generated cases: the differential is "
+    EXPECT_GE(verdict_flips, kCoGenVerdictFlipFloor)
+        << "too few verdict-flip co-generated cases: the differential is "
            "close to vacuous";
     EXPECT_LE(skipped, kCoGenSkippedCeiling)
         << "too many co-generated cases timed out: the differential is "
