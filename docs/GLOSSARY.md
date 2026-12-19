@@ -169,7 +169,10 @@ the existing term or update this file via `/glossary` — do not let drift happe
   matched edge guard), $\delta_C$ off the edge destinations — the same "delta via
   edges, output derived" idiom `OutputLabeledTransducer` uses. Lets the controller
   be consumed uniformly wherever a `Transducer` is expected (e.g. the *Controller
-  verifier* product).
+  verifier* product). $\lambda_C$ may be a relation: a strategy edge that leaves
+  $\Ofree$ variables open is a don't-care, and one free-input valuation then has
+  several agreeing letters. The verifier treats each as an environment move and
+  requires every completion to win; nothing fills the don't-cares in.
 - **C++:** `controller_as_transducer(controller, vars)` → `OutputLabeledTransducer`.
 - **Do not call it:** to_transducer, as_transducer (bare), wrap, lift.
 

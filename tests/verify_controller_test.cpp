@@ -144,6 +144,137 @@ TEST(VerifyController, PartialControllerDeadEndsOnUndefinedLambda) {
       << "one step (into state 1) before the dead-end on the next Ifree";
 }
 
+// A T_C that leaves the free output `o` open (a don't-care) at state 0 has two
+// agreeing letters per free-input valuation.  Every one of them is an
+// environment move: the controller is SAFE only if all completions win.
+// Under `F !o`, state 1 (reached on !o) wins; state 2 (reached on o) is a sink
+// that commits o forever, unless `losing_branch_wins` makes it commit !o.  The
+// losing letter is the higher-indexed of the two agreeing letters, so a check
+// that looks at a single agreeing letter per free-input valuation is not
+// enough to catch it.
+OutputLabeledTransducer DontCareTc(const spot::bdd_dict_ptr& dict,
+                                   bool losing_branch_wins) {
+  auto probe = spot::make_twa_graph(dict);
+  const bdd ov = bdd_ithvar(probe->register_ap("o"));
+  const bdd iv = bdd_ithvar(probe->register_ap("i"));
+  auto g = spot::make_twa_graph(dict);
+  g->new_states(3);
+  g->set_init_state(0);
+  g->new_edge(0, 1, !ov);  // o := false -> state 1.
+  g->new_edge(0, 2, ov);   // o := true  -> state 2.
+  g->new_edge(1, 1, bddtrue);
+  g->new_edge(2, 2, bddtrue);
+  // State 0's lambda is a relation: o is left open.
+  const std::vector<bdd> lambda = {bddtrue, !ov, losing_branch_wins ? !ov : ov};
+  return OutputLabeledTransducer(g, lambda, /*sigma0=*/iv, /*sigma1=*/ov);
+}
+
+TEST(VerifyController, DontCareWithOneLosingCompletionIsUnsafe) {
+  auto dict = spot::make_bdd_dict();
+  auto vars = IoFreeVars();
+  auto t_in = trivial_transducer(vars, Role::t_in, dict);
+  auto t_out = trivial_transducer(vars, Role::t_out, dict);
+  const auto t_c = DontCareTc(dict, /*losing_branch_wins=*/false);
+
+  const VerifyResult r = verify_controller(Phi("F !o"), vars, t_in, t_out, t_c);
+  EXPECT_FALSE(r.ok);
+  ASSERT_TRUE(r.counterexample.has_value());
+  // The witness takes the losing letter: its first letter has o true.
+  ASSERT_FALSE(r.counterexample->prefix.empty());
+  auto probe = spot::make_twa_graph(dict);
+  const bdd ov = bdd_ithvar(probe->register_ap("o"));
+  EXPECT_EQ(r.counterexample->prefix.front() & !ov, bddfalse);
+}
+
+// The witness is deterministic: among the agreeing letters into Bad, the
+// lowest-indexed one is taken.  State 0 leaves o and p open, so each
+// free-input valuation has four agreeing letters; only o&p wins, so three
+// losing letters compete and the first witness letter must be the lowest.
+TEST(VerifyController, WitnessTakesLowestIndexedLosingLetter) {
+  auto dict = spot::make_bdd_dict();
+  const auto vars =
+      VariablePartition::split({"i"}, {"o", "p"}, /*governed=*/{});
+  auto t_in = trivial_transducer(vars, Role::t_in, dict);
+  auto t_out = trivial_transducer(vars, Role::t_out, dict);
+  auto probe = spot::make_twa_graph(dict);
+  const bdd iv = bdd_ithvar(probe->register_ap("i"));
+  const bdd ov = bdd_ithvar(probe->register_ap("o"));
+  const bdd pv = bdd_ithvar(probe->register_ap("p"));
+
+  auto g = spot::make_twa_graph(dict);
+  g->new_states(3);
+  g->set_init_state(0);
+  g->new_edge(0, 1, ov & pv);
+  g->new_edge(0, 2, !(ov & pv));
+  g->new_edge(1, 1, bddtrue);
+  g->new_edge(2, 2, bddtrue);
+  const std::vector<bdd> lambda = {bddtrue, ov & pv, !ov & !pv};
+  OutputLabeledTransducer t_c(g, lambda, /*sigma0=*/iv, /*sigma1=*/ov & pv);
+
+  const VerifyResult r =
+      verify_controller(Phi("F (o & p)"), vars, t_in, t_out, t_c);
+  EXPECT_FALSE(r.ok);
+  ASSERT_TRUE(r.counterexample.has_value());
+  ASSERT_FALSE(r.counterexample->prefix.empty());
+  // Letter index 0 (every variable false) is the lowest-indexed losing letter.
+  EXPECT_EQ(r.counterexample->prefix.front(), !iv & !ov & !pv);
+}
+
+TEST(VerifyController, DontCareWithEveryCompletionWinningIsSafe) {
+  auto dict = spot::make_bdd_dict();
+  auto vars = IoFreeVars();
+  auto t_in = trivial_transducer(vars, Role::t_in, dict);
+  auto t_out = trivial_transducer(vars, Role::t_out, dict);
+  const auto t_c = DontCareTc(dict, /*losing_branch_wins=*/true);
+
+  EXPECT_TRUE(verify_controller(Phi("F !o"), vars, t_in, t_out, t_c).ok);
+}
+
+// T_in and T_out must be functional: the verifier asks "does this one
+// controller win", and a relational knowledge transducer would need a quantifier
+// over its completions.  A non-functional lambda on either role is rejected up
+// front, naming the role.  T_C is not checked.
+class RelationalKnowledge : public ::testing::TestWithParam<Role> {};
+
+TEST_P(RelationalKnowledge, VerifyControllerThrowsNamingTheRole) {
+  const Role role = GetParam();
+  auto dict = spot::make_bdd_dict();
+  VariablePartition vars;
+  vars.input_free = {"i"};
+  vars.input_known = {"k"};
+  vars.output_free = {"o"};
+  vars.output_known = {"p"};
+  auto probe = spot::make_twa_graph(dict);
+  auto cube_of = [&](const std::set<std::string>& names) {
+    bdd c = bddtrue;
+    for (const auto& n : names) c &= bdd_ithvar(probe->register_ap(n));
+    return c;
+  };
+  auto build = [&](Role r, bool relational) {
+    const ltlf_ek::SigmaSlices sl = ltlf_ek::sigma_slices(vars, r);
+    auto g = spot::make_twa_graph(dict);
+    g->new_states(1);
+    g->set_init_state(0);
+    g->new_edge(0, 0, bddtrue);
+    // Functional: commit every known variable true.  Relational: leave open.
+    return OutputLabeledTransducer(g, {relational ? bdd(bddtrue) : cube_of(sl.sigma1)},
+                                   cube_of(sl.sigma0), cube_of(sl.sigma1));
+  };
+  const auto t_in = build(Role::t_in, role == Role::t_in);
+  const auto t_out = build(Role::t_out, role == Role::t_out);
+  const auto t_c = build(Role::t_c, /*relational=*/true);  // not checked.
+  const std::string name = role == Role::t_in ? "T_in" : "T_out";
+  try {
+    verify_controller(Phi("F o"), vars, t_in, t_out, t_c);
+    FAIL() << "expected std::invalid_argument";
+  } catch (const std::invalid_argument& e) {
+    EXPECT_NE(std::string(e.what()).find(name), std::string::npos) << e.what();
+  }
+}
+
+INSTANTIATE_TEST_SUITE_P(Roles, RelationalKnowledge,
+                         ::testing::Values(Role::t_in, Role::t_out));
+
 // ---------------------------------------------------------------------------
 // Oracle #4: reachability-vs-inclusion discriminator --- X[!] o forces a
 // non-accepting length-1 prefix (strong next is unsatisfiable at length 1),
