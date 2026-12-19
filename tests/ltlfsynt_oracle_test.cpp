@@ -783,6 +783,16 @@ constexpr char kPsiOutDelayCorrected[] =
 constexpr char kPsiOutDelayOverStrong[] =
     "(!x) & G(a -> X[!] x) & G(!a -> X[!] !x)";
 
+// Product back-ends every known-knowledge row drives: the hand-written
+// known-output and mixed tables and the co-generated differential, as in
+// GeneratedCorpusDifferential (nfa and mtnfa only where mona is available).
+const std::vector<std::string> kKnownKnowledgeMethods = {
+    "--dfa-product", "--mtdfa-product", "--otf-mtdfa-product",
+#ifdef MONA_FOUND
+    "--nfa-product", "--mtnfa-product",
+#endif
+};
+
 struct KnownOutputRow {
   std::string name;  // gtest-safe identifier suffix
   const char* tout_file;
@@ -3764,15 +3774,6 @@ TEST(CoGeneratedCorpus, SameSeedYieldsSamePairs) {
     EXPECT_EQ(a[i].pair.psi_in, b[i].pair.psi_in);
   }
 }
-
-// Product back-ends the known-knowledge differential drives, as in
-// GeneratedCorpusDifferential (nfa only where mona is available).
-const std::vector<std::string> kKnownKnowledgeMethods = {
-    "--dfa-product", "--mtdfa-product", "--otf-mtdfa-product",
-#ifdef MONA_FOUND
-    "--nfa-product",
-#endif
-};
 
 // Bars from #29's split decision for the default 256-case corpus, which
 // reaches 12-14 verdict-flip cases with none skipped: a generator change
