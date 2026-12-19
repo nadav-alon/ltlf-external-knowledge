@@ -260,16 +260,44 @@ def prune_ratio(sweep):
     return _plot(rows, "roots")
 
 
-def speedup(sweep):
-    """fig:speedup: ltlfsynt full synthesis over the knowledge subject, per family.
+SPEEDUP_FLOOR_MS = 100.0
 
-    A point is plotted only where every cell of the family at that N finished on both sides, so no
-    point is a median over a subset; an N with a timed-out or failed cell has no point.
+
+def speedup(sweep):
+    """fig:speedup: ltlfsynt over the knowledge subject, per family, over every N it ran.
+
+    The ratio is of median stage sums: ltlfsynt's summed `--verbose` stages over the knowledge
+    subject's stage sum. The error bar is that ratio at the knowledge side's max and min over the
+    repetitions; ltlfsynt's stage sum is recorded as a median only, so it adds no spread.
+    A point is drawn only where every cell of the family at that N finished on both sides and the
+    faster side's median is at least SPEEDUP_FLOOR_MS.
     """
-    rows = sweep_report.build_rows(sweep, SIMP)
-    complete = {g: {n: dict(r, speedup_med=r["speedup_med"] if r["both"] == r["total"] else None)
-                    for n, r in by_n.items()} for g, by_n in rows.items()}
-    return _plot(complete, "speedup_med")
+    ek = defaultdict(list)
+    for (fam, n, real, subject), rng in stage_sums(sweep["timings"]).items():
+        if subject == SIMP:
+            ek[(family_group(fam), n)].append(((fam, n, real), rng))
+    cells = defaultdict(int)
+    for fam, n, real in {(r["family"], r["n"], r["realizable"]) for r in sweep["timings"]
+                         if r["subject"] == SIMP}:
+        cells[(family_group(fam), n)] += 1
+    lt = {(r["family"], r["n"], r["realizable"]): r["ltlfsynt_internal_ns"] / 1e6
+          for r in sweep["ltlfsynt"] if r["status"] == "ok" and r.get("ltlfsynt_internal_ns")}
+    lines = []
+    for g in sorted({g for g, _ in ek}):
+        points = []
+        for (grp, n), found in sorted(ek.items()):
+            if grp != g or len(found) < cells[(g, n)] or any(key not in lt for key, _ in found):
+                continue
+            lo, med, hi = _pool(rng for _, rng in found)
+            lt_med = statistics.median(lt[key] for key, _ in found)
+            if min(lt_med, med) < SPEEDUP_FLOOR_MS:
+                continue
+            ratio = lt_med / med
+            points.append(f"({n},{ratio:.4g}) += (0,{lt_med / lo - ratio:.4g}) -= (0,{ratio - lt_med / hi:.4g})")
+        if points:
+            lines.append("\\addplot+[error bars/.cd, y dir=both, y explicit] coordinates {"
+                         + " ".join(points) + "};\n\\addlegendentry{" + g + "}")
+    return "\n".join(lines) + "\n"
 
 
 def render(sweep):
