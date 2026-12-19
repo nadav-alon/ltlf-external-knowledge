@@ -16,7 +16,7 @@ Each method needs an automaton for $\varphi$, and they obtain it in three ways, 
 \item \textbf{Method~3.1} uses Spot's formula progression directly, computing one MTBDD row per formula and never building a full DFA.
 \end{itemize}
 Methods~2 and~3.1 share the same Spot translation, since \texttt{ltlf\_to\_mtdfa} is formula progression explored to completion.
-Their goal states therefore coincide, and Method~3.1 differs from Method~2 only in what it builds.
+Method~2's states are the progressed formulas that Method~3.1 visits, up to Spot merging states with identical rows, and Method~3.1 differs from Method~2 only in what it builds.
 Method~1 is the only method that goes through MONA, and it does so in both the explicit and the symbolic representation.
 
 \subsection{Method 1: NFA Product}\label{sec:nfa}
@@ -169,7 +169,7 @@ Hence no symbolic route enumerates letters.
 \centering
 \small
 \caption{Methods at a glance.}\label{tab:methods}
-\begin{tabular}{lp{3.2cm}p{3cm}lp{4cm}}
+\begin{tabular}{lp{2.6cm}p{2.5cm}lp{3.6cm}}
 \toprule
 Method & Translator & Goal automaton & Representation(s) & Worst-case arena size \\
 \midrule
