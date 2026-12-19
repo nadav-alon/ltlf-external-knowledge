@@ -880,15 +880,19 @@ TEST_P(KnownOutputOracleTest, MatchesLtlfsyntUnderGuaranteeReduction) {
   const ScopedTempFile part_file(kPartFileAOX);
   const ScopedTempFile transducer_file(row.tout_file);
 
-  const CliResult ek =
-      RunEkSynth({"--dfa-product", "--formula=" + row.phi, "--part-file",
-                  part_file.path(), "--known-output-transducer",
-                  transducer_file.path(), "--realizable"});
-  const Verdict ek_verdict = ParseEkSynthVerdict(ek);
-  EXPECT_EQ(IsRealizable(ek_verdict), row.realizable)
-      << "ltlf-ek-synth verdict for phi=" << row.phi
-      << " does not match the PRD corpus "
-         "(docs/prd/ltlfsynt-oracle-known-output.md)";
+  std::vector<std::pair<std::string, Verdict>> ek_verdicts;
+  for (const std::string& method : kKnownKnowledgeMethods) {
+    const CliResult ek =
+        RunEkSynth({method, "--formula=" + row.phi, "--part-file",
+                    part_file.path(), "--known-output-transducer",
+                    transducer_file.path(), "--realizable"});
+    const Verdict ek_verdict = ParseEkSynthVerdict(ek);
+    EXPECT_EQ(IsRealizable(ek_verdict), row.realizable)
+        << method << ": ltlf-ek-synth verdict for phi=" << row.phi
+        << " does not match the PRD corpus "
+           "(docs/prd/ltlfsynt-oracle-known-output.md)";
+    ek_verdicts.emplace_back(method, ek_verdict);
+  }
 
   const std::string reduced = "(" + row.phi + ") & (" + row.psi_out + ")";
   const CliResult synt =
@@ -898,8 +902,9 @@ TEST_P(KnownOutputOracleTest, MatchesLtlfsyntUnderGuaranteeReduction) {
 
   // The oracle itself: ltlf-ek-synth (known-output problem) and ltlfsynt
   // (phi & psi_out reduction) must agree on realizability.
-  EXPECT_EQ(IsRealizable(ek_verdict), IsRealizable(synt_verdict))
-      << "phi=" << row.phi << ", psi_out=" << row.psi_out;
+  for (const auto& [method, ek_verdict] : ek_verdicts)
+    EXPECT_EQ(IsRealizable(ek_verdict), IsRealizable(synt_verdict))
+        << method << ": phi=" << row.phi << ", psi_out=" << row.psi_out;
 
   if (row.verdict_flip) {
     // Verdict-flip guard (see PRD "Behaviour" #3): drop psi_out, keep x on
