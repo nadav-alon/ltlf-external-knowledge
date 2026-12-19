@@ -114,10 +114,12 @@ def rq2(sweep):
     A column reads `t/o`, `mem` or `fail` (the worst, `fail` > `mem` > `t/o`) when any of the
     family's cells did not finish on that side, never a median over the cells that did. With the
     no-knowledge side timed out the speed-up becomes the lower bound sweep_pairs counts at timeout
-    over the knowledge median; with the knowledge side unfinished it is `n/a`. A no-knowledge cell
+    over the knowledge median; with the knowledge side unfinished it is `n/a`. Where every cell
+    finished, the speed-up is the ratio of the two printed medians, so a row recomputes from itself. A no-knowledge cell
     that ran out of memory or crashed gives neither a speed-up nor a bound; `excluded` counts them.
     """
     largest = _largest_n(sweep, lambda family: family)
+    timeout_ms = sweep["provenance"]["timeout_seconds"] * 1e3
     pairs = sweep_pairs.build_rows(sweep, SIMP, SIMP_NK, arms=True)
     ltlfsynt_ms = _ltlfsynt_ns(sweep, group=lambda family: family)
     sums = defaultdict(list)
@@ -140,8 +142,9 @@ def rq2(sweep):
             full = internal = "t/o"
         else:
             full, internal = _fmt_range(_pool(lt_full[(g, n)])), _fmt_ms(internal)
-        knowledge = _fmt_range(_pool(sums[(g, n, SIMP)]))
-        no_knowledge = _fmt_range(_pool(sums[(g, n, SIMP_NK)]))
+        k_pool, nk_pool = _pool(sums[(g, n, SIMP)]), _pool(sums[(g, n, SIMP_NK)])
+        knowledge = _fmt_range(k_pool)
+        no_knowledge = _fmt_range(nk_pool)
         if p["ek_finished"] < p["cells"]:
             knowledge = p["ek_marker"] or "n/a"
             speedup = "n/a"
@@ -153,8 +156,12 @@ def rq2(sweep):
             no_knowledge = p["formula_marker"]
             speedup = _fmt_speedup(p["bound"], bound=True) if p["bound"] is not None \
                 else _fmt_speedup(p["speedup"])
+            if p["unfinished"] == p["cells"]:
+                # Every cell timed out: the bound is the timeout over the knowledge median printed.
+                speedup = _fmt_speedup(timeout_ms / k_pool[1], bound=True)
         else:
-            speedup = _fmt_speedup(p["speedup"])
+            # Every cell finished on both sides: the ratio of the two medians the cells print.
+            speedup = _fmt_speedup(nk_pool[1] / k_pool[1]) if nk_pool else _fmt_speedup(p["speedup"])
         rows.append([g, f"{n}", knowledge, no_knowledge, speedup, str(p["failed"]), full, internal])
     head = ["family", "$N$", "knowledge (ms)", "no knowledge (ms)", "knowledge speed-up",
             "excluded", "\\tool{ltlfsynt} (ms)", "\\tool{ltlfsynt} stages (ms)"]
