@@ -5,19 +5,22 @@
 
 Every instance of DIR (tests/data/hard-instances: NAME.ltlf, NAME.part, and NAME.tout where a
 hand-written compact Tout exists: every mux and shift; at a mux size that is not a power of 2 the
-Tout sets `out` false for select values >= n, where the formula leaves it free: see hard_instances.py) is run under four arms, each a cell of the JSON:
+Tout sets `out` false for select values >= n, where the formula leaves it free: see
+hard_instances.py) is run under four arms, each a cell of the JSON:
 
   nk           ltlf-ek-synth, no knowledge (the instance's own part file)
   ltlfsynt     Spot's ltlfsynt, full synthesis (the controller is built, then discarded), same formula
   ek-extracted ltlf-ek-deps --direction out emits the part file and the Tout, then ltlf-ek-synth
                reads them; extract_s is the deps stage, synth_s the synthesis, wall_s their sum
-  ek-handwritten ltlf-ek-synth with the hand-written Tout and every output known
+  ek-handwritten
+               ltlf-ek-synth with the hand-written Tout and every output known
   ek-extracted-projected, ek-handwritten-projected
                the same two, with --project-dependent-outputs (experimental; a negative result: no
                >=2x speedup over both NK and ltlfsynt on the hard families, see
                docs/runs/2026-11-14-full-hard-race.md): the known outputs leave the controller's
-               choice. A projected cell that finishes REALIZABLE is run again, once per cell (on the first repetition that finishes REALIZABLE), with
-               --model-check, which verifies its controller against the formula (verify_s). An
+               choice. A projected cell that finishes REALIZABLE is run again, once per cell (on the first
+               repetition that finishes REALIZABLE), with --model-check, which verifies its
+               controller against the formula (verify_s). An
                unsafe controller makes the cell an error; an unverifiable one (the verifier ran out
                of time or memory, or exited otherwise than SAFE or UNSAFE; recorded in verify_limit)
                leaves the cell ok but its instance unchecked unless a baseline verdict agrees. A projected
@@ -336,7 +339,7 @@ def bar(cells, timeout, mismatches, failures, unstable=()):
 
 
 def projected_failures(cells):
-    """Fixed-arm cells that errored: an unsafe controller, or a Tout whose lambda leaves a known output free."""
+    """Projected-arm cells that errored: an unsafe controller, or a Tout whose lambda leaves a known output free."""
     return [c["instance"] + ":" + c["arm"] for c in cells if c["arm"].endswith("-projected") and c["status"] == "error"]
 
 

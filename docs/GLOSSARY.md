@@ -1534,6 +1534,7 @@ states](#minimized-product-states), the *minimized nk-product ratio*.
 - **Do not call it:** reduced states, DFA size, product size.
 
 ### Hard-race output-dependency arm ids
+- **`main.tex`:** none (implementation-only: a benchmark arm label).
 - **Definition:** the four `scripts/hard_race.py` arms that race the output-dependency
   $T_{out}$, named by where $T_{out}$ comes from (extracted by `ltlf-ek-deps`, or
   hand-written) and `-projected` when the dependent outputs leave the controller's choice
@@ -1542,9 +1543,10 @@ states](#minimized-product-states), the *minimized nk-product ratio*.
   - `ek-handwritten` — hand-written $T_{out}$, dependent outputs in the game.
   - `ek-extracted-projected` — extracted $T_{out}$, dependent outputs projected.
   - `ek-handwritten-projected` — hand-written $T_{out}$, dependent outputs projected.
-- **C++:** none (`ARMS` in `scripts/hard_race.py`).
+- **C++:** none (`ARMS` in `scripts/hard_race.py`; the report fields `projected_failures`
+  and `projected_unfinished`).
 - **Do not call it:** `ek-derived`, `ek-compact`, `ek-derived-fixed`, `ek-compact-fixed`,
-  "fixed arm", `fixed_failures`. `docs/runs/2026-11-14-*` keep the old ids (history).
+  "fixed arm", `fixed_failures`, `fixed_unfinished`. `docs/runs/2026-11-14-*` keep the old ids (history).
 
 ## Testing & oracles
 
