@@ -1533,6 +1533,19 @@ states](#minimized-product-states), the *minimized nk-product ratio*.
   `product_states_min`.
 - **Do not call it:** reduced states, DFA size, product size.
 
+### Hard-race output-dependency arm ids
+- **Definition:** the four `scripts/hard_race.py` arms that race the output-dependency
+  $T_{out}$, named by where $T_{out}$ comes from (extracted by `ltlf-ek-deps`, or
+  hand-written) and `-projected` when the dependent outputs leave the controller's choice
+  (`--project-dependent-outputs`) instead of staying in the game.
+  - `ek-extracted` — $T_{out}$ extracted by `ltlf-ek-deps`, dependent outputs in the game.
+  - `ek-handwritten` — hand-written $T_{out}$, dependent outputs in the game.
+  - `ek-extracted-projected` — extracted $T_{out}$, dependent outputs projected.
+  - `ek-handwritten-projected` — hand-written $T_{out}$, dependent outputs projected.
+- **C++:** none (`ARMS` in `scripts/hard_race.py`).
+- **Do not call it:** `ek-derived`, `ek-compact`, `ek-derived-fixed`, `ek-compact-fixed`,
+  "fixed arm", `fixed_failures`. `docs/runs/2026-11-14-*` keep the old ids (history).
+
 ## Testing & oracles
 
 ### ltlfsynt reductions
