@@ -24,7 +24,14 @@ class Rq2(unittest.TestCase):
             timings=[timing("zeta", 2, True, K, 2e6, 2e6), timing("zeta", 2, True, NK, 8e6, 8e6)],
             ltlfsynt=[lt_row("zeta", 2, True, 20e6, 5e6)])
         row = [l for l in spt.rq2(s).splitlines() if l.startswith("zeta ")][0]
-        self.assertEqual(row, "zeta & 2 & 2.00 & 8.00 & 4.00$\\times$ & 0 & 20.00 & 5.00 \\\\")
+        self.assertEqual(row, "zeta & 2 & 2.00 (2.00--2.00) & 8.00 (8.00--8.00) & 4.00$\\times$ & 0 & 20.00 (20.00--20.00) & 5.00 \\\\")
+
+    def test_rq2_sides_carry_the_min_and_max_of_the_stage_sum_over_the_repetitions(self):
+        k = timing("zeta", 2, True, K, 1e6, 2e6)
+        k["repetition_ns"], k["max_ns"] = [1e6, 2e6, 4e6], 4e6
+        s = hpc_sweep(timings=[k, timing("zeta", 2, True, NK, 8e6, 8e6)])
+        row = [l for l in spt.rq2(s).splitlines() if l.startswith("zeta ")][0].split(" & ")
+        self.assertEqual(row[2:5], ["2.00 (1.00--4.00)", "8.00 (8.00--8.00)", "4.00$\\times$"])
 
     def test_rq2_shows_the_min_and_max_of_ltlfsynts_stage_sums_beside_their_median(self):
         s = hpc_sweep(
@@ -67,7 +74,7 @@ class Rq2(unittest.TestCase):
                                 dict(lt_row("zeta", 2, False, 0, 0), status="timeout")])
         s["provenance"]["timeout_seconds"] = 1
         row = [l for l in spt.rq2(s).splitlines() if l.startswith("zeta ")][0]
-        self.assertEqual(row.split(" & ")[2:], ["1.00", "t/o", "$\\ge$ 501.00$\\times$", "0", "t/o", "t/o \\\\"])
+        self.assertEqual(row.split(" & ")[2:], ["1.00 (1.00--1.00)", "t/o", "$\\ge$ 501.00$\\times$", "0", "t/o", "t/o \\\\"])
 
     def test_rq2_reads_no_knowledge_t_o_only_when_it_timed_out_where_the_knowledge_side_is_partial(self):
         def row(nk_true):
@@ -84,8 +91,8 @@ class Rq2(unittest.TestCase):
                                    timing("zeta", 2, True, NK, 4e6, 4e6),
                                    timing("zeta", 2, False, NK, 0, None, stage=stage)])
             return [l for l in spt.rq2(s).splitlines() if l.startswith("zeta ")][0].split(" & ")[2:6]
-        self.assertEqual(row("FAILED_mem"), ["1.00", "mem", "4.00$\\times$", "1"])
-        self.assertEqual(row("FAILED_exit_1"), ["1.00", "fail", "4.00$\\times$", "1"])
+        self.assertEqual(row("FAILED_mem"), ["1.00 (1.00--1.00)", "mem", "4.00$\\times$", "1"])
+        self.assertEqual(row("FAILED_exit_1"), ["1.00 (1.00--1.00)", "fail", "4.00$\\times$", "1"])
 
     def test_rq2_shows_the_worst_marker_and_a_bound_over_the_timed_out_cells_only(self):
         s = hpc_sweep(timings=[timing("zeta", 2, True, K, 1e6, 1e6), timing("zeta", 2, False, K, 1e6, 1e6),
