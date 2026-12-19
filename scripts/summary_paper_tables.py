@@ -54,17 +54,21 @@ def _tabular(head, rows):
 
 
 def _ltlfsynt_ns(sweep, group=family_group):
-    """(group, n) -> (median full-synthesis ms, median internal-stage ms) over its ok cells."""
-    acc = defaultdict(lambda: ([], []))
+    """(group, n) -> (median full-synthesis ms, median internal-stage ms, (min, max) internal-stage ms).
+
+    The median is over the group's ok cells; the range is over every finished repetition of those
+    cells, or None when no cell recorded its repetitions."""
+    acc = defaultdict(lambda: ([], [], []))
     for r in sweep["ltlfsynt"]:
         if r["status"] != "ok":
             continue
-        full, internal = acc[(group(r["family"]), r["n"])]
+        full, internal, reps = acc[(group(r["family"]), r["n"])]
         if r.get("ltlfsynt_median_ns") is not None:
             full.append(r["ltlfsynt_median_ns"] / 1e6)
         if r.get("ltlfsynt_internal_ns") is not None:
             internal.append(r["ltlfsynt_internal_ns"] / 1e6)
-    return {k: (_med(f), _med(i)) for k, (f, i) in acc.items()}
+            reps.extend(ns / 1e6 for ns in r.get("ltlfsynt_internal_repetition_ns") or [])
+    return {k: (_med(f), _med(i), (min(p), max(p)) if p else None) for k, (f, i, p) in acc.items()}
 
 
 def _largest_n(sweep, group):
@@ -96,11 +100,13 @@ def rq2(sweep):
         p = pairs.get((g, n))
         if p is None:
             continue
-        full, internal = ltlfsynt_ms.get((g, n), (None, None))
+        full, internal, spread = ltlfsynt_ms.get((g, n), (None, None, None))
         if (g, n) in lt_timed_out:
             full = internal = "t/o"
         else:
             full, internal = _fmt_ms(full), _fmt_ms(internal)
+            if spread is not None:
+                internal += f" ({spread[0]:.2f}--{spread[1]:.2f})"
         knowledge = _fmt_ms(p["ek_ms"])
         no_knowledge = _fmt_ms(p["formula_ms"])
         if p["ek_finished"] < p["cells"]:

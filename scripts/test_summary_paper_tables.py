@@ -26,6 +26,13 @@ class Rq2(unittest.TestCase):
         row = [l for l in spt.rq2(s).splitlines() if l.startswith("zeta ")][0]
         self.assertEqual(row, "zeta & 2 & 2.00 & 8.00 & 4.00$\\times$ & 0 & 20.00 & 5.00 \\\\")
 
+    def test_rq2_shows_the_min_and_max_of_ltlfsynts_stage_sums_beside_their_median(self):
+        s = hpc_sweep(
+            timings=[timing("zeta", 2, True, K, 2e6, 2e6), timing("zeta", 2, True, NK, 8e6, 8e6)],
+            ltlfsynt=[dict(lt_row("zeta", 2, True, 20e6, 5e6), ltlfsynt_internal_repetition_ns=[4e6, 5e6, 7e6])])
+        row = [l for l in spt.rq2(s).splitlines() if l.startswith("zeta ")][0]
+        self.assertTrue(row.endswith("& 5.00 (4.00--7.00) \\\\"), row)
+
     def test_rq2_reads_t_o_and_a_lower_bound_when_the_no_knowledge_side_never_finishes(self):
         s = hpc_sweep(timings=[timing("zeta", 2, True, K, 1e6, 1e6),
                                timing("zeta", 2, True, NK, 0, None, stage="TIMEOUT")])
