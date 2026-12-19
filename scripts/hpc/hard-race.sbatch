@@ -65,8 +65,13 @@ if scontrol show node "${SLURMD_NODENAME:?run under sbatch}" | grep -qi 'Gres=.*
   exit 1
 fi
 mkdir -p "$out_dir"
-# The gold6130 tag is a label, not hardware proof: record what actually ran.
+# The gold6130 tag is a label, not hardware proof: record what actually ran, and how busy the
+# node was (other tasks share it), before and after the race.
 hostname
 lscpu
-"${cmd[@]}"
+echo "load before: $(cat /proc/loadavg)"
+rc=0
+"${cmd[@]}" || rc=$?
+echo "load after: $(cat /proc/loadavg)"
+(( rc == 0 )) || exit "$rc"
 echo "part: $out_dir/$part"
