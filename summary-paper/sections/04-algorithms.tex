@@ -9,15 +9,15 @@ All three take the product of an automaton for $\varphi$ with the transducers an
 Method~1 uses an NFA for $\varphi$, Method~2 a DFA, and Method~3.1 builds the DFA product on the fly, exploring only the part of the product that is reachable in the game.
 
 \subsection{From \texorpdfstring{$\LTLf$}{LTLf} to Automata}\label{sec:translators}
-Each method needs an automaton for $\varphi$, and they obtain it by three translators.
+Each method needs an automaton for $\varphi$, and they obtain it in three ways, two of which are the same Spot construction.
 \begin{itemize}
 \item \textbf{Method~1} mirrors $\varphi$ and encodes the resulting past formula in M2L-Str; MONA returns the minimal DFA, whose edges we reverse to get the NFA (details in \cref{sec:nfa}).
-\item \textbf{Method~2} calls Spot's \texttt{ltlf\_to\_mtdfa}; the explicit route then converts the MTDFA to an edge-labelled automaton.
+\item \textbf{Method~2} calls Spot's \texttt{ltlf\_to\_mtdfa}; the explicit route then converts the MTDFA to a state-based, edge-labelled automaton and completes it, which the product loop of \cref{sec:dfa} relies on.
 \item \textbf{Method~3.1} uses Spot's formula progression directly, computing one MTBDD row per formula and never building a full DFA.
 \end{itemize}
 Methods~2 and~3.1 share the same Spot translation, since \texttt{ltlf\_to\_mtdfa} is formula progression explored to completion.
 Their goal states therefore coincide, and Method~3.1 differs from Method~2 only in what it builds.
-Method~1 is the only method that goes through MONA.
+Method~1 is the only method that goes through MONA, and it does so in both the explicit and the symbolic representation.
 
 \subsection{Method 1: NFA Product}\label{sec:nfa}
 \subsubsection{From \texorpdfstring{$\LTLf$}{LTLf} to a Small NFA}
@@ -159,22 +159,23 @@ In practice the method builds only the states reachable under the external knowl
 \guide{Which methods exist in which representation (explicit, mtdfa, mtnfa). Table.}
 Each method can be implemented over more than one representation of its automata; switching the representation gives a second implementation of the same method.
 In the explicit representation, every automaton is a graph whose edges are labeled with letters.
-In the symbolic representation, every automaton is an MTDFA (\cref{sec:background}), or for Method~1 its nondeterministic version, an MTNFA, which stores the transitions of each state as one MTBDD, so a state's moves on all letters are handled at once.
+In the symbolic representation, every automaton is an MTDFA (\cref{sec:background}), or for Method~1 its nondeterministic version, an MTNFA, which stores the transitions of each state as one MTBDD, so a state's moves on all letters are handled at once, whereas the explicit representation enumerates letters.
 Methods~1 and~2 exist in both representations, while Method~3.1 exists only in the symbolic one, since formula progression is provided by the MTDFA construction (\cref{tab:methods}).
 The symbolic Method~1 fuses the product and the subset construction into one symbolic search, with no intermediate product.
-No symbolic route enumerates letters.
+Hence no symbolic route enumerates letters.
 
 \subsection{Comparison of the Methods}
 \begin{table}[H]
 \centering
+\small
 \caption{Methods at a glance.}\label{tab:methods}
-\begin{tabular}{lllll}
+\begin{tabular}{lp{3.2cm}p{3cm}lp{4cm}}
 \toprule
 Method & Translator & Goal automaton & Representation(s) & Worst-case arena size \\
 \midrule
 1 NFA product      & MONA on $\mirror{\varphi}$ & NFA, $2^{O(|\varphi|)}$       & explicit, symbolic & $2^{2^{O(|\varphi|)}} \cdot |\Sin| \cdot |\Sout|$ \\
 2 DFA product      & Spot \texttt{ltlf\_to\_mtdfa} & DFA, $2^{2^{O(|\varphi|)}}$   & explicit, symbolic & $2^{2^{O(|\varphi|)}} \cdot |\Sin| \cdot |\Sout|$ \\
-3.1 On-the-fly DFA & Spot progression & progressed formulas           & symbolic           & $2^{2^{O(|\varphi|)}} \cdot |\Sin| \cdot |\Sout|$ \\
+3.1 On-the-fly DFA & Spot formula progression & progressed formulas           & symbolic           & $2^{2^{O(|\varphi|)}} \cdot |\Sin| \cdot |\Sout|$ \\
 \bottomrule
 \end{tabular}
 \end{table}
