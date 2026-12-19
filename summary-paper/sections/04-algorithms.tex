@@ -8,13 +8,24 @@ Each takes an $\LTLf$ specification $\varphi$ over $\mathcal{I}$ and $\mathcal{O
 All three take the product of an automaton for $\varphi$ with the transducers and solve the resulting game; they differ in the automaton and in how much of the product they build.
 Method~1 uses an NFA for $\varphi$, Method~2 a DFA, and Method~3.1 builds the DFA product on the fly, exploring only the part of the product that is reachable in the game.
 
+\subsection{From \texorpdfstring{$\LTLf$}{LTLf} to Automata}\label{sec:translators}
+Each method needs an automaton for $\varphi$, and they obtain it in three ways, two of which are the same Spot construction.
+\begin{itemize}
+\item \textbf{Method~1} mirrors $\varphi$ and encodes the resulting past formula in M2L-Str; MONA returns the minimal DFA, whose edges we reverse to get the NFA (details in \cref{sec:nfa}).
+\item \textbf{Method~2} calls Spot's \texttt{ltlf\_to\_mtdfa}; the explicit route then converts the MTDFA to a state-based, edge-labelled automaton and completes it, which the product loop of \cref{sec:dfa} relies on.
+\item \textbf{Method~3.1} uses Spot's formula progression directly, computing one MTBDD row per formula and never building a full DFA.
+\end{itemize}
+Methods~2 and~3.1 share the same Spot translation, since \texttt{ltlf\_to\_mtdfa} is formula progression explored to completion.
+Their goal states therefore coincide, and Method~3.1 differs from Method~2 only in what it builds.
+Method~1 is the only method that goes through MONA, and it does so in both the explicit and the symbolic representation.
+
 \subsection{Method 1: NFA Product}\label{sec:nfa}
 \subsubsection{From \texorpdfstring{$\LTLf$}{LTLf} to a Small NFA}
 \guide{Formula mirror, reversal; size theorem.}
 We build the NFA for $\varphi$ in three steps.
 \begin{enumerate}
 \item We take the \emph{mirror} $\mirror{\varphi}$, the past-$\LTLf$ formula obtained by replacing each operator of $\varphi$ with its past counterpart, so that $w \models \varphi$ if and only if $\rev{w}$ satisfies $\mirror{\varphi}$ at its last position.
-\item We translate $\mirror{\varphi}$ to a DFA $D$, which accepts the reverse language $\{\rev{w} : w \models \varphi\}$.
+\item We translate $\mirror{\varphi}$ to a DFA $D$ with MONA (\cref{sec:translators}), which accepts the reverse language $\{\rev{w} : w \models \varphi\}$.
 \item We reverse every edge of $D$, starting from $D$'s accepting states and accepting only in $D$'s initial state, which yields an NFA $N$ with $L(N) = L(\varphi)$.
 \end{enumerate}
 
@@ -73,7 +84,7 @@ This is doubly exponential in $|\varphi|$.
 \subsection{Method 2: DFA Product}\label{sec:dfa}
 \subsubsection{Construction}
 \guide{Full DFA for $\varphi$, product with the transducers, game solve.}
-The second method replaces the NFA of Method~1 with a DFA $A = (Q_A, q_0, \delta_A, F_A)$ for $\varphi$, built directly from the future formula.
+The second method replaces the NFA of Method~1 with a DFA $A = (Q_A, q_0, \delta_A, F_A)$ for $\varphi$, built directly from the future formula by Spot's translation (\cref{sec:translators}).
 The product $P$ is defined as in \cref{sec:nfa}, with the same consistency check on every letter, but since $A$ and both transducers are deterministic, $P$ is a DFA as well.
 On a consistent letter $v$, $P$ moves from $(q, s, t)$ to the single state $(\delta_A(q, v), \delta_{\Tin}(s, v), \delta_{\Tout}(t, v))$.
 There is no determinization step, so we split $P$ into an arena and solve it exactly as in \cref{sec:nfa-solve}.
@@ -109,7 +120,7 @@ Method~3.1 builds the same product DFA on the fly, starting from the initial sta
 
 \subsubsection{Construction}
 \guide{Construction; what is explored; early termination.}
-Instead of building $A$ up front, we use \emph{formula progression}: the states of the goal automaton are formulas, starting from $\varphi$.
+Instead of building $A$ up front, we use \emph{formula progression}, the translation of \cref{sec:translators}: the states of the goal automaton are formulas, starting from $\varphi$.
 Progressing a formula $\psi$ through a letter $v$ gives a pair $(\psi', b)$, where $\psi'$ is the formula the rest of the trace must satisfy, and $b$ records whether the trace may end after $v$.
 We write $[\psi]$ for a canonical representative of $\psi$, so that equivalent progressed formulas collapse to the same state.
 A product state is then a triple $([\psi], s, t)$, and its successors on the consistent letters are $([\psi'], \delta_{\Tin}(s, v), \delta_{\Tout}(t, v))$.
@@ -148,20 +159,23 @@ In practice the method builds only the states reachable under the external knowl
 \guide{Which methods exist in which representation (explicit, mtdfa, mtnfa). Table.}
 Each method can be implemented over more than one representation of its automata; switching the representation gives a second implementation of the same method.
 In the explicit representation, every automaton is a graph whose edges are labeled with letters.
-In the symbolic representation, every automaton is an MTDFA (\cref{sec:background}), or for Method~1 its nondeterministic version, an MTNFA, which stores the transitions of each state as one MTBDD, so a state's moves on all letters are handled at once.
+In the symbolic representation, every automaton is an MTDFA (\cref{sec:background}), or for Method~1 its nondeterministic version, an MTNFA, which stores the transitions of each state as one MTBDD, so a state's moves on all letters are handled at once, whereas the explicit representation enumerates letters.
 Methods~1 and~2 exist in both representations, while Method~3.1 exists only in the symbolic one, since formula progression is provided by the MTDFA construction (\cref{tab:methods}).
+The symbolic Method~1 fuses the product and the subset construction into one symbolic search, with no intermediate product.
+Hence no symbolic route enumerates letters.
 
 \subsection{Comparison of the Methods}
 \begin{table}[H]
 \centering
+\small
 \caption{Methods at a glance.}\label{tab:methods}
-\begin{tabular}{llll}
+\begin{tabular}{lp{3.2cm}p{3cm}lp{4cm}}
 \toprule
-Method & Goal automaton & Representation(s) & Worst-case arena size \\
+Method & Translator & Goal automaton & Representation(s) & Worst-case arena size \\
 \midrule
-1 NFA product      & NFA, $2^{O(|\varphi|)}$       & explicit, symbolic & $2^{2^{O(|\varphi|)}} \cdot |\Sin| \cdot |\Sout|$ \\
-2 DFA product      & DFA, $2^{2^{O(|\varphi|)}}$   & explicit, symbolic & $2^{2^{O(|\varphi|)}} \cdot |\Sin| \cdot |\Sout|$ \\
-3.1 On-the-fly DFA & progressed formulas           & symbolic           & $2^{2^{O(|\varphi|)}} \cdot |\Sin| \cdot |\Sout|$ \\
+1 NFA product      & MONA on $\mirror{\varphi}$ & NFA, $2^{O(|\varphi|)}$       & explicit, symbolic & $2^{2^{O(|\varphi|)}} \cdot |\Sin| \cdot |\Sout|$ \\
+2 DFA product      & Spot \texttt{ltlf\_to\_mtdfa} & DFA, $2^{2^{O(|\varphi|)}}$   & explicit, symbolic & $2^{2^{O(|\varphi|)}} \cdot |\Sin| \cdot |\Sout|$ \\
+3.1 On-the-fly DFA & Spot formula progression & progressed formulas           & symbolic           & $2^{2^{O(|\varphi|)}} \cdot |\Sin| \cdot |\Sout|$ \\
 \bottomrule
 \end{tabular}
 \end{table}
