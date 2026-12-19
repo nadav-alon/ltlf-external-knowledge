@@ -183,7 +183,9 @@ the existing term or update this file via `/glossary` — do not let drift happe
   form is `Transducer::delta_edges(q)` → `std::vector<std::pair<bdd, unsigned>>`,
   the deterministic δ out of $q$ as `(guard, dst)` pairs (for
   `OutputLabeledTransducer`, its `twa_graph` out-edges; acceptance ignored). A
-  letter covered by no guard is δ-undefined there (partial transducer). Same δ,
+  letter covered by no guard is δ-undefined there (a partial transducer; rejected at solve
+  entry for $\Tin$/$\Tout$ by the *Totality check*, legal only for $T_C$ and internal
+  automata). Same δ,
   region form — lets a symbolic product build compute successors without
   enumerating letters (new; `docs/prd/symbolic-dfa-product.md`).
 - **Do not call it:** step, next, move; for the symbolic form, not `successors`,
@@ -680,12 +682,26 @@ the existing term or update this file via `/glossary` — do not let drift happe
   region, not an output function), `lambda_functional`, non-functional (that names
   the failure, not the predicate), `undetermined_var` (abbreviated).
 
+### Totality check
+- **`main.tex`:** none (implementation-only; the requirement is #394's decision, resting
+  on `\cref{def:consistency}`'s partiality clause).
+- **Definition:** the check that $\Tin$ and $\Tout$ are total — $\delta$ defined on every
+  full letter and $\lambda$ on every $\Sigma_0$ valuation, at every state reachable by
+  $\delta$. Run once on entry by every method and by `verify_controller`; a partial
+  transducer throws `std::invalid_argument` naming the transducer, the state and one
+  uncovered letter or valuation. The parser still accepts partial files; $T_C$ is not
+  checked.
+- **C++:** `require_total_knowledge(vars, t_in, t_out)` (`include/ltlf_ek/product.hpp`).
+- **Do not call it:** validation (that is `validate_product_inputs`), completeness check.
+
 ### Product
 - **`main.tex`:** $P$ (Methods 1 & 2); states $S\times Q_{in}\times Q_{out}$
   (generalized in code to $S\times Q_1\times\cdots\times Q_n$).
 - **Definition:** the Goal automaton crossed with both knowledge transducers,
   keeping only consistent transitions (a non-consistent letter is skipped, as in
-  all methods — `\cref{def:consistency}`, §206; partiality note §214).
+  all methods — `\cref{def:consistency}`, §206; partiality note §214). The knowledge
+  transducers are total here (*Totality check*); a skipped letter comes from
+  inconsistency, or from a partial $T_C$ / internal automaton.
 - **C++:** `ProductState` (a struct — `unsigned goal` + `std::vector<unsigned>
   taus` — generalized to N transducers), the reusable `agreeing_successor`
   (lazy per-letter step) and `build_product` (eager per-letter driver → neutral
@@ -1545,9 +1561,8 @@ states](#minimized-product-states), the *minimized nk-product ratio*.
 - **Definition:** the three names below fix how the oracle hands a known-knowledge
   problem to Spot's `ltlfsynt`, which is what lets it serve as an independent verdict
   oracle. Each is conjectured equirealizable with the known-knowledge problem under
-  Case-A totality (see *Open theory questions → Partial transducers*); the test
-  `PartialTinDivergesFromLtlfsyntUnderXBangTtWitness` shows it failing for a partial
-  $\Tin$. The $\psiin$ and $\psiout$ are hand-paired with the transducer file per
+  $\Tin$, $\Tout$ total (enforced by the *Totality check*; see *Open theory questions →
+  Partial transducers*). The $\psiin$ and $\psiout$ are hand-paired with the transducer file per
   fixture and never derived from it (see *Faithfulness guard*).
   - **Assumption reduction** — the reduction of a known-input $\Tin$ to the
     $\text{LTL}_f$ assumption $\psiin$ (see *Produced-trace language*), moving $\Iknown$
@@ -1566,9 +1581,7 @@ states](#minimized-product-states), the *minimized nk-product ratio*.
   (`MatchesLtlfsyntUnderComposedReduction`, assumption `kMixedPsiIn`).
 - **Test-local helpers, deliberately absent as entries:** the **verdict-flip guard**
   (a `verdict_flip` fixture must flip verdict once $\psiin$ is dropped), the
-  **divergence witness** (`KnownOutputDivergenceTest`,
-  `PartialTinDivergesFromLtlfsyntUnderXBangTtWitness`: a fixture on which the two
-  tools are expected to disagree), the **empty-knowledge** corpus
+  **empty-knowledge** corpus
   (`EmptyKnowledgeOracleTest`: bare $\varphi$, no knowledge), and the `Verdict` /
   `IsRealizable` helpers. They name test mechanics, not `main.tex` concepts.
 - **Do not call it:** the assumption (bare — that names the *role* of $\psiin$, see
@@ -1913,13 +1926,16 @@ is seeded with them:
   variable set as $\Sigma_0\in\{\Ifree,\ \mathcal{I}\cup\Ofree,\ \mathcal{I}\}$
   and writes the intersection $v_t\cap\Sigma_0$; the code's `sigma0_cube`
   instantiates exactly that slice (see *Observed / produced slice*).
-- **Partial transducers** — *resolved.* Settled by `\cref{def:consistency}`, whose
+- **Partial transducers** — *resolved: total only (#394).* `\cref{def:consistency}`'s
   **partiality clause** ("a missing $\delta$ or $\lambda$ value is equivalent to an
-  inconsistent letter") is valid for all methods. The `std::optional` return on
-  `Transducer::delta` / `::lambda` (`nullopt` = undefined) is **final**, not
-  tentative: a non-enabled letter is skipped (all methods).
-  The project commits to the Case-A regime, so partial and total transducers are
-  language-equivalent. See `docs/prd/concrete-transducer.md`.
+  inconsistent letter") stays valid for every method, and the `std::optional` return
+  on `Transducer::delta` / `::lambda` (`nullopt` = undefined) is **final**: a
+  non-enabled letter is skipped. But $\Tin$ and $\Tout$ must be **total** (strictly:
+  $\delta$ on every full letter, $\lambda$ on every $2^{\Sigma_0}$ valuation, at
+  every state), because a partial one makes the folded reduction
+  $\psiin\to(\varphi\land\psiout)$ invalid (the O5 witness,
+  `docs/runs/2026-08-09-acceptance-mark-edgeless.md`). The *Totality check* rejects it
+  at solve entry; partiality survives only for $T_C$ and internal automata.
   - **Terminology note (2026-07-16).** *Enabled* was once its own `main.tex`
     definition (`\label{def:enabled}`, "Enabled letter" = δ **and** λ defined at
     both states **and** $\cons$). An Overleaf update **removed it** and folded
@@ -1927,13 +1943,10 @@ is seeded with them:
     longer resolves** and every reference was repointed to `def:consistency`.
     *Enabled* survives as **this project's** term for the same predicate — it is
     ours now, not `main.tex`'s. Cite `def:consistency`, never `def:enabled`.
-  - **Sharpened 2026-08-09 by the O5 witness.** "Partial and total transducers are
-    language-equivalent" holds of the *transducer*, but **not of the synthesis
-    verdict**: totalizing a $\delta$-dead $\Tin$ via a sink supplies consistent
-    letters that flip $\varphi = X[!]\mathtt{tt}$ from unrealizable to realizable
-    (`docs/runs/2026-08-09-acceptance-mark-edgeless.md`). The partiality clause
-    deletes a letter for **both** players. A `\cl` note is applied to
-    `latex/main.tex` (uncommitted).
+  - **Resolved 2026-12-19 (#394).** The O5 witness showed partial and total transducers
+    are *not* verdict-equivalent: totalizing a $\delta$-dead $\Tin$ via a sink supplies
+    consistent letters that flip $\varphi = X[!]\mathtt{tt}$ from unrealizable to
+    realizable. The decision is to forbid the partial input, not to model it.
 
 - **LTLf $\equiv$ star-free is not stated in `main.tex`** — and *Comparability
   tier* T3 depends on it. The claim that a benchmark family's non-aperiodic $\Tin$
