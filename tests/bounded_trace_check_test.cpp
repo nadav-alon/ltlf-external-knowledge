@@ -3,8 +3,10 @@
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
+#include <bddx.h>
 #include <gtest/gtest.h>
 #include <spot/tl/parse.hh>
 #include <spot/twa/bdddict.hh>
@@ -12,6 +14,9 @@
 
 #include "ltlf_ek/bounded_trace_check.hpp"
 #include "ltlf_ek/ltlf_to_dfa.hpp"
+#include "ltlf_ek/output_labeled_transducer.hpp"
+#include "ltlf_ek/synthesis.hpp"
+#include "ltlf_ek/verify_controller.hpp"
 
 namespace {
 
@@ -237,6 +242,244 @@ TEST(HoldsOnTrace, AgreesWithLtlfToDfaOnGeneratedFormulasAndTraces) {
           << "phi = " << phi << "\ntrace = " << shown;
     }
   }
+}
+
+}  // namespace
+
+// ---------------------------------------------------------------------------
+// bounded_trace_check: hand-built transducers and strategies.
+// ---------------------------------------------------------------------------
+namespace {
+
+using ltlf_ek::BoundedOutcome;
+using ltlf_ek::bounded_trace_check;
+using ltlf_ek::BoundedTraceResult;
+using ltlf_ek::Controller;
+using ltlf_ek::OutputLabeledTransducer;
+using ltlf_ek::Role;
+using ltlf_ek::trivial_transducer;
+using ltlf_ek::VariablePartition;
+using ltlf_ek::verify_controller;
+
+constexpr std::size_t kBudget = 10000;
+
+// A one-state strategy graph over I = {i}, O = {o}: a graph that registers the
+// APs so its edges can be written as BDDs.
+struct Mealy {
+  spot::bdd_dict_ptr dict = spot::make_bdd_dict();
+  spot::twa_graph_ptr g = spot::make_twa_graph(dict);
+  bdd i, o, k, p;
+  Mealy(unsigned states) {
+    i = bdd_ithvar(g->register_ap("i"));
+    o = bdd_ithvar(g->register_ap("o"));
+    k = bdd_ithvar(g->register_ap("k"));
+    p = bdd_ithvar(g->register_ap("p"));
+    g->new_states(states);
+    g->set_init_state(0);
+  }
+  Controller controller() const { return Controller{g}; }
+};
+
+VariablePartition IoVars() {
+  return VariablePartition::split({"i"}, {"o"}, /*governed=*/{});
+}
+
+// Winning: o is committed at every step, so F(o)-style phi closes at once.
+Mealy AlwaysO() {
+  Mealy m(1);
+  m.g->new_edge(0, 0, m.o);
+  return m;
+}
+
+// Unsplit controller that commits o at the first step and then has no move.
+Mealy OneStepThenStuck() {
+  Mealy m(2);
+  m.g->new_edge(0, 1, m.o);
+  return m;
+}
+
+// The same two controllers in the split shape: env node -> sys node -> env.
+Mealy AlwaysOSplit() {
+  Mealy m(2);
+  m.g->new_edge(0, 1, bddtrue);
+  m.g->new_edge(1, 0, m.o);
+  m.g->set_named_prop("state-player", new std::vector<bool>{false, true});
+  return m;
+}
+
+Mealy OneStepThenStuckSplit() {
+  Mealy m(3);
+  m.g->new_edge(0, 1, bddtrue);
+  m.g->new_edge(1, 2, m.o);
+  m.g->set_named_prop("state-player", new std::vector<bool>{false, true, false});
+  return m;
+}
+
+BoundedTraceResult Check(const std::string& phi, const Mealy& m,
+                         std::size_t budget = kBudget) {
+  auto t_in = trivial_transducer(IoVars(), Role::t_in, m.dict);
+  auto t_out = trivial_transducer(IoVars(), Role::t_out, m.dict);
+  return bounded_trace_check(F(phi), IoVars(), t_in, t_out, m.controller(),
+                             budget);
+}
+
+TEST(BoundedTraceCheck, WinningControllerPassesAtTheDepthTheLastPlayCloses) {
+  const BoundedTraceResult r = Check("F o", AlwaysO());
+  EXPECT_EQ(r.outcome, BoundedOutcome::pass);
+  EXPECT_EQ(r.depth, 1u);
+  EXPECT_FALSE(r.play.has_value());
+}
+
+TEST(BoundedTraceCheck, PassDepthIsTheLayerWhereTheLastPlayCloses) {
+  // o holds at every position, so `o & X[!] o` first holds on a trace of
+  // length 2.
+  const BoundedTraceResult r = Check("o & X[!] o", AlwaysO());
+  EXPECT_EQ(r.outcome, BoundedOutcome::pass);
+  EXPECT_EQ(r.depth, 2u);
+}
+
+TEST(BoundedTraceCheck, ControllerWithNoMoveAfterOneStepFailsWithThatPlay) {
+  const BoundedTraceResult r = Check("o & X[!] o", OneStepThenStuck());
+  EXPECT_EQ(r.outcome, BoundedOutcome::fail);
+  EXPECT_EQ(r.depth, 1u);
+  ASSERT_TRUE(r.play.has_value());
+  EXPECT_EQ(*r.play, (Trace{{"o"}}));
+}
+
+TEST(BoundedTraceCheck, ControllerWithNoMoveAtTheStartFailsWithTheEmptyPlay) {
+  Mealy m(1);
+  m.g->new_edge(0, 0, m.i & m.o);  // no output when !i.
+  const BoundedTraceResult r = Check("F o", m);
+  EXPECT_EQ(r.outcome, BoundedOutcome::fail);
+  EXPECT_EQ(r.depth, 0u);
+  ASSERT_TRUE(r.play.has_value());
+  EXPECT_TRUE(r.play->empty());
+}
+
+TEST(BoundedTraceCheck, ControllerLoopingWithoutSatisfyingPhiIsInconclusive) {
+  const BoundedTraceResult r = Check("0", AlwaysO(), /*budget=*/50);
+  EXPECT_EQ(r.outcome, BoundedOutcome::inconclusive);
+  EXPECT_FALSE(r.play.has_value());
+  EXPECT_GE(r.depth, 1u);
+}
+
+TEST(BoundedTraceCheck, SplitAndUnsplitShapesOfTheSameControllerAgree) {
+  const BoundedTraceResult a = Check("F o", AlwaysO());
+  const BoundedTraceResult b = Check("F o", AlwaysOSplit());
+  EXPECT_EQ(a.outcome, b.outcome);
+  EXPECT_EQ(a.depth, b.depth);
+
+  const BoundedTraceResult c = Check("o & X[!] o", OneStepThenStuck());
+  const BoundedTraceResult d = Check("o & X[!] o", OneStepThenStuckSplit());
+  EXPECT_EQ(c.outcome, d.outcome);
+  EXPECT_EQ(c.depth, d.depth);
+  EXPECT_EQ(c.play, d.play);
+}
+
+TEST(BoundedTraceCheck, DontCareWithOneLosingCompletionFails) {
+  // The strategy leaves o free at the first step; o = 1 closes the play, o = 0
+  // leaves it open and the controller then has no move.
+  Mealy m(2);
+  m.g->new_edge(0, 1, bddtrue);
+  const BoundedTraceResult r = Check("o", m);
+  EXPECT_EQ(r.outcome, BoundedOutcome::fail);
+  EXPECT_EQ(r.depth, 1u);
+  ASSERT_TRUE(r.play.has_value());
+  EXPECT_EQ(*r.play, (Trace{{}}));
+}
+
+TEST(BoundedTraceCheck, DontCareWithOnlyWinningCompletionsPasses) {
+  Mealy m(1);
+  m.g->new_edge(0, 0, bddtrue);
+  const BoundedTraceResult r = Check("o | !o", m);
+  EXPECT_EQ(r.outcome, BoundedOutcome::pass);
+  EXPECT_EQ(r.depth, 1u);
+}
+
+TEST(BoundedTraceCheck, AgreesWithVerifyControllerOnTheFixtures) {
+  for (const auto& [phi, make] :
+       std::vector<std::pair<std::string, Mealy (*)()>>{
+           {"F o", AlwaysO}, {"o & X[!] o", AlwaysO},
+           {"o & X[!] o", OneStepThenStuck}}) {
+    const Mealy m = make();
+    auto t_in = trivial_transducer(IoVars(), Role::t_in, m.dict);
+    auto t_out = trivial_transducer(IoVars(), Role::t_out, m.dict);
+    const bool ok = verify_controller(F(phi), IoVars(), t_in, t_out,
+                                      m.controller())
+                        .ok;
+    EXPECT_EQ(ok, Check(phi, m).outcome == BoundedOutcome::pass) << phi;
+  }
+}
+
+// ---- Known inputs and outputs, and the rejected tables. -------------------
+
+// A one-state transducer over I = {i, k} (k known), O = {o, p} (p known).
+struct KnowledgeFixture {
+  Mealy m{1};
+  VariablePartition vars = VariablePartition::split({"i", "k"}, {"o", "p"},
+                                                    /*governed=*/{"k", "p"});
+  OutputLabeledTransducer table(bdd lambda, bdd sigma0, bdd sigma1) const {
+    auto g = spot::make_twa_graph(m.dict);
+    g->register_ap("i"); g->register_ap("k");
+    g->register_ap("o"); g->register_ap("p");
+    g->new_states(1);
+    g->set_init_state(0);
+    g->new_edge(0, 0, bddtrue);
+    return OutputLabeledTransducer(g, {lambda}, sigma0, sigma1);
+  }
+  OutputLabeledTransducer t_in(bdd lambda) const {
+    return table(lambda, m.i, m.k);
+  }
+  OutputLabeledTransducer t_out(bdd lambda) const {
+    return table(lambda, m.i & m.k & m.o, m.p);
+  }
+  Controller echo() {  // o on every input.
+    m.g->new_edge(0, 0, m.o);
+    return m.controller();
+  }
+};
+
+TEST(BoundedTraceCheck, KnownInputsAndOutputsAreReadFromTheirOwnTables) {
+  KnowledgeFixture f;
+  const Controller c = f.echo();
+  // T_in commits k; T_out commits p exactly when o.
+  const BoundedTraceResult r = bounded_trace_check(
+      F("k & p"), f.vars, f.t_in(f.m.k), f.t_out(bdd_biimp(f.m.o, f.m.p)), c,
+      kBudget);
+  EXPECT_EQ(r.outcome, BoundedOutcome::pass);
+  EXPECT_EQ(r.depth, 1u);
+}
+
+TEST(BoundedTraceCheck, PartialTInIsRejected) {
+  KnowledgeFixture f;
+  const Controller c = f.echo();
+  EXPECT_THROW(bounded_trace_check(F("k"), f.vars, f.t_in(bddfalse),
+                                   f.t_out(bdd_biimp(f.m.o, f.m.p)), c, kBudget),
+               std::invalid_argument);
+}
+
+TEST(BoundedTraceCheck, PartialTOutIsRejected) {
+  KnowledgeFixture f;
+  const Controller c = f.echo();
+  EXPECT_THROW(bounded_trace_check(F("k"), f.vars, f.t_in(f.m.k),
+                                   f.t_out(bddfalse), c, kBudget),
+               std::invalid_argument);
+}
+
+TEST(BoundedTraceCheck, NonFunctionalTInIsRejected) {
+  KnowledgeFixture f;
+  const Controller c = f.echo();
+  EXPECT_THROW(bounded_trace_check(F("k"), f.vars, f.t_in(bddtrue),
+                                   f.t_out(bdd_biimp(f.m.o, f.m.p)), c, kBudget),
+               std::invalid_argument);
+}
+
+TEST(BoundedTraceCheck, NonFunctionalTOutIsRejected) {
+  KnowledgeFixture f;
+  const Controller c = f.echo();
+  EXPECT_THROW(bounded_trace_check(F("k"), f.vars, f.t_in(f.m.k),
+                                   f.t_out(bddtrue), c, kBudget),
+               std::invalid_argument);
 }
 
 }  // namespace

@@ -1,10 +1,16 @@
 #pragma once
 
+#include <cstddef>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
 
 #include <spot/tl/formula.hh>
+
+#include "ltlf_ek/synthesis.hpp"
+#include "ltlf_ek/transducer.hpp"
+#include "ltlf_ek/variables.hpp"
 
 namespace ltlf_ek {
 
@@ -23,5 +29,52 @@ namespace ltlf_ek {
 // >= 1) or if phi contains an operator not listed above, naming the operator.
 bool holds_on_trace(const spot::formula& phi,
                     const std::vector<std::set<std::string>>& trace);
+
+enum class BoundedOutcome { pass, fail, inconclusive };
+
+struct BoundedTraceResult {
+  BoundedOutcome outcome;
+  // pass: the layer at which the last open play closed.  fail: length of
+  // `play`.  inconclusive: length of the longest play generated when the
+  // budget ran out.
+  std::size_t depth;
+  // fail only: the letters (atoms true at each position) of the play that
+  // reached a dead end, from the first step up to the dead-end state.
+  std::optional<std::vector<std::set<std::string>>> play;
+};
+
+// bounded_trace_check --- the bounded trace check: a controller check that
+// shares no code with verify_controller or the synthesis methods (not
+// build_product, ltlf_to_dfa or controller_as_transducer).  It enumerates the
+// plays of `controller` against T_in / T_out breadth-first and evaluates phi on
+// each with holds_on_trace.  For small instances only; it does not replace
+// verify_controller.
+//
+// One layer per step.  At each step the environment picks every free-input
+// valuation (ascending index, bit k = k-th name of vars.input_free in set
+// order); T_in gives the known inputs, the controller its free outputs (every
+// output its strategy allows is followed, so every completion of a
+// don't-care must win) and T_out the known outputs, each read from its own
+// data.  `controller.strategy` is read directly, split (state-player property
+// present) or unsplit.  A play closes when its trace (length >= 1; the empty
+// trace is never evaluated) first satisfies phi.
+//
+//   pass          no open play is left.
+//   fail          a play reaches a dead end: some free-input valuation has no
+//                 letter the controller allows.  With total T_in and T_out
+//                 that is the controller having no move, a loss.
+//   inconclusive  more than `budget` steps (one per play extended by one
+//                 letter) were explored.
+//
+// Throws std::invalid_argument when T_in or T_out is partial (delta or lambda
+// undefined at a reachable state on some letter) or non-functional (lambda
+// leaves a produced variable undetermined); when the controller's graph is on
+// another bdd_dict than T_in's; or when I∪O has more than 63 variables.
+BoundedTraceResult bounded_trace_check(const spot::formula& phi,
+                                       const VariablePartition& vars,
+                                       const Transducer& t_in,
+                                       const Transducer& t_out,
+                                       const Controller& controller,
+                                       std::size_t budget);
 
 }  // namespace ltlf_ek
