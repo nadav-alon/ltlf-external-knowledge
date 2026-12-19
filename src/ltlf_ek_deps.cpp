@@ -250,7 +250,7 @@ struct PendingArtifact {
 // whether it could fill it --- exactly what I9's edge case forbids.
 //
 // ORDER IS PART OF THE CONTRACT: `artifacts` must be ordered so the KEYSTONE
-// --- the one whose presence makes the others load-bearing --- installs LAST.
+// --- the one whose presence makes the others matter --- installs LAST.
 // Staging closes the window across the whole write, but not the one between
 // two renames, and that residual window is not symmetric.  A rename can still
 // fail on a target that exists as a directory, or under a sticky-bit parent,
@@ -422,7 +422,7 @@ int main(int argc, char** argv) {
     }
 
     // Compose both artifacts before writing either (see CommitArtifacts).
-    // The part file is pushed LAST, and that ordering is load-bearing rather
+    // The part file is pushed LAST, and that ordering is required rather
     // than cosmetic: it is the keystone artifact, the one whose
     // `output_known`/`input_known: Xdep` makes the transducer mandatory
     // downstream, so it must be the last thing to appear on disk.  See

@@ -329,7 +329,7 @@ TEST(MtnfaProductMultiBlock, OutDegreeTwoTransducerExercisesTheCartesianPathAndS
   goal_g->new_edge(2, 2, bddtrue, kFinal);
   const Mtnfa goal = nfa_to_mtnfa(goal_g);
 
-  // The load-bearing shape: state 0 has TWO delta_edges with disjoint guards.
+  // The essential shape: state 0 has TWO delta_edges with disjoint guards.
   auto tin_g = spot::make_twa_graph(dict);
   tin_g->register_ap("a");  // idempotent
   tin_g->register_ap("b");
@@ -961,7 +961,7 @@ TEST(MtnfaProductApLifetime, DiscardingTheMtnfaTemporaryKeepsTheProductLanguageC
 //     (always-accepting) state: REALIZABLE, the SECOND site of the same
 //     fixed bug class.
 //
-// WHY MtnfaProduct was NEVER exposed to the class -- the load-bearing
+// WHY MtnfaProduct was NEVER exposed to the class -- the essential
 // distinction, worth not re-deriving: MtnfaProduct computes the acceptance
 // bit as `any(goal.accepting[s] for s in S)` straight off Mtnfa::accepting
 // (Relabel), so acceptance NEVER passes through a twa_graph. MtdfaProduct and

@@ -1146,7 +1146,7 @@ class SlipperyBinaryCompactFamily final : public BenchFamily {
 // `psi_in -> phi`.  phi_n = G((a0 -> X^n k) & (!a0 -> X^n !k)) with weak X (an
 // <-> would not be vacuous past the last position) holds under the knowledge
 // and fails without it (k is then a free input), so the knowledge
-// is load-bearing and cons prunes the product.  The sweep axis is the window
+// is what makes cons prune the product.  The sweep axis is the window
 // depth n; the number of free inputs stays 1.
 class CoGeneratedFamily final : public BenchFamily {
  public:

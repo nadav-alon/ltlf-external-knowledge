@@ -100,7 +100,7 @@ This holds for every $(f_t)$, so $T_C$ solves the problem. $\square$
 
 - $\Tin$ constrains an environment-chosen letter, so a violation hands the system a win (the vacuous branch of $\Rightarrow$, and the adaptive adversary of $\Leftarrow$): it is an assumption.
 - $\Tout$ constrains a system-chosen letter, so a violation hands the system nothing: $\varphi\land\psiout$ fails on the violating prefix, and in $\Leftarrow$ the winning prefix is forced to be a faithful one. It is a guarantee.
-- In the corpus: the load-bearing flip direction inverts between the two halves (`docs/prd/ltlfsynt-oracle-known-output.md`).
+- In the corpus: the verdict flip direction inverts between the two halves (`docs/prd/ltlfsynt-oracle-known-output.md`).
 
 ## Out of scope: partial transducers
 
