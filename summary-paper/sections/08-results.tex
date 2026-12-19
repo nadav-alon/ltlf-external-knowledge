@@ -47,7 +47,7 @@ SYNTCOMP publishes Moore verdicts, which differ from Mealy on $11$ instances, so
 
 Knowledge pays off when folding it into the formula makes the formula expensive to translate: on \texttt{co-generated} the no-knowledge run times out at $n = 6$, so knowledge is at least $10821\times$ faster.
 On \texttt{slippery-*} it buys nothing measurable, $0.57$--$1.27\times$ across its three arms at $n = 6$.
-Where the folded formula stays small, as on \texttt{cons-prunes}, knowledge gives no real speedup ($1.17\times$ at $n = 12$).
+Where the folded formula stays small, as on \texttt{cons-prunes}, knowledge gives no real speedup ($1.15\times$ at $n = 12$).
 All timings are of \tool{otf-solve-simp}, our on-the-fly DFA product (\cref{sec:otf}) with on-the-fly game solving and Spot's $\LTLf$ formula simplifier, from the race run of 2026-12-19 (\texttt{docs/runs/2026-12-19-race.json}: three interleaved repetitions per cell, 20\,s timeout, Intel Xeon Gold 6130); each time is a stage sum, the in-process sum of the canonical stages a subject runs; product sizes are of the DFA product (\cref{sec:dfa}).
 \Cref{tab:times} gives every method's time at each family's largest $n$.
 
@@ -55,7 +55,7 @@ All timings are of \tool{otf-solve-simp}, our on-the-fly DFA product (\cref{sec:
 \centering
 \scriptsize
 \resizebox{\linewidth}{!}{\input{tables/rq1}}
-\caption{Median stage sum in ms, with its min--max over the three repetitions in parentheses (over both variants of the family), at each family's largest $n$ (the $N$ column); each cell is \emph{with knowledge} / \emph{without knowledge} (\tool{-nk}). A subject's stage sum adds the canonical stages it runs: goal automaton construction, product construction and game solving, and for the \tool{-simp} subjects (\tool{otf-solve-simp}, \tool{nk-otfsolve-simp}) also \texttt{simplification}, Spot's formula simplifier; formula parsing and the no-knowledge case setup are not timed. \tool{t/o} timed out (20\,s), \tool{mem} ran out of memory, \tool{fail} crashed in some cell of the family (a median is only ever over every cell; where cells differ, the worst of \tool{fail}, \tool{mem}, \tool{t/o} is shown), and \tool{n/a} where the family has no knowledge. \tool{otf-solve-simp} and \tool{nk-otfsolve-simp} abbreviate the sweep subjects \tool{otf-mtdfa-product-otfsolve-simp} and \tool{otf-mtdfa-product-nk-otfsolve-simp}. The last column counts \tool{ltlfsynt} verdicts that differ from the family's declared verdict, over every $n$.}\label{tab:times}
+\caption{Median stage sum in ms, with its min--max over the three repetitions in parentheses (over the family's variants), at each family's largest $n$ (the $N$ column); each cell is \emph{with knowledge} / \emph{without knowledge} (\tool{-nk}). A subject's stage sum adds the canonical stages it runs: goal automaton construction, product construction and game solving, and for the \tool{-simp} subjects (\tool{otf-solve-simp}, \tool{nk-otfsolve-simp}) also \texttt{simplification}, Spot's formula simplifier; formula parsing and the no-knowledge case setup are not timed. \tool{t/o} timed out (20\,s), \tool{mem} ran out of memory, \tool{fail} crashed in some cell of the family (a median is only ever over every cell; where cells differ, the worst of \tool{fail}, \tool{mem}, \tool{t/o} is shown), and \tool{n/a} where the family has no knowledge. \tool{otf-solve-simp} and \tool{nk-otfsolve-simp} abbreviate the sweep subjects \tool{otf-mtdfa-product-otfsolve-simp} and \tool{otf-mtdfa-product-nk-otfsolve-simp}. The last column counts \tool{ltlfsynt} verdicts that differ from the family's declared verdict, over every $n$.}\label{tab:times}
 \end{table}
 
 \subsubsection{Product Size}
@@ -100,13 +100,14 @@ Below the dashed line, knowledge prunes.}\label{fig:prune}
 
 The no-knowledge baseline, \tool{nk-otfsolve-simp}, runs the same method on $\psiin\rightarrow\varphi$ with trivial transducers.
 On \texttt{slippery-*} the folded formula is no slower under the simplifier: at $n = 6$ knowledge is at $0.57\times$, $0.60\times$ and $1.27\times$ on the three arms, so the $100\times$ of the 2026-10-16 run does not survive.
-On \texttt{co-generated} the no-knowledge run times out at $n = 6$ while ours takes about 2\,ms, so knowledge is at least $10821\times$ faster; on \texttt{cons-prunes} knowledge is slightly faster at $n = 12$ ($1.17\times$), and on \texttt{hidden-counter} both sides time out at $n = 12$.
+On \texttt{co-generated} the no-knowledge run times out at $n = 6$ while ours takes about 2\,ms, so knowledge is at least $10821\times$ faster; on \texttt{cons-prunes} knowledge is slightly faster at $n = 12$ ($1.15\times$), and on \texttt{hidden-counter} both sides time out at $n = 12$.
 
 \subsubsection{Against \tool{ltlfsynt}}
 
 \tool{ltlfsynt} takes about 12\,ms on a small instance, of which its internal stages take under 2\,ms; that fixed process cost is why \cref{fig:speedup} draws a point only where the faster side's median stage sum is at least 100\,ms.
-There the gap is small: on \texttt{hidden-counter} \tool{ltlfsynt} is slower than our method by $1.4\times$ at $n = 8$ and $1.8\times$ at $n = 10$, and on \texttt{slippery-*} it is faster, at $0.43\times$ at $n = 6$, the only $n$ at which every cell finished on both sides.
-On \texttt{co-generated} \tool{ltlfsynt} times out at $n = 6$, and the other families stay under the $100$\,ms floor, so they have no point.
+There the gap is small: on \texttt{hidden-counter} \tool{ltlfsynt} is slower than our method by $1.4\times$ at $n = 8$ and $1.8\times$ at $n = 10$, and on \texttt{slippery-*} it is faster, at $0.43\times$ at $n = 6$.
+On \texttt{slippery-*} every cell finished on both sides for $n = 2$ to $6$, but the faster side's median is under the $100$\,ms floor for $n \le 5$, so only $n = 6$ has a point.
+On \texttt{co-generated} \tool{ltlfsynt} times out at $n = 6$, and the other families stay under the floor, so they have no point.
 
 \begin{figure}[H]
 \centering
@@ -175,7 +176,7 @@ On every instance where \tool{ltlfsynt} finishes, it is faster than our method, 
 \guide{Degenerate families, non-reproductions, cases with no gain. Keep them; they are findings.}
 
 A smaller product does not mean a faster solve.
-On \texttt{cons-prunes} the product shrinks to $13\%$, yet knowledge speeds the solve up by only $1.17\times$ at $n = 12$, because the folded formula there is cheap to translate.
+On \texttt{cons-prunes} the product shrinks to $13\%$, yet knowledge speeds the solve up by only $1.15\times$ at $n = 12$, because the folded formula there is cheap to translate.
 On \texttt{co-generated} it is the other way around: the knowledge makes the product larger, yet the no-knowledge run times out, because the folded formula is expensive.
 
 \textbf{Output-dependency knowledge misses its speed-up bar on the hard families.}

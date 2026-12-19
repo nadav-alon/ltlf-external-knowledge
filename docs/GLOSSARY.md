@@ -1509,12 +1509,23 @@ states](#minimized-product-states), the *minimized nk-product ratio*.
   `verdict_mismatch_count`, which counts only ltlfsynt's disagreements with the declared verdict;
   `declared_verdict_mismatch_count` counts the EK and NK subjects'.
 
+### Stage sum
+- **`main.tex`:** none (implementation-only: a benchmark figure).
+- **Definition:** the in-process sum of the canonical stages a subject runs (goal automaton,
+  product construction, game solving, and `simplification` for the `-simp` subjects), as the
+  `wall_total` row of a sweep; formula parsing and process startup are not in it. Reported as a
+  median with its min--max over the repetitions.
+- **C++:** `stage_sums` in `scripts/summary_paper_tables.py`.
+- **Do not call it:** the wall-clock time, which includes startup.
+
 ### ltlfsynt internal speedup
 - **`main.tex`:** none (implementation-only: a benchmark report column).
 - **Definition:** for one family at one N, the median over cells of [ltlfsynt internal
-  time](#ltlfsynt-internal-time) over the EK subject's wall-clock median. A cell without an
-  internal time is left out.
-- **C++:** computed by `scripts/sweep_report.py` (`internal_speedup`), not stored.
+  time](#ltlfsynt-internal-time) over the EK subject's [stage sum](#stage-sum) median (the paper's
+  fig:speedup, `scripts/summary_paper_tables.py` `speedup`). `scripts/sweep_report.py`
+  (`internal_speedup`) still computes it over the wall-clock median. A cell without an internal
+  time is left out.
+- **C++:** computed by the scripts above, not stored.
 - **Do not call it:** the speedup, which is over ltlfsynt's wall-clock and includes its startup floor.
 
 ### Minimized product states
