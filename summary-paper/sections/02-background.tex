@@ -5,7 +5,7 @@
 traces over $2^{\mathcal{I}\cup\mathcal{O}}$. Cite \cite{DeGiacomoVardi2013}.}
 
 $\LTLf$~\cite{DeGiacomoVardi2013} is a variant of LTL that is interpreted over finite traces.
-We follow the notation of~\cite{DuretLutzZPDV2025}.
+We give the semantics in the style of~\cite{DuretLutzZPDV2025}.
 A trace is a nonempty word $\pi \in \Traces$ over the alphabet $2^{\mathcal{V}}$, where $\mathcal{V}$ is the set of variables; we write $n = |\pi| \ge 1$ for its length, $\pi[i]$ for its letter at step $i$, and $\pi[0..i]$ for its prefix up to step $i$.
 For a letter $v$ and a set of variables $U$, $v|_U = v \cap U$ is the restriction of $v$ to $U$.
 
@@ -33,7 +33,9 @@ Next has two counterparts, one per strength, as in~\cite{HausmannZPWDP2025}: the
 \end{align*}
 with $\Once\varphi \equiv \top \Since \varphi$ and $\Hist\varphi \equiv \neg\Once\neg\varphi$.
 A past formula holds on $\pi$ iff $\pi, n-1 \models \varphi$.
-The duality is $\X \mapsto \Y$ and $\Xs \mapsto \Ys$: the last position of a trace is position $0$ of its reversal, where $\X$ and $\Y$ are both true and $\Xs$ and $\Ys$ both false.
+The duality maps $\X \mapsto \Y$, $\Xs \mapsto \Ys$, $\U \mapsto \Since$, $\F \mapsto \Once$ and $\G \mapsto \Hist$, and commutes with the Boolean connectives; write $\overline{\varphi}$ for the image of $\varphi$ and $\pi^{r}$ for the reversal of $\pi$.
+Then $\pi, i \models \varphi$ iff $\pi^{r}, n-1-i \models \overline{\varphi}$.
+In particular, $\X$ at the last position of $\pi$ and $\Y$ at position $0$ of $\pi^{r}$ are both true, and $\Xs$ and $\Ys$ are both false there.
 A single $\Y$ paired with both nexts would break this on $\Xs\top$.
 
 \subsection{Automata on Finite Words}
