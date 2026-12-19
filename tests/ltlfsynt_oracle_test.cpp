@@ -784,8 +784,8 @@ constexpr char kPsiOutDelayOverStrong[] =
     "(!x) & G(a -> X[!] x) & G(!a -> X[!] !x)";
 
 // Product back-ends every known-knowledge row drives: the hand-written
-// known-output and mixed tables and the co-generated differential, as in
-// GeneratedCorpusDifferential (nfa and mtnfa only where mona is available).
+// known-output and mixed tables and the co-generated differential. nfa and
+// mtnfa need mona, so they are listed only under MONA_FOUND.
 const std::vector<std::string> kKnownKnowledgeMethods = {
     "--dfa-product", "--mtdfa-product", "--otf-mtdfa-product",
 #ifdef MONA_FOUND
