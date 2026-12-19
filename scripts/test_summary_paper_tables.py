@@ -127,31 +127,42 @@ class Rq1(unittest.TestCase):
             timing("zeta", 2, True, "nfa-product", 3e6, 3e6), timing("zeta", 2, True, "nfa-product-nk", 6e6, 6e6),
             timing("zeta", 1, True, "nfa-product", 9e6, 9e6)])
         row = [l for l in spt.rq1(s).splitlines() if l.startswith("zeta ")][0]
-        self.assertEqual(row.split(" & ")[2], "3.00 / 6.00")
+        self.assertEqual(row.split(" & ")[3], "3.00 (3.00--3.00) / 6.00 (6.00--6.00)")
 
     def test_rq1_reads_each_family_at_its_own_largest_n(self):
         s = hpc_sweep(timings=[
             timing("zeta", 2, True, "nfa-product", 3e6, 3e6), timing("eta", 2, True, "nfa-product", 9e6, 9e6),
             timing("eta", 4, True, "nfa-product", 5e6, 5e6)])
-        rows = {l.split(" & ")[0]: l.split(" & ")[2] for l in spt.rq1(s).splitlines() if " & " in l}
-        self.assertEqual((rows["zeta"], rows["eta"]), ("3.00 / n/a", "5.00 / n/a"))
+        rows = {l.split(" & ")[0]: l.split(" & ")[3] for l in spt.rq1(s).splitlines() if " & " in l}
+        self.assertEqual((rows["zeta"], rows["eta"]), ("3.00 (3.00--3.00) / n/a", "5.00 (5.00--5.00) / n/a"))
+
+    def test_rq1_cell_is_the_median_stage_sum_with_its_min_and_max_over_the_repetitions(self):
+        t = timing("zeta", 2, True, "nfa-product", 2e6, 3e6)
+        t["repetition_ns"], t["max_ns"] = [2e6, 3e6, 5e6], 5e6
+        row = [l for l in spt.rq1(hpc_sweep(timings=[t])).splitlines() if l.startswith("zeta ")][0]
+        self.assertEqual(row.split(" & ")[3], "3.00 (2.00--5.00) / n/a")
+
+    def test_rq1_names_the_largest_n_of_each_family_in_its_own_column(self):
+        s = hpc_sweep(timings=[timing("zeta", n, True, K, 1e6, 1e6) for n in (1, 3)])
+        rows = [l.split(" & ")[:2] for l in spt.rq1(s).splitlines()]
+        self.assertIn(["zeta", "3"], rows)
 
     def test_rq1_reads_t_o_for_a_variant_with_no_finished_cell(self):
         s = hpc_sweep(timings=[timing("zeta", 2, True, "dfa-product", 0, None, stage="TIMEOUT")])
         row = [l for l in spt.rq1(s).splitlines() if l.startswith("zeta ")][0]
-        self.assertEqual(row.split(" & ")[1], "t/o / n/a")
+        self.assertEqual(row.split(" & ")[2], "t/o / n/a")
 
     def test_rq1_reads_t_o_when_only_some_of_a_variants_cells_finished(self):
         s = hpc_sweep(timings=[timing("zeta", 2, True, "dfa-product", 3e6, 3e6),
                                timing("zeta", 2, False, "dfa-product", 0, None, stage="TIMEOUT")])
         row = [l for l in spt.rq1(s).splitlines() if l.startswith("zeta ")][0]
-        self.assertEqual(row.split(" & ")[1], "t/o / n/a")
+        self.assertEqual(row.split(" & ")[2], "t/o / n/a")
 
     def test_rq1_reads_mem_and_fail_and_the_worst_of_several_cells(self):
         def cell(*stages):
             s = hpc_sweep(timings=[timing("zeta", 2, bool(i), "dfa-product", 0, None, stage=st)
                                    for i, st in enumerate(stages)])
-            return [l for l in spt.rq1(s).splitlines() if l.startswith("zeta ")][0].split(" & ")[1]
+            return [l for l in spt.rq1(s).splitlines() if l.startswith("zeta ")][0].split(" & ")[2]
         self.assertEqual(cell("FAILED_mem"), "mem / n/a")
         self.assertEqual(cell("FAILED_exit_1"), "fail / n/a")
         self.assertEqual(cell("TIMEOUT", "FAILED_mem"), "mem / n/a")
@@ -161,7 +172,7 @@ class Rq1(unittest.TestCase):
     def test_rq1_reads_n_a_for_a_variant_the_family_never_ran(self):
         s = hpc_sweep(timings=[timing("zeta", 2, True, "dfa-product", 3e6, 3e6)])
         row = [l for l in spt.rq1(s).splitlines() if l.startswith("zeta ")][0]
-        self.assertEqual(row.split(" & ")[1], "3.00 / n/a")
+        self.assertEqual(row.split(" & ")[2], "3.00 (3.00--3.00) / n/a")
 
     def test_rq1_counts_a_familys_verdict_mismatches(self):
         s = hpc_sweep(timings=[timing("zeta", 2, True, K, 1e6, 1e6)],
