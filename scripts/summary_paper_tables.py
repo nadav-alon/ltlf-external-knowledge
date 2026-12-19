@@ -108,6 +108,9 @@ def _largest_n(sweep, group):
 def rq2(sweep):
     """Per family (slippery by arm) at its own largest N: knowledge vs no knowledge, and ltlfsynt.
 
+    Each side is the median stage sum with its min--max over the repetitions. ltlfsynt's full time
+    carries its range; its `--verbose` stage sum is recorded as a median only, so it carries none.
+
     A column reads `t/o`, `mem` or `fail` (the worst, `fail` > `mem` > `t/o`) when any of the
     family's cells did not finish on that side, never a median over the cells that did. With the
     no-knowledge side timed out the speed-up becomes the lower bound sweep_pairs counts at timeout
@@ -117,6 +120,14 @@ def rq2(sweep):
     largest = _largest_n(sweep, lambda family: family)
     pairs = sweep_pairs.build_rows(sweep, SIMP, SIMP_NK, arms=True)
     ltlfsynt_ms = _ltlfsynt_ns(sweep, group=lambda family: family)
+    sums = defaultdict(list)
+    for (fam, cell_n, _, subject), rng in stage_sums(sweep["timings"]).items():
+        sums[(fam, cell_n, subject)].append(rng)
+    lt_full = defaultdict(list)
+    for r in sweep["ltlfsynt"]:
+        if r["status"] == "ok" and r.get("ltlfsynt_repetition_ns"):
+            reps = [x / 1e6 for x in r["ltlfsynt_repetition_ns"]]
+            lt_full[(r["family"], r["n"])].append((min(reps), r["ltlfsynt_median_ns"] / 1e6, max(reps)))
     lt_timed_out = {(r["family"], r["n"]) for r in sweep["ltlfsynt"] if sweep_report.ltlfsynt_timed_out(r)}
     rows = []
     for g in sorted({g for g, _ in pairs}):
@@ -124,13 +135,13 @@ def rq2(sweep):
         p = pairs.get((g, n))
         if p is None:
             continue
-        full, internal = ltlfsynt_ms.get((g, n), (None, None))
+        internal = ltlfsynt_ms.get((g, n), (None, None))[1]
         if (g, n) in lt_timed_out:
             full = internal = "t/o"
         else:
-            full, internal = _fmt_ms(full), _fmt_ms(internal)
-        knowledge = _fmt_ms(p["ek_ms"])
-        no_knowledge = _fmt_ms(p["formula_ms"])
+            full, internal = _fmt_range(_pool(lt_full[(g, n)])), _fmt_ms(internal)
+        knowledge = _fmt_range(_pool(sums[(g, n, SIMP)]))
+        no_knowledge = _fmt_range(_pool(sums[(g, n, SIMP_NK)]))
         if p["ek_finished"] < p["cells"]:
             knowledge = p["ek_marker"] or "n/a"
             speedup = "n/a"
