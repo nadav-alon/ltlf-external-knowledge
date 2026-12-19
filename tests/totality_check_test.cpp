@@ -115,22 +115,39 @@ TEST(TotalityCheck, NamesAnUncoveredLetterTheTransducerReallyLacks) {
 }
 
 TEST(TotalityCheck, EveryMethodRejectsAPartialKnowledgeTransducerBeforeSolving) {
-  auto dict = spot::make_bdd_dict();
-  const auto partial = Build(dict, true, false, false, false);
-  const auto lambda_partial = Build(dict, false, false, false, true);
+  struct Case {
+    bool in_dp, in_lp, out_dp, out_lp;
+    const char* who;
+    const char* what;
+  };
+  const Case cases[] = {{true, false, false, false, "T_in", "delta"},
+                        {false, true, false, false, "T_in", "lambda"},
+                        {false, false, true, false, "T_out", "delta"},
+                        {false, false, false, true, "T_out", "lambda"}};
   const auto phi = Phi("o");
   ltlf_ek::DfaProduct dfa;
   ltlf_ek::NfaProduct nfa;
   ltlf_ek::MtdfaProduct mtdfa;
   ltlf_ek::MtnfaProduct mtnfa;
   ltlf_ek::OtfMtdfaProduct otf;
-  for (ltlf_ek::Synthesis* m : std::initializer_list<ltlf_ek::Synthesis*>{
-           &dfa, &nfa, &mtdfa, &mtnfa, &otf}) {
-    EXPECT_THROW(m->synthesize(phi, Vars(), partial.t_in, partial.t_out),
-                 std::invalid_argument);
-    EXPECT_THROW(
-        m->synthesize(phi, Vars(), lambda_partial.t_in, lambda_partial.t_out),
-        std::invalid_argument);
+  for (const Case& c : cases) {
+    auto dict = spot::make_bdd_dict();
+    const auto k = Build(dict, c.in_dp, c.in_lp, c.out_dp, c.out_lp);
+    for (ltlf_ek::Synthesis* m : std::initializer_list<ltlf_ek::Synthesis*>{
+             &dfa, &nfa, &mtdfa, &mtnfa, &otf}) {
+      try {
+        m->synthesize(phi, Vars(), k.t_in, k.t_out);
+        ADD_FAILURE() << c.who << " " << c.what << ": partial input accepted";
+      } catch (const std::invalid_argument& e) {
+        const std::string msg = e.what();
+        EXPECT_NE(msg.find("require_total_knowledge"), std::string::npos) << msg;
+        EXPECT_NE(msg.find(std::string(c.who) + " is partial"), std::string::npos)
+            << msg;
+        EXPECT_NE(msg.find(std::string(c.what) + " is undefined"),
+                  std::string::npos)
+            << msg;
+      }
+    }
   }
 }
 
@@ -144,9 +161,13 @@ TEST(TotalityCheck, VerifyControllerRejectsAPartialKnowledgeTransducer) {
   g->new_edge(0, 0, bddtrue);
   const bdd o = bdd_ithvar(g->register_ap("o"));
   const OutputLabeledTransducer t_c(g, {o}, bdd_ithvar(g->register_ap("i")), o);
-  EXPECT_THROW(ltlf_ek::verify_controller(Phi("o"), Vars(), partial.t_in,
-                                          partial.t_out, t_c),
-               std::invalid_argument);
+  try {
+    ltlf_ek::verify_controller(Phi("o"), Vars(), partial.t_in, partial.t_out, t_c);
+    FAIL() << "a partial transducer was accepted";
+  } catch (const std::invalid_argument& e) {
+    EXPECT_NE(std::string(e.what()).find("T_out is partial"), std::string::npos)
+        << e.what();
+  }
 }
 
 }  // namespace

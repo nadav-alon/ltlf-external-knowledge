@@ -396,6 +396,39 @@ TEST(LtlfEkSynthExitCodes, MalformedTransducerFileIsUsageError) {
             2);
 }
 
+// A partial T_out file parses; the totality check rejects it at solve entry,
+// for a method and for --model-check alike, exit 2 naming the transducer.
+TEST(LtlfEkSynthExitCodes, PartialKnownTransducerFileIsRejectedAtSolveEntry) {
+  const ScopedTempFile part_file(
+      "input_free: i\n"
+      "input_known:\n"
+      "output_free:\n"
+      "output_known: o\n");
+  const ScopedTempFile tout_file(
+      "HOA: v1\n"
+      "States: 1\n"
+      "Start: 0\n"
+      "AP: 2 \"i\" \"o\"\n"
+      "acc-name: all\n"
+      "Acceptance: 0 t\n"
+      "--BODY--\n"
+      "State: 0\n"
+      "  [0] 0\n"
+      "--END--\n"
+      "%%LAMBDA\n"
+      "state 0: o <-> i\n");
+  for (const bool model_check : {false, true}) {
+    std::vector<std::string> args{"--dfa-product", "--formula=G(o <-> i)",
+                                  "--part-file", part_file.path(),
+                                  "--known-output-transducer", tout_file.path()};
+    if (model_check) args.push_back("--model-check");
+    const CliResult r = RunCli(args);
+    EXPECT_EQ(r.exit_code, 2) << r.stderr_text;
+    EXPECT_NE(r.stderr_text.find("T_out is partial"), std::string::npos)
+        << r.stderr_text;
+  }
+}
+
 // --- not-yet-implemented deferrals -> exit 1 --------------------------------
 
 TEST(LtlfEkSynthExitCodes, UnwiredMethodFlagExitsOne) {
