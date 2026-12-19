@@ -135,11 +135,11 @@ We compare six arms:
 \begin{itemize}
 \item the no-knowledge product
 \item \tool{ltlfsynt}
-\item our method with a $\Tout$ extracted by \tool{ltlf-ek-deps} (\emph{derived});
-\item our method with a hand-written $\Tout$, for \texttt{mux} at $n \in \{16, 32, 64\}$ and for \texttt{shift} at every $n$ (\emph{compact});
-\item both of these with the dependent outputs fixed, $\Xdep := \lambda$, so the controller no longer chooses them (\emph{derived-fixed}, \emph{compact-fixed}), more closely matching the TACAS'24 divide and conquer approach.
+\item our method with a $\Tout$ extracted by \tool{ltlf-ek-deps} (\emph{extracted});
+\item our method with a hand-written $\Tout$, for \texttt{mux} at $n \in \{16, 32, 64\}$ and for \texttt{shift} at every $n$ (\emph{hand-written});
+\item each of these with $\Xdep$ \emph{projected} out of the controller's choice, $\Xdep := \lambda$, so the controller no longer chooses the dependent outputs (\emph{extracted, projected}, \emph{hand-written, projected}), as in the TACAS'24 divide and conquer approach.
 \end{itemize}
-No lemma yet shows that fixing the dependent outputs preserves realizability; its correctness here is only empirical.
+No lemma yet shows that projecting out the dependent outputs preserves realizability; its correctness here is only empirical.
 All arms agree on every verdict where they finish, and every controller we could verify is safe.
 
 \begin{table}[H]
@@ -150,7 +150,9 @@ All arms agree on every verdict where they finish, and every controller we could
 One repetition on shared nodes.}\label{tab:outdep-results}
 \begin{tabular}{lcccccc}
 \toprule
-Instance & no-knowledge & \tool{ltlfsynt} & derived & compact & derived-fixed & compact-fixed \\
+& & & \multicolumn{2}{c}{$\Xdep$ in the game} & \multicolumn{2}{c}{$\Xdep$ projected out} \\
+\cmidrule(lr){4-5} \cmidrule(lr){6-7}
+Instance & no-knowledge & \tool{ltlfsynt} & extracted & hand-written & extracted & hand-written \\
 \midrule
 \texttt{mux}-16 & 2.69 & 0.02 & 3.74 & 3.82 & 0.68 & 0.33 \\
 \texttt{mux}-32, -64 & timeout & $\le 0.04$ & timeout & timeout & timeout & timeout \\
@@ -164,12 +166,12 @@ Instance & no-knowledge & \tool{ltlfsynt} & derived & compact & derived-fixed & 
 
 \subsubsection{Against the No-Knowledge Product}
 
-$\Tout$ on its own makes our method slower: \emph{derived} and \emph{compact} both lose to the no-knowledge product.
-Only the fixed arms are faster: \emph{compact-fixed} is $8\times$ faster on \texttt{mux}-16, and faster than NK on \texttt{shift}-20 but under the $2\times$ bar.
+$\Tout$ on its own makes our method slower: \emph{extracted} and \emph{hand-written} both lose to the no-knowledge product.
+Only the projected arms are faster: \emph{hand-written, projected} is $8\times$ faster on \texttt{mux}-16, and faster than NK on \texttt{shift}-20 but under the $2\times$ bar.
 Both are one repetition on shared nodes.
 
 \subsubsection{Against \tool{ltlfsynt}}
-On every instance where \tool{ltlfsynt} finishes, it is faster than our method, even with fixed outputs.
+On every instance where \tool{ltlfsynt} finishes, it is faster than our method, even with projected outputs.
 
 \subsection{Negative and Surprising Results}
 \guide{Degenerate families, non-reproductions, cases with no gain. Keep them; they are findings.}
@@ -181,9 +183,9 @@ On \texttt{co-generated} it is the other way around: the knowledge makes the pro
 \textbf{Output-dependency knowledge misses its speed-up bar on the hard families.}
 The bar, set before the run, was a speed-up of at least $2\times$ over both the no-knowledge run (NK) and \tool{ltlfsynt} on at least one hard family (here mux and shift, each raced at growing sizes), with no verdict mismatch; the full hard-instance race, which times every arm on every size, does not meet it.
 On mux, \tool{ltlfsynt} solves every size from 16 to 64 in at most $0.04$\,s, so no knowledge arm can win.
-On shift, the best checked speed-up over NK is that of the \tool{--project-dependent-outputs} arm (compact knowledge, \tool{compact-fixed}) at shift-20, where \tool{ltlfsynt} times out.
+On shift, the best checked speed-up over NK is that of the \tool{--project-dependent-outputs} arm (hand-written knowledge, projected) at shift-20, where \tool{ltlfsynt} times out.
 It stays under the $2\times$ bar, from one repetition on shared nodes.
-The \tool{compact-fixed} arm times out from shift-22 up, and every other arm finishes at most shift-20.
+The hand-written, projected arm times out from shift-22 up, and every other arm finishes at most shift-20.
 There are $0$ verdict mismatches.
 This race is a separate run from the main sweep of \cref{sec:benchmarks}: it ran on the HPC on 2026-11-14 (ten nodes, \texttt{cn01}, \texttt{cn02}, \texttt{cn11} and \texttt{cn13}--\texttt{cn19}, Intel Xeon Gold 6130 at 2.10\,GHz), from a Release build at commit \texttt{021a915}, with Spot 2.15.1, one repetition and a 120\,s timeout per cell; the committed run is \texttt{docs/runs/2026-11-14-full-hard-race.json}.
 
