@@ -635,7 +635,8 @@ the existing term or update this file via `/glossary` — do not let drift happe
   Exactly as with the symbolic form, the automaton $\cons$ is the
   **intersection** `product(emits_dfa(t_in), emits_dfa(t_out))` and there is **no
   cons automaton** — $\cons$ has a per-letter form and nothing else. Where the
-  per-letter/symbolic forms *skip* a non-agreeing letter (`\cref{def:consistency}`,
+  per-letter/symbolic forms *skip* a non-agreeing letter (for T_C and internal
+  automata only; a partial T_in/T_out is rejected at solve entry, see *Totality check*) (`\cref{def:consistency}`,
   partiality clause), the automaton form **also skips** it — a missing edge, not a
   sink (sink dropped 2026-07-15). The two coincide by construction now, so the
   question this once flagged for `/theory-review` is **closed**: there is no
