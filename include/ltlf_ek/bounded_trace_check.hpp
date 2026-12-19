@@ -11,6 +11,7 @@
 #include "ltlf_ek/synthesis.hpp"
 #include "ltlf_ek/transducer.hpp"
 #include "ltlf_ek/variables.hpp"
+#include "ltlf_ek/verify_controller.hpp"
 
 namespace ltlf_ek {
 
@@ -76,5 +77,33 @@ BoundedTraceResult bounded_trace_check(const spot::formula& phi,
                                        const Transducer& t_out,
                                        const Controller& controller,
                                        std::size_t budget);
+
+enum class ReplayOutcome { confirmed, refuted, inconclusive };
+
+// replay_witness --- replays verify_controller's lasso against the tables
+// directly, with the same independence as bounded_trace_check (the Witness
+// type is the only thing shared with verify_controller).  The witness's
+// prefix, then its cycle repeated, is unrolled for up to `budget` letters;
+// each letter must be one the tables allow (T_in's and T_out's lambda agree on
+// the known variables, the controller's strategy has an edge for it) and no
+// non-empty prefix of the unrolled trace may satisfy phi.  A dead-end witness
+// (empty cycle) must also leave, at the last state, some free-input valuation
+// with no allowed letter.
+//
+//   confirmed     every check holds to the end of the unrolling.
+//   refuted       some letter is not allowed (or is not a full letter over
+//                 I∪O), some non-empty prefix satisfies phi, or the dead end
+//                 is absent.
+//   inconclusive  `budget` ran out before the lasso was unrolled once (prefix
+//                 plus one cycle) and nothing was refuted.
+//
+// phi is re-evaluated on each prefix of the unrolled trace, so the cost is
+// quadratic in min(budget, unrolled length).  Same rejections as
+// bounded_trace_check.
+ReplayOutcome replay_witness(const spot::formula& phi,
+                             const VariablePartition& vars,
+                             const Transducer& t_in, const Transducer& t_out,
+                             const Controller& controller,
+                             const Witness& witness, std::size_t budget);
 
 }  // namespace ltlf_ek

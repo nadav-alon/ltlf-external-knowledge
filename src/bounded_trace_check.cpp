@@ -310,4 +310,95 @@ BoundedTraceResult bounded_trace_check(const spot::formula& phi,
   }
   return {BoundedOutcome::pass, depth, std::nullopt};
 }
+
+ReplayOutcome replay_witness(const spot::formula& phi,
+                             const VariablePartition& vars,
+                             const Transducer& t_in, const Transducer& t_out,
+                             const Controller& controller,
+                             const Witness& witness, std::size_t budget) {
+  const spot::bdd_dict_ptr dict = t_in.dict();
+  if (controller.strategy->get_dict() != dict)
+    throw std::invalid_argument(
+        "replay_witness: the controller is on another bdd_dict than T_in");
+  const spot::twa_graph_ptr registrar = spot::make_twa_graph(dict);
+  const Universe u(vars, registrar);
+  require_total_functional(u, t_in, u.iknown, "T_in");
+  require_total_functional(u, t_out, u.oknown, "T_out");
+  const Strategy strategy(controller.strategy);
+
+  const auto slice_bits = [](const std::vector<std::size_t>& slice) {
+    Mask m = 0;
+    for (const std::size_t i : slice) m |= Mask{1} << i;
+    return m;
+  };
+  const Mask iknown_bits = slice_bits(u.iknown);
+  const Mask oknown_bits = slice_bits(u.oknown);
+
+  // The mask of a witness letter; nullopt when it is not a full letter over
+  // I∪O (some variable can be both true and false in it).
+  const auto mask_of = [&](bdd letter) -> std::optional<Mask> {
+    Mask m = 0;
+    for (std::size_t i = 0; i < u.atoms.size(); ++i) {
+      const bool can_true = (letter & bdd_ithvar(u.var[i])) != bddfalse;
+      const bool can_false = (letter & bdd_nithvar(u.var[i])) != bddfalse;
+      if (can_true == can_false) return std::nullopt;
+      if (can_true) m |= Mask{1} << i;
+    }
+    return m;
+  };
+
+  const std::size_t lasso = witness.prefix.size() + witness.cycle.size();
+  const std::size_t unroll = witness.cycle.empty() ? lasso : budget;
+
+  unsigned q_in = t_in.initial_state();
+  unsigned q_out = t_out.initial_state();
+  std::set<unsigned> cs{strategy.initial_state()};
+  std::vector<std::set<std::string>> trace;
+  std::size_t done = 0;
+  for (; done < unroll && done < budget; ++done) {
+    const bdd letter = done < witness.prefix.size()
+                           ? witness.prefix[done]
+                           : witness.cycle[(done - witness.prefix.size()) %
+                                           witness.cycle.size()];
+    const std::optional<Mask> m = mask_of(letter);
+    if (!m) return ReplayOutcome::refuted;
+    const bdd v = u.letter(*m);
+    if ((*m & iknown_bits) !=
+        *read_cube(u, u.iknown, *t_in.lambda(q_in, v)))
+      return ReplayOutcome::refuted;
+    if ((*m & oknown_bits) !=
+        *read_cube(u, u.oknown, *t_out.lambda(q_out, v)))
+      return ReplayOutcome::refuted;
+    std::set<unsigned> next;
+    for (const unsigned c : cs)
+      for (const unsigned d : strategy.step(c, v)) next.insert(d);
+    if (next.empty()) return ReplayOutcome::refuted;
+    cs = std::move(next);
+    q_in = *t_in.delta(q_in, v);
+    q_out = *t_out.delta(q_out, v);
+    trace.push_back(u.atoms_of(*m));
+    if (holds_on_trace(phi, trace)) return ReplayOutcome::refuted;
+  }
+  if (done < lasso) return ReplayOutcome::inconclusive;
+
+  if (witness.cycle.empty()) {
+    // A dead end: some free-input valuation leaves a controller state with no
+    // allowed output.
+    for (std::uint64_t f = 0; f < (std::uint64_t{1} << u.ifree.size()); ++f) {
+      Mask in = Universe::spread(u.ifree, f);
+      in |= *read_cube(u, u.iknown, *t_in.lambda(q_in, u.letter(in)));
+      for (const unsigned c : cs) {
+        bool has_move = false;
+        for (std::uint64_t o = 0;
+             o < (std::uint64_t{1} << u.ofree.size()) && !has_move; ++o)
+          has_move = !strategy.step(c, u.letter(in | Universe::spread(u.ofree, o)))
+                          .empty();
+        if (!has_move) return ReplayOutcome::confirmed;
+      }
+    }
+    return ReplayOutcome::refuted;
+  }
+  return ReplayOutcome::confirmed;
+}
+
 }  // namespace ltlf_ek

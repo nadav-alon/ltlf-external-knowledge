@@ -482,4 +482,76 @@ TEST(BoundedTraceCheck, NonFunctionalTOutIsRejected) {
                std::invalid_argument);
 }
 
+// ---------------------------------------------------------------------------
+// replay_witness.
+// ---------------------------------------------------------------------------
+
+using ltlf_ek::ReplayOutcome;
+using ltlf_ek::replay_witness;
+using ltlf_ek::Witness;
+
+bdd Letter(const Mealy& m, bool i, bool o) {
+  return (i ? m.i : !m.i) & (o ? m.o : !m.o);
+}
+
+// Commits !o at every step, so F(o) is never met: a lasso counterexample.
+Mealy AlwaysNotO() {
+  Mealy m(1);
+  m.g->new_edge(0, 0, !m.o);
+  return m;
+}
+
+ReplayOutcome Replay(const std::string& phi, const Mealy& m, const Witness& w,
+                     std::size_t budget = 200) {
+  auto t_in = trivial_transducer(IoVars(), Role::t_in, m.dict);
+  auto t_out = trivial_transducer(IoVars(), Role::t_out, m.dict);
+  return replay_witness(F(phi), IoVars(), t_in, t_out, m.controller(), w,
+                        budget);
+}
+
+Witness WitnessOf(const std::string& phi, const Mealy& m) {
+  auto t_in = trivial_transducer(IoVars(), Role::t_in, m.dict);
+  auto t_out = trivial_transducer(IoVars(), Role::t_out, m.dict);
+  const auto r = verify_controller(F(phi), IoVars(), t_in, t_out, m.controller());
+  EXPECT_FALSE(r.ok);
+  return *r.counterexample;
+}
+
+TEST(ReplayWitness, ConfirmsTheLassoVerifyControllerReturns) {
+  const Mealy m = AlwaysNotO();
+  EXPECT_EQ(Replay("F o", m, WitnessOf("F o", m)), ReplayOutcome::confirmed);
+}
+
+TEST(ReplayWitness, ConfirmsTheDeadEndWitnessVerifyControllerReturns) {
+  const Mealy m = OneStepThenStuck();
+  EXPECT_EQ(Replay("o & X[!] o", m, WitnessOf("o & X[!] o", m)),
+            ReplayOutcome::confirmed);
+}
+
+TEST(ReplayWitness, RefutesALetterTheControllerDoesNotAllow) {
+  const Mealy m = AlwaysNotO();
+  const Witness corrupted{{Letter(m, false, true)}, {Letter(m, false, false)}};
+  EXPECT_EQ(Replay("F o", m, corrupted), ReplayOutcome::refuted);
+}
+
+TEST(ReplayWitness, RefutesAPrefixThatSatisfiesPhi) {
+  const Mealy m = AlwaysO();
+  const Witness corrupted{{Letter(m, false, true)}, {Letter(m, false, true)}};
+  EXPECT_EQ(Replay("F o", m, corrupted), ReplayOutcome::refuted);
+}
+
+TEST(ReplayWitness, RefutesADeadEndWitnessWhereTheControllerStillHasAMove) {
+  const Mealy m = AlwaysNotO();
+  const Witness corrupted{{Letter(m, false, false)}, {}};
+  EXPECT_EQ(Replay("F o", m, corrupted), ReplayOutcome::refuted);
+}
+
+TEST(ReplayWitness, IsInconclusiveWhenTheBudgetIsBelowOneUnrolling) {
+  const Mealy m = AlwaysNotO();
+  const Witness w = WitnessOf("F o", m);
+  ASSERT_GE(w.prefix.size() + w.cycle.size(), 1u);
+  EXPECT_EQ(Replay("F o", m, w, /*budget=*/w.prefix.size() + w.cycle.size() - 1),
+            ReplayOutcome::inconclusive);
+}
+
 }  // namespace
