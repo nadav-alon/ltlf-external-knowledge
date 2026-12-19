@@ -1463,7 +1463,9 @@ states](#minimized-product-states), the *minimized nk-product ratio*.
   `translation to MTDFA (1 roots, 0 APs) took 0.004 seconds`, and in full synthesis of a realizable
   spec `Mealy machine (1 states) created in 0.001 seconds`): the solver's work without process
   startup. It is missing, never 0, when the stage lines are missing or unparseable or the run
-  timed out.
+  timed out. The race JSON also lists the stage sum of every finished repeat that printed stage
+  lines as `ltlfsynt_internal_repetition_ns`; the list is empty when none did, and the median is
+  missing whenever a repeat lacked its stage lines, so the list can be shorter than the repeats.
 - **C++:** `LtlfsyntVerbose::internal_ns` (`include/ltlf_ek/ltlfsynt_verbose.hpp`), read from
   the transcript by `parse_ltlfsynt_verbose`, which returns a `LtlfsyntVerbose`.
 - **Do not call it:** ltlfsynt time, which is timed around a subprocess and includes the startup floor.

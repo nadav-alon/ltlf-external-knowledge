@@ -884,8 +884,10 @@ struct LtlfsyntRow {
   std::optional<std::uint64_t> ltlfsynt_internal_ns;
   std::optional<std::uint64_t> ltlfsynt_max_ns;  // max over the finished repeats
   std::vector<std::uint64_t> ltlfsynt_repetition_ns;  // every finished repeat, in order
-  // The --verbose stage sum of every finished repeat, in order; empty when the
-  // row has no internal time (a timeout, or a repeat without stage lines).
+  // The --verbose stage sum of every finished repeat that printed stage lines,
+  // in order. It can be shorter than ltlfsynt_repetition_ns (a repeat without
+  // stage lines) and is empty when none had any; the median above stays
+  // missing in those cases.
   std::vector<std::uint64_t> ltlfsynt_internal_repetition_ns;
 };
 
@@ -1531,11 +1533,9 @@ int main(int argc, char** argv) {
             row.ltlfsynt_max_ns =
                 *std::max_element(samples_ns.begin(), samples_ns.end());
             row.ltlfsynt_repetition_ns = samples_ns;
+            row.ltlfsynt_internal_repetition_ns = internal_samples_ns;
             if (!any_timeout && !internal_missing)
-            {
               row.ltlfsynt_internal_ns = Median(internal_samples_ns);
-              row.ltlfsynt_internal_repetition_ns = internal_samples_ns;
-            }
             row.ltlfsynt_verdict = *synt_realizable ? "REALIZABLE" : "UNREALIZABLE";
             instance_verdicts.emplace_back("ltlfsynt", *synt_realizable);
             // Stop-list item 4: a verdict disagreement is an O5-class

@@ -285,9 +285,16 @@ TEST(BenchSweep, LtlfsyntRowRecordsInternalTimeFromVerbose) {
 }
 
 TEST(BenchSweep, LtlfsyntRowListsTheStageSumOfEveryRepetition) {
+  // Each call prints a different stage time, counted in a file beside the stub.
+  const std::string counter = std::string(LTLF_EK_REPO_ROOT) + "/build/benchout/internal_reps.count";
+  std::remove(counter.c_str());
   const std::string stub = WriteStubLtlfsynt(
       "internal_reps_ltlfsynt.sh",
-      "echo 'translation to MTDFA (5 roots, 0 APs) took 0.25 seconds' >&2\n"
+      "c='" + counter + "'\n"
+      "n=$(cat \"$c\" 2>/dev/null || echo 0)\n"
+      "n=$((n + 1))\necho $n > \"$c\"\n"
+      "case $n in 1) t=0.30;; 2) t=0.10;; *) t=0.20;; esac\n"
+      "echo \"translation to MTDFA (5 roots, 0 APs) took $t seconds\" >&2\n"
       "echo REALIZABLE\nexit 0\n");
   const std::string json = RunSweep(
       "bench_sweep_ltlfsynt_internal_reps",
@@ -295,8 +302,37 @@ TEST(BenchSweep, LtlfsyntRowListsTheStageSumOfEveryRepetition) {
       "--repeat=3 --timeout=20 --ltlfsynt=" + stub,
       /*tolerate_verdict_finding=*/true);
   std::remove(stub.c_str());
+  std::remove(counter.c_str());
+  EXPECT_NE(json.find("\"ltlfsynt_internal_ns\":200000000,"), std::string::npos);
   EXPECT_NE(json.find("\"ltlfsynt_internal_repetition_ns\":"
-                      "[250000000,250000000,250000000]"),
+                      "[300000000,100000000,200000000]"),
+            std::string::npos);
+}
+
+// One of two repeats times out: the median stays null, the finished repeat's
+// stage sum is still listed.
+TEST(BenchSweep, LtlfsyntPartialTimeoutListsTheFinishedRepetitionsStageSum) {
+  const std::string counter =
+      std::string(LTLF_EK_REPO_ROOT) + "/build/benchout/partial_reps.count";
+  std::remove(counter.c_str());
+  const std::string stub = WriteStubLtlfsynt(
+      "partial_reps_ltlfsynt.sh",
+      "c='" + counter + "'\n"
+      "n=$(cat \"$c\" 2>/dev/null || echo 0)\n"
+      "n=$((n + 1))\necho $n > \"$c\"\n"
+      "echo 'translation to MTDFA (5 roots, 0 APs) took 0.25 seconds' >&2\n"
+      "[ $n -ge 2 ] && sleep 30\n"
+      "echo REALIZABLE\nexit 0\n");
+  const std::string json = RunSweep(
+      "bench_sweep_ltlfsynt_partial_reps",
+      "--families=cons-prunes --subjects=dfa-product --n-min=2 --n-max=2 "
+      "--repeat=2 --timeout=1 --ltlfsynt=" + stub,
+      /*tolerate_verdict_finding=*/true);
+  std::remove(stub.c_str());
+  std::remove(counter.c_str());
+  EXPECT_NE(json.find("\"status\":\"partial_timeout\""), std::string::npos);
+  EXPECT_NE(json.find("\"ltlfsynt_internal_ns\":null,"), std::string::npos);
+  EXPECT_NE(json.find("\"ltlfsynt_internal_repetition_ns\":[250000000]"),
             std::string::npos);
 }
 
@@ -305,6 +341,8 @@ TEST(BenchSweep, LtlfsyntRowWithoutStageLinesHasNullInternalTimeNotZero) {
       LtlfsyntRowsWith("verbose_absent", "echo REALIZABLE\nexit 0\n");
   EXPECT_NE(rows.find("\"status\":\"ok\""), std::string::npos);
   EXPECT_NE(rows.find("\"ltlfsynt_internal_ns\":null,"),
+            std::string::npos);
+  EXPECT_NE(rows.find("\"ltlfsynt_internal_repetition_ns\":[]"),
             std::string::npos);
 }
 
@@ -318,6 +356,8 @@ TEST(BenchSweep, LtlfsyntTimeoutHasNullInternalTimeNotZero) {
   EXPECT_NE(rows.find("\"ltlfsynt_internal_ns\":null,"),
             std::string::npos);
   EXPECT_EQ(rows.find("\"ltlfsynt_internal_ns\":0"), std::string::npos);
+  EXPECT_NE(rows.find("\"ltlfsynt_internal_repetition_ns\":[]"),
+            std::string::npos);
 }
 
 // Provenance names the CPU model beside the hostname, as lscpu reports it.

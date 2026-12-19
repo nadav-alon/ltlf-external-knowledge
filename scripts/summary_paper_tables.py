@@ -6,7 +6,8 @@
 Writes OUT_DIR/rq1.tex, rq2.tex (tabular bodies for tab:rq1, tab:rq2) and prune-ratio.tex,
 speedup.tex (pgfplots series for fig:prune, fig:speedup). The knowledge / no-knowledge pair is
 `otf-mtdfa-product-otfsolve-simp` against `otf-mtdfa-product-nk-otfsolve-simp`; ltlfsynt is full
-synthesis, with the summed stage times it prints as its internal time.
+synthesis, with the summed stage times it prints as its internal time: the stages column is their
+median, followed by (min--max) over every repetition when the sweep recorded them and they differ.
 """
 import argparse
 import json
@@ -57,18 +58,21 @@ def _ltlfsynt_ns(sweep, group=family_group):
     """(group, n) -> (median full-synthesis ms, median internal-stage ms, (min, max) internal-stage ms).
 
     The median is over the group's ok cells; the range is over every finished repetition of those
-    cells, or None when no cell recorded its repetitions."""
-    acc = defaultdict(lambda: ([], [], []))
+    cells, or None unless every one of those cells recorded its repetitions."""
+    acc = defaultdict(lambda: ([], [], [], []))
     for r in sweep["ltlfsynt"]:
         if r["status"] != "ok":
             continue
-        full, internal, reps = acc[(group(r["family"]), r["n"])]
+        full, internal, reps, recorded = acc[(group(r["family"]), r["n"])]
         if r.get("ltlfsynt_median_ns") is not None:
             full.append(r["ltlfsynt_median_ns"] / 1e6)
         if r.get("ltlfsynt_internal_ns") is not None:
             internal.append(r["ltlfsynt_internal_ns"] / 1e6)
-            reps.extend(ns / 1e6 for ns in r.get("ltlfsynt_internal_repetition_ns") or [])
-    return {k: (_med(f), _med(i), (min(p), max(p)) if p else None) for k, (f, i, p) in acc.items()}
+            cell = r.get("ltlfsynt_internal_repetition_ns") or []
+            reps.extend(ns / 1e6 for ns in cell)
+            recorded.append(bool(cell))
+    return {k: (_med(f), _med(i), (min(p), max(p)) if p and all(ok) else None)
+            for k, (f, i, p, ok) in acc.items()}
 
 
 def _largest_n(sweep, group):
@@ -87,7 +91,9 @@ def rq2(sweep):
     A column reads `t/o`, `mem` or `fail` (the worst, `fail` > `mem` > `t/o`) when any of the
     family's cells did not finish on that side, never a median over the cells that did. With the
     no-knowledge side timed out the speed-up becomes the lower bound sweep_pairs counts at timeout
-    over the knowledge median; with the knowledge side unfinished it is `n/a`. A no-knowledge cell
+    over the knowledge median; with the knowledge side unfinished it is `n/a`. The ltlfsynt stages
+    column is the median stage sum, with (min--max) of every repetition when all the cells recorded
+    them and the two differ. A no-knowledge cell
     that ran out of memory or crashed gives neither a speed-up nor a bound; `excluded` counts them.
     """
     largest = _largest_n(sweep, lambda family: family)
@@ -105,8 +111,8 @@ def rq2(sweep):
             full = internal = "t/o"
         else:
             full, internal = _fmt_ms(full), _fmt_ms(internal)
-            if spread is not None:
-                internal += f" ({spread[0]:.2f}--{spread[1]:.2f})"
+            if spread is not None and spread[0] != spread[1]:
+                internal += f" ({_fmt_ms(spread[0])}--{_fmt_ms(spread[1])})"
         knowledge = _fmt_ms(p["ek_ms"])
         no_knowledge = _fmt_ms(p["formula_ms"])
         if p["ek_finished"] < p["cells"]:
@@ -124,7 +130,7 @@ def rq2(sweep):
             speedup = _fmt_speedup(p["speedup"])
         rows.append([g, f"{n}", knowledge, no_knowledge, speedup, str(p["failed"]), full, internal])
     head = ["family", "$N$", "knowledge (ms)", "no knowledge (ms)", "knowledge speed-up",
-            "excluded", "\\tool{ltlfsynt} (ms)", "\\tool{ltlfsynt} stages (ms)"]
+            "excluded", "\\tool{ltlfsynt} (ms)", "\\tool{ltlfsynt} stages (ms; min--max)"]
     return _tabular(head, rows)
 
 
