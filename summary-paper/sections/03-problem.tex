@@ -46,10 +46,13 @@ $\pi$ is consistent with $T$ if, for every step $i$, $s_i$ is defined and $\lamb
 \subsection{The Synthesis Problem}
 \begin{definition}[Synthesis with external knowledge]\label{def:problem}
 Given a specification $\varphi$ in $\LTLf$ over $\mathcal{V} = \mathcal{I} \cup \mathcal{O}$ and external-knowledge transducers $\Tin$ and $\Tout$, find a controller transducer $T_C$ that, at each step, reads the inputs $\mathcal{I}$, sets the free outputs $\Ofree$, and decides whether to end the trace.
-In each step the environment sets $\Ifree$, $\Tin$ sets $\Iknown$, $T_C$ sets $\Ofree$, and $\Tout$ sets $\Oknown$, so every trace produced this way is consistent with $\Tin$ and $\Tout$.
+In each step the environment sets $\Ifree$, $\Tin$ sets $\Iknown$, $T_C$ sets $\Ofree$, and $\Tout$ sets $\Oknown$, so every trace produced this way is consistent with $\Tin$ and $\Tout$ (\cref{fig:step}).
 $T_C$ is a solution if every trace it produces, against every environment, satisfies $\varphi$.
 If no such controller exists, we report that the problem is unrealizable.
 \end{definition}
+
+\input{figures/def3-step}
+\input{figures/def3-trace}
 
 \subsection{Running Example}
 \begin{example}\label{ex:running}
