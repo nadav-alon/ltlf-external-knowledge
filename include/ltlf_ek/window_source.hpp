@@ -8,17 +8,21 @@ namespace ltlf_ek {
 
 // The co-generated (T_in, psi_in) family (docs/prd/generated-corpus-oracle.md):
 // one bounded-memory source, Iknown_t a total boolean function f
-// of the free-input window ifree_t .. ifree_{t-d} (ifree_{<0} = false), seen
+// of the window of signals s_t .. s_{t-d} (s_{<0} = false), seen
 // two ways.  window_tin_file is the table T_in whose state is the last d
-// free-input letters; window_psi_in is the safety formula in the guarded
-// weak-X shape: pure safety, each clause "the free-input window seen so far
+// window letters; window_psi_in is the safety formula in the guarded
+// weak-X shape: pure safety, each clause "the window seen so far
 // -> weak X^i of the value f gives k", with the window cut short at the start
 // (ifree_{<0} = false) and no strong X, so a total strategy imposes safety
 // only (the delay member at d = 1 is (!k) & G(a -> X k) & G(!a -> X !k)).  The two denote the same language by
 // construction, so an external psi_in is declared as data, never inferred
 // from the transducer (comparability tier t1).
 //
-// Free inputs are a0, a1, ...; the one known input is k.
+// Window signals are a0, a1, ... for T_in (the one known input is k); the
+// T_out side (window_tout_file / window_psi_out) is the same shape over
+// caller-named signals `sources` (Ifree, Ofree, or k) with the known output x
+// as `target`, so the known output is a function of a window of signals the
+// controller reads (T_out reads Sigma0 = I u Ofree).
 
 // The four members of the bounded-memory family.
 enum class WindowKind { kConst, kCopy, kDelay, kWindow };
@@ -29,9 +33,9 @@ const char* WindowKindName(WindowKind kind);
 // The bounded-memory source: which Iknown, window depth, boolean function.
 struct WindowSource {
   WindowKind kind = WindowKind::kConst;
-  int free_inputs = 1;  // m
+  int free_inputs = 1;  // m, the number of window signals
   int depth = 0;        // d
-  // Truth table of f, indexed by bit j*m + v = value of free input v at
+  // Truth table of f, indexed by bit j*m + v = value of window signal v at
   // position t-j.
   std::vector<bool> table;
   // Window signals in bit order; empty = a0..a<free_inputs-1> (T_in).
@@ -61,11 +65,12 @@ WindowSource draw_window_source(std::mt19937& rng);
 WindowSource draw_output_window_source(std::mt19937& rng,
                                        const std::vector<std::string>& readable);
 
-// The HOA + %%LAMBDA text of the table T_in of `src` (input file format of
-// parse_transducer).
+// The HOA + %%LAMBDA text of the table of `src`, over `sources`, setting
+// `target` (input file format of parse_transducer): state = the last d window
+// letters.
 std::string window_tin_file(const WindowSource& src);
 
-// The LTLf psi_in of `src`.
+// The LTLf safety formula of `src`, over `sources`, constraining `target`.
 std::string window_psi_in(const WindowSource& src);
 
 // The HOA + %%LAMBDA text of the table T_out of `src` (parse_transducer
