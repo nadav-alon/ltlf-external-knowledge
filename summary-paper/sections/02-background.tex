@@ -5,16 +5,38 @@
 traces over $2^{\mathcal{I}\cup\mathcal{O}}$. Cite \cite{DeGiacomoVardi2013}.}
 
 $\LTLf$~\cite{DeGiacomoVardi2013} is a variant of LTL that is interpreted over finite traces.
-That means we have the same operators as LTL, such as $G$ (Globally), $F$ (Finally), $X$ (Next), etcetera.
-Traces must be of length at least 1.
-A trace is a word over the alphabet $2^{\mathcal{V}}$, where $\mathcal{V}$ is the set of variables; we write $\pi[i]$ for its letter at step $i$ and $\pi[0..i]$ for its prefix up to step $i$.
+We give the semantics in the style of~\cite{DuretLutzZPDV2025}.
+A trace is a nonempty word $\pi \in \Traces$ over the alphabet $2^{\mathcal{V}}$, where $\mathcal{V}$ is the set of variables; we write $n = |\pi| \ge 1$ for its length, $\pi[i]$ for its letter at step $i$, and $\pi[0..i]$ for its prefix up to step $i$.
 For a letter $v$ and a set of variables $U$, $v|_U = v \cap U$ is the restriction of $v$ to $U$.
 
 The Next operator usually assumes that there is always a next state; on finite traces there is not, so we have weak and strong next operators.
-The weak next operator $X$ is true in the last state of a trace, while the strong next operator $X[!]$ is false in the last state of a trace.
+The weak next operator $\X$ is true in the last state of a trace, while the strong next operator $\Xs$ is false in the last state of a trace.
+Formulas are built from $\top$, $\bot$, variables $p \in \mathcal{V}$, $\neg$, $\wedge$, $\X$, $\Xs$ and $\U$, with $\F\varphi \equiv \top \U \varphi$ and $\G\varphi \equiv \neg\F\neg\varphi$.
+For $0 \le i < n$, the satisfaction relation $\pi, i \models \varphi$ is defined by cases:
+\begin{align*}
+\pi, i &\models p              && \text{iff } p \in \pi[i], \\
+\pi, i &\models \neg\varphi    && \text{iff } \pi, i \not\models \varphi, \\
+\pi, i &\models \varphi \wedge \psi && \text{iff } \pi, i \models \varphi \text{ and } \pi, i \models \psi, \\
+\pi, i &\models \X\varphi      && \text{iff } i + 1 = n \text{ or } \pi, i+1 \models \varphi, \\
+\pi, i &\models \Xs\varphi     && \text{iff } i + 1 < n \text{ and } \pi, i+1 \models \varphi, \\
+\pi, i &\models \varphi \U \psi && \text{iff } \exists j \in [i, n).\ \pi, j \models \psi \text{ and } \forall k \in [i, j).\ \pi, k \models \varphi.
+\end{align*}
+A trace satisfies a formula, $\pi \models \varphi$, iff $\pi, 0 \models \varphi$, and the language of $\varphi$ is $\Lang{\varphi} = \{\pi \in \Traces \mid \pi \models \varphi\}$.
 
 A similar logic is Past-$\LTLf$, which is interpreted over finite traces but with past operators.
-Each future operator has a past counterpart: $Y$ (Yesterday) for $X$, $O$ (Once) for $F$, $H$ (Historically) for $G$, and $S$ (Since) for $U$ (Until).
+Each future operator has a past counterpart: $\Once$ (Once) for $\F$, $\Hist$ (Historically) for $\G$, and $\Since$ (Since) for $\U$ (Until).
+Next has two counterparts, one per strength, as in~\cite{HausmannZPWDP2025}: the strong yesterday $\Ys$ is false at position $0$, and the weak yesterday $\Y$ is true at position $0$:
+\begin{align*}
+\pi, i &\models \Ys\varphi \quad\text{iff}\quad i > 0 \text{ and } \pi, i-1 \models \varphi, \\
+\pi, i &\models \Y\varphi \quad\text{iff}\quad i = 0 \text{ or } \pi, i-1 \models \varphi, \\
+\pi, i &\models \varphi \Since \psi \quad\text{iff}\quad \exists j \in [0, i].\ \pi, j \models \psi \text{ and } \forall k \in (j, i].\ \pi, k \models \varphi,
+\end{align*}
+with $\Once\varphi \equiv \top \Since \varphi$ and $\Hist\varphi \equiv \neg\Once\neg\varphi$.
+A past formula holds on $\pi$ iff $\pi, n-1 \models \varphi$.
+The duality maps $\X \mapsto \Y$, $\Xs \mapsto \Ys$, $\U \mapsto \Since$, $\F \mapsto \Once$ and $\G \mapsto \Hist$, and commutes with the Boolean connectives; write $\overline{\varphi}$ for the image of $\varphi$ and $\pi^{r}$ for the reversal of $\pi$.
+Then $\pi, i \models \varphi$ iff $\pi^{r}, n-1-i \models \overline{\varphi}$.
+In particular, $\X$ at the last position of $\pi$ and $\Y$ at position $0$ of $\pi^{r}$ are both true, and $\Xs$ and $\Ys$ are both false there.
+A single $\Y$ paired with both nexts would break this on $\Xs\top$.
 
 \subsection{Automata on Finite Words}
 \guide{NFA, DFA, determinisation blow-up, minimisation. Past-$\LTLf$ and the reverse/mirror
@@ -27,7 +49,7 @@ The NFA of a formula can have $2^{O(|\varphi|)}$ states, and the DFA $2^{2^{O(|\
 The translation from $\LTLf$ to DFA can be done by translating to NFA and determinizing, or directly by \emph{formula progression}: each state is a formula, and reading a letter rewrites it into the formula that the rest of the trace must satisfy.
 
 Using Past-$\LTLf$, we can get an NFA of single-exponential size another way.
-We replace every operator of $\varphi$ with its past counterpart, translate the resulting past formula to a DFA, which is only single-exponential for past formulas, and then reverse that DFA to get an NFA for $\varphi$.
+We replace every operator of $\varphi$ with its past counterpart, translate the resulting past formula to a DFA, which is only single-exponential for past formulas~\cite{DeGiacomoDFR2020}, and then reverse that DFA to get an NFA for $\varphi$.
 
 \subsection{Reactive Synthesis on Finite Traces}
 \guide{Controller as a transducer; realizability; DFA game.
@@ -40,10 +62,20 @@ The system wins if the trace it stops on satisfies the specification, and the sy
 
 Such a strategy can be implemented as a transducer, a finite state machine that reads the input variables, stores the history of the trace in its state, and outputs values for the output variables.
 
-A nuance of the synthesis problem is the turn order, which determines who moves first.
-If the environment moves first in each step, the system sees the current inputs before choosing its outputs; this is a \emph{Mealy} controller.
-If the system moves first, it sees only past inputs; this is a \emph{Moore} controller.
-We use the Mealy setting throughout.
+\begin{definition}[Turn order]\label{def:turn-order}
+A controller is a function $\rho : (2^{\mathcal{I}})^{*} \to 2^{\mathcal{O}}$ from input histories to outputs.
+It induces the trace $\pi$ over $\mathcal{I} \cup \mathcal{O}$ whose inputs are chosen by the environment and whose outputs satisfy
+\[
+  \text{Mealy:}\ \ \pi[i]|_{\mathcal{O}} = \rho\bigl(\pi[0..i]|_{\mathcal{I}}\bigr),
+  \qquad
+  \text{Moore:}\ \ \pi[i]|_{\mathcal{O}} = \rho\bigl(\pi[0..i-1]|_{\mathcal{I}}\bigr),
+\]
+where $\pi[0..-1]$ is the empty prefix and the restriction is applied letter by letter.
+In the Mealy setting the environment moves first in each step and the system sees the current inputs before choosing its outputs; in the Moore setting it sees only past inputs.
+\end{definition}
+
+We use the Mealy setting throughout, like the default of \tool{ltlfsynt}~\cite{DuretLutzZPDV2025}.
+The agent-first (Moore) game is used by~\cite{ZhuTLPV2017,AminofDDFRZ2025}, and the environment-first one by~\cite{DeGiacomoVardi2015}.
 
 \subsection{Symbolic Representations}
 \guide{BDDs, multi-terminal DFAs (MTDFA) in Spot; why an mtdfa representation is a second
