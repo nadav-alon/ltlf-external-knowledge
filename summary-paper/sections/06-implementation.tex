@@ -30,7 +30,7 @@ Both $\delta$ and $\lambda$ may be partial, and the acceptance condition of the 
 The \texttt{--model-check} flag checks a controller $T_C$ against \cref{def:problem}, taking it either from the selected method or from a file given with \texttt{--controller}.
 It builds the product of the DFA of $\varphi$ with $\Tin$, $\Tout$ and $T_C$.
 $T_C$ may leave some free outputs open, and the verifier counts each way of fixing them as an environment move, so the check is still a one-player game and \texttt{SAFE} means every controller obtained by fixing the open outputs is correct.
-$\Tin$ and $\Tout$ must be functional for this check.
+$\Tin$ and $\Tout$ must be functional, that is, fix every variable they produce from the state and the visible input, and the verifier rejects any that is not.
 The environment wins from a non-accepting state if it can stay in non-accepting states forever, or reach a state where some free input has no letter consistent with the transducers.
 The verifier computes this set as a greatest fixpoint and reports \texttt{SAFE} if the initial state is outside it, and \texttt{UNSAFE} with a counterexample play otherwise.
 
