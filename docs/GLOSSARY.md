@@ -1625,6 +1625,19 @@ states](#minimized-product-states), the *minimized nk-product ratio*.
   evaluated at position 0; an empty trace or an operator outside its list throws
   `std::invalid_argument`.
 - **Do not call it:** independent check, trace oracle, model check.
+- **Controller check:** `bounded_trace_check(phi, vars, t_in, t_out, controller, budget)`
+  enumerates the plays of a controller against T_in / T_out breadth-first, one layer
+  per step, and evaluates $\varphi$ on each with `holds_on_trace`; it shares no code
+  with `verify_controller` or the methods. It returns a `BoundedTraceResult`
+  (`outcome`, `depth`, `play`) whose `BoundedOutcome` is `pass` (no open play left),
+  `fail` (a play reaches a dead end: the controller has no move) or `inconclusive`
+  (more than `budget` steps explored). A T_in or T_out that is partial or
+  non-functional throws `std::invalid_argument`. Small instances only; no CLI flag.
+- **Witness replay:** `replay_witness(phi, vars, t_in, t_out, controller, witness, budget)`
+  unrolls a `Witness` from `verify_controller` against the tables and returns a
+  `ReplayOutcome`: `confirmed`, `refuted` (a letter the tables do not allow, a
+  non-empty prefix that satisfies $\varphi$, or a claimed dead end that is not one) or
+  `inconclusive` (budget below one unrolling).
 
 ### Produced-trace equivalence
 - **`main.tex`:** — (no symbol; library API, `docs/prd/engineered-domain-families.md`).

@@ -34,8 +34,8 @@
 // method reaches through ForwardProgression) and, for the Controller overload,
 // controller_as_transducer (unsplit_2step) with them.  A bug in any of those
 // passes here.
-// TODO[#490]: point to the check sharing none of them once it lands; see also
-// the note on verify_controller in verify_controller.hpp.
+// bounded_trace_check is the check sharing none of them; see also the note on
+// verify_controller in verify_controller.hpp.
 namespace ltlf_ek {
 namespace {
 

@@ -36,8 +36,8 @@ struct VerifyResult {
 // and build_product; builds the attractor independently.
 // Not an independent check: it shares build_product, ltlf_to_dfa and (for the
 // Controller overload) controller_as_transducer with the methods it verifies.
-// TODO[#490]: point to bounded_trace_check as the check sharing none of them
-// once it lands.
+// bounded_trace_check (bounded_trace_check.hpp) is the check sharing none of
+// them, for small instances.
 // NEVER calls solve_dfa / solve_game --- see docs/prd/controller-verifier.md
 // "Behaviour / semantics" for the Bad nu-fixpoint this implements.
 //
