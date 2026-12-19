@@ -1,3 +1,5 @@
+#include <map>
+#include <optional>
 #include <random>
 #include <stdexcept>
 #include <string>
@@ -230,8 +232,11 @@ TEST(WindowSource, ToutDelayOnOfreeHasTheHandCheckedText) {
   EXPECT_EQ(psi.find("a0"), std::string::npos);
 }
 
-TEST(WindowSource, EveryDrawnToutParsesAsToutDeterministicAndTotal) {
-  const std::vector<std::string> readable = {"a0", "a1", "o0", "o1", "k"};
+void ExpectDrawnToutsParseDeterministicAndTotal(bool with_k) {
+  std::vector<std::string> readable = {"a0", "a1", "o0", "o1"};
+  if (with_k) readable.push_back("k");
+  VariablePartition partition = ToutPartition();
+  if (!with_k) partition.input_known.clear();
   std::mt19937 rng(508);
   for (int i = 0; i < 64; ++i) {
     const WindowSource src = draw_output_window_source(rng, readable);
@@ -242,7 +247,7 @@ TEST(WindowSource, EveryDrawnToutParsesAsToutDeterministicAndTotal) {
     const spot::bdd_dict_ptr dict = spot::make_bdd_dict();
     std::istringstream in(window_tout_file(src));
     const OutputLabeledTransducer tau =
-        parse_transducer(in, ToutPartition(), Role::t_out, dict);
+        parse_transducer(in, partition, Role::t_out, dict);
     const spot::const_twa_graph_ptr g = tau.delta_dfa();
     // Total and deterministic: each state's outgoing guards partition 1.
     for (unsigned q = 0; q < g->num_states(); ++q) {
@@ -253,7 +258,39 @@ TEST(WindowSource, EveryDrawnToutParsesAsToutDeterministicAndTotal) {
       }
       EXPECT_EQ(seen, bdd_true()) << "case " << i;
     }
+    // lambda is total and functional: on every Sigma0 letter (I u Ofree) each
+    // state emits exactly x or !x, the table's value for that window.
+    const spot::twa_graph_ptr probe = spot::make_twa_graph(dict);
+    const bdd x = bdd_ithvar(probe->register_ap("x"));
+    std::vector<std::string> sigma0 = {"a0", "a1", "o0", "o1"};
+    if (with_k) sigma0.push_back("k");
+    const int m = src.free_inputs;
+    for (unsigned q = 0; q < g->num_states(); ++q) {
+      for (unsigned bits = 0; bits < (1u << sigma0.size()); ++bits) {
+        bdd v = bdd_true();
+        std::map<std::string, bool> value;
+        for (std::size_t j = 0; j < sigma0.size(); ++j) {
+          value[sigma0[j]] = (bits >> j) & 1u;
+          const bdd var = bdd_ithvar(probe->register_ap(sigma0[j]));
+          v &= value[sigma0[j]] ? var : !var;
+        }
+        unsigned c = 0;
+        for (int s = 0; s < m; ++s)
+          if (value.at(src.sources[s])) c |= 1u << s;
+        const bool want = src.table[c | (q << m)];
+        EXPECT_EQ(tau.lambda(q, v), std::optional<bdd>(want ? x : !x))
+            << "case " << i << " state " << q << " bits " << bits;
+      }
+    }
   }
+}
+
+TEST(WindowSource, EveryDrawnOutOnlyToutParsesAsToutDeterministicAndTotal) {
+  ExpectDrawnToutsParseDeterministicAndTotal(/*with_k=*/false);
+}
+
+TEST(WindowSource, EveryDrawnToutWithKnownInputParsesAsToutDeterministicAndTotal) {
+  ExpectDrawnToutsParseDeterministicAndTotal(/*with_k=*/true);
 }
 
 TEST(WindowSource, DrawOutputRejectsEmptyOrDuplicateReadable) {
