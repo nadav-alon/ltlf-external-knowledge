@@ -23,8 +23,17 @@
 // docs/prd/controller-verifier.md "Behaviour / semantics": a one-player (env)
 // reachability/safety fixpoint on A_phi x T_in x T_out x T_C, since T_C is
 // fixed and has no remaining moves.  NEVER reuses solve_dfa/solve_game --- the
-// product traversal, Bad nu-fixpoint, virtual-start split and witness
-// extraction are all hand-rolled here.
+// Bad nu-fixpoint, virtual-start split and witness extraction are hand-rolled
+// here.
+//
+// Not an independent check of the methods it verifies: it shares build_product
+// (the consistency filter agreeing_successor/emits and the Transducer
+// lambda/delta restriction), ltlf_to_dfa (which wraps the same
+// spot::ltlf_to_mtdfa translation the mtdfa and otf methods call directly)
+// and, for the Controller overload, controller_as_transducer (unsplit_2step)
+// with them.  A bug in any of those passes here.
+// TODO[#490]: point to the check sharing none of them once it lands; see also
+// the note on verify_controller in verify_controller.hpp.
 namespace ltlf_ek {
 namespace {
 

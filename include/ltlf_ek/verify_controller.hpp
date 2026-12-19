@@ -33,7 +33,11 @@ struct VerifyResult {
 // Verify a controller (as a Role::t_c transducer) against the
 // def:probDefTransducer postcondition (main.tex Sec.~129-131): every trace
 // agreeing with T_in, T_out, T_C satisfies phi.  Reuses ltlf_to_dfa (A_phi)
-// and consistent (cons); builds the product + attractor independently.
+// and build_product; builds the attractor independently.
+// Not an independent check: it shares build_product, ltlf_to_dfa and (for the
+// Controller overload) controller_as_transducer with the methods it verifies.
+// TODO[#490]: point to bounded_trace_check as the check sharing none of them
+// once it lands.
 // NEVER calls solve_dfa / solve_game --- see docs/prd/controller-verifier.md
 // "Behaviour / semantics" for the Bad nu-fixpoint this implements.
 //
