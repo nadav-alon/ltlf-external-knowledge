@@ -1613,9 +1613,10 @@ states](#minimized-product-states), the *minimized nk-product ratio*.
   $\psi$ it is).
 
 ### Bounded trace check
-- **`main.tex`:** none (implementation-only; the satisfaction relation $\models$ it
-  evaluates is the paper's finite-trace semantics, §Background, stated there in prose
-  only — `underspecified`).
+- **`main.tex`:** none (implementation-only); the satisfaction relation $\models$ it
+  evaluates is defined in the summary paper, `sec:background`, which also defines
+  $\vee,\to,\leftrightarrow,\oplus,\mathsf{R},\mathsf{W},\mathsf{M}$ as abbreviations
+  matching `holds_on_trace` clause for clause.
 - **Definition:** deciding whether finite traces satisfy $\varphi$ without any
   automaton, and, on top of that, checking a controller against T_in / T_out by
   enumerating its plays. The semantic half is `holds_on_trace`, a recursive evaluator

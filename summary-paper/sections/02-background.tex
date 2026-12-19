@@ -12,6 +12,7 @@ For a letter $v$ and a set of variables $U$, $v|_U = v \cap U$ is the restrictio
 The Next operator usually assumes that there is always a next state; on finite traces there is not, so we have weak and strong next operators.
 The weak next operator $\X$ is true in the last state of a trace, while the strong next operator $\Xs$ is false in the last state of a trace.
 Formulas are built from $\top$, $\bot$, variables $p \in \mathcal{V}$, $\neg$, $\wedge$, $\X$, $\Xs$ and $\U$, with $\F\varphi \equiv \top \U \varphi$ and $\G\varphi \equiv \neg\F\neg\varphi$.
+The remaining operators are the standard abbreviations: $\varphi \vee \psi \equiv \neg(\neg\varphi \wedge \neg\psi)$, $\varphi \to \psi \equiv \neg\varphi \vee \psi$, $\varphi \leftrightarrow \psi \equiv (\varphi \to \psi) \wedge (\psi \to \varphi)$, $\varphi \oplus \psi \equiv \neg(\varphi \leftrightarrow \psi)$, $\varphi \R \psi \equiv \neg(\neg\varphi \U \neg\psi)$, $\varphi \W \psi \equiv (\varphi \U \psi) \vee \G\varphi$ and $\varphi \M \psi \equiv \psi \U (\varphi \wedge \psi)$.
 For $0 \le i < n$, the satisfaction relation $\pi, i \models \varphi$ is defined by cases:
 \begin{align*}
 \pi, i &\models p              && \text{iff } p \in \pi[i], \\
@@ -33,9 +34,9 @@ Next has two counterparts, one per strength, as in~\cite{HausmannZPWDP2025}: the
 \end{align*}
 with $\Once\varphi \equiv \top \Since \varphi$ and $\Hist\varphi \equiv \neg\Once\neg\varphi$.
 A past formula holds on $\pi$ iff $\pi, n-1 \models \varphi$.
-The duality maps $\X \mapsto \Y$, $\Xs \mapsto \Ys$, $\U \mapsto \Since$, $\F \mapsto \Once$ and $\G \mapsto \Hist$, and commutes with the Boolean connectives; write $\overline{\varphi}$ for the image of $\varphi$ and $\pi^{r}$ for the reversal of $\pi$.
-Then $\pi, i \models \varphi$ iff $\pi^{r}, n-1-i \models \overline{\varphi}$.
-In particular, $\X$ at the last position of $\pi$ and $\Y$ at position $0$ of $\pi^{r}$ are both true, and $\Xs$ and $\Ys$ are both false there.
+The mirror maps $\X \mapsto \Y$, $\Xs \mapsto \Ys$, $\U \mapsto \Since$, $\F \mapsto \Once$ and $\G \mapsto \Hist$, and commutes with the Boolean connectives; write $\mirror{\varphi}$ for the image of $\varphi$ and $\rev{\pi}$ for the reversal of $\pi$.
+Then $\pi, i \models \varphi$ iff $\rev{\pi}, n-1-i \models \mirror{\varphi}$.
+In particular, $\X$ at the last position of $\pi$ and $\Y$ at position $0$ of $\rev{\pi}$ are both true, and $\Xs$ and $\Ys$ are both false there.
 A single $\Y$ paired with both nexts would break this on $\Xs\top$.
 
 \subsection{Automata on Finite Words}
@@ -71,7 +72,7 @@ It induces the trace $\pi$ over $\mathcal{I} \cup \mathcal{O}$ whose inputs are 
   \text{Moore:}\ \ \pi[i]|_{\mathcal{O}} = \rho\bigl(\pi[0..i-1]|_{\mathcal{I}}\bigr),
 \]
 where $\pi[0..-1]$ is the empty prefix and the restriction is applied letter by letter.
-In the Mealy setting the environment moves first in each step and the system sees the current inputs before choosing its outputs; in the Moore setting it sees only past inputs.
+In the Mealy setting the environment moves first in each step and the system sees the current inputs before choosing its outputs (\cref{fig:step}); in the Moore setting it sees only past inputs.
 \end{definition}
 
 We use the Mealy setting throughout, like the default of \tool{ltlfsynt}~\cite{DuretLutzZPDV2025}.
