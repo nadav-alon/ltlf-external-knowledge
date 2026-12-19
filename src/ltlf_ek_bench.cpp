@@ -884,6 +884,9 @@ struct LtlfsyntRow {
   std::optional<std::uint64_t> ltlfsynt_internal_ns;
   std::optional<std::uint64_t> ltlfsynt_max_ns;  // max over the finished repeats
   std::vector<std::uint64_t> ltlfsynt_repetition_ns;  // every finished repeat, in order
+  // The --verbose stage sum of every finished repeat, in order; empty when the
+  // row has no internal time (a timeout, or a repeat without stage lines).
+  std::vector<std::uint64_t> ltlfsynt_internal_repetition_ns;
 };
 
 // Per (family, subject) running summary state, folded into a SummaryRow at
@@ -1529,7 +1532,10 @@ int main(int argc, char** argv) {
                 *std::max_element(samples_ns.begin(), samples_ns.end());
             row.ltlfsynt_repetition_ns = samples_ns;
             if (!any_timeout && !internal_missing)
+            {
               row.ltlfsynt_internal_ns = Median(internal_samples_ns);
+              row.ltlfsynt_internal_repetition_ns = internal_samples_ns;
+            }
             row.ltlfsynt_verdict = *synt_realizable ? "REALIZABLE" : "UNREALIZABLE";
             instance_verdicts.emplace_back("ltlfsynt", *synt_realizable);
             // Stop-list item 4: a verdict disagreement is an O5-class
@@ -1720,6 +1726,8 @@ int main(int argc, char** argv) {
       json << ",\"ltlfsynt_internal_ns\":"; WriteJsonOptU64(json, r.ltlfsynt_internal_ns);
       json << ",\"ltlfsynt_max_ns\":"; WriteJsonOptU64(json, r.ltlfsynt_max_ns);
       WriteJsonU64List(json, "ltlfsynt_repetition_ns", r.ltlfsynt_repetition_ns);
+      WriteJsonU64List(json, "ltlfsynt_internal_repetition_ns",
+                       r.ltlfsynt_internal_repetition_ns);
       json << ",\"verdict_mismatch\":" << (r.verdict_mismatch ? "true" : "false");
       json << ",\"error\":"; WriteJsonOptStr(json, r.error);
       json << "}";

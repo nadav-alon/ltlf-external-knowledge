@@ -284,6 +284,22 @@ TEST(BenchSweep, LtlfsyntRowRecordsInternalTimeFromVerbose) {
             std::string::npos);
 }
 
+TEST(BenchSweep, LtlfsyntRowListsTheStageSumOfEveryRepetition) {
+  const std::string stub = WriteStubLtlfsynt(
+      "internal_reps_ltlfsynt.sh",
+      "echo 'translation to MTDFA (5 roots, 0 APs) took 0.25 seconds' >&2\n"
+      "echo REALIZABLE\nexit 0\n");
+  const std::string json = RunSweep(
+      "bench_sweep_ltlfsynt_internal_reps",
+      "--families=cons-prunes --subjects=dfa-product --n-min=2 --n-max=2 "
+      "--repeat=3 --timeout=20 --ltlfsynt=" + stub,
+      /*tolerate_verdict_finding=*/true);
+  std::remove(stub.c_str());
+  EXPECT_NE(json.find("\"ltlfsynt_internal_repetition_ns\":"
+                      "[250000000,250000000,250000000]"),
+            std::string::npos);
+}
+
 TEST(BenchSweep, LtlfsyntRowWithoutStageLinesHasNullInternalTimeNotZero) {
   const std::string rows =
       LtlfsyntRowsWith("verbose_absent", "echo REALIZABLE\nexit 0\n");
