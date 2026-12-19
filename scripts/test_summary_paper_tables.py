@@ -35,13 +35,13 @@ class Rq2(unittest.TestCase):
 
     def test_rq2_shows_the_min_and_max_of_ltlfsynts_stage_sums_beside_their_median(self):
         s = hpc_sweep(
-            timings=[timing("zeta", 2, True, K, 2e6, 2e6), timing("zeta", 2, True, NK, 8e6, 8e6)],
+            timings=[timing("zeta", 2, True, K, 2e6, 2e6), timing("zeta", 2, True, AS_FORMULA, 8e6, 8e6)],
             ltlfsynt=[dict(lt_row("zeta", 2, True, 20e6, 5e6), ltlfsynt_internal_repetition_ns=[4e6, 5e6, 7e6])])
         row = [l for l in spt.rq2(s).splitlines() if l.startswith("zeta ")][0]
         self.assertTrue(row.endswith("& 5.00 (4.00--7.00) \\\\"), row)
 
     def test_rq2_prints_no_range_for_a_row_missing_the_repetitions_or_when_they_are_all_equal(self):
-        timings = [timing("zeta", 2, True, K, 2e6, 2e6), timing("zeta", 2, True, NK, 8e6, 8e6)]
+        timings = [timing("zeta", 2, True, K, 2e6, 2e6), timing("zeta", 2, True, AS_FORMULA, 8e6, 8e6)]
         for reps in (None, [5e6, 5e6, 5e6]):
             row = dict(lt_row("zeta", 2, True, 20e6, 5e6))
             if reps is not None:
@@ -52,7 +52,7 @@ class Rq2(unittest.TestCase):
 
     def test_rq2_prints_no_range_when_only_some_cells_recorded_their_repetitions(self):
         timings = [timing("zeta", 2, True, K, 2e6, 2e6), timing("zeta", 2, False, K, 2e6, 2e6),
-                   timing("zeta", 2, True, NK, 8e6, 8e6), timing("zeta", 2, False, NK, 8e6, 8e6)]
+                   timing("zeta", 2, True, AS_FORMULA, 8e6, 8e6), timing("zeta", 2, False, AS_FORMULA, 8e6, 8e6)]
         old = lt_row("zeta", 2, True, 20e6, 5e6)
         new = dict(lt_row("zeta", 2, False, 20e6, 5e6), ltlfsynt_internal_repetition_ns=[4e6, 7e6])
         line = [l for l in spt.rq2(hpc_sweep(timings=timings, ltlfsynt=[old, new])).splitlines()
