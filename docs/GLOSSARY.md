@@ -1616,11 +1616,15 @@ states](#minimized-product-states), the *minimized nk-product ratio*.
 - **`main.tex`:** none (implementation-only; the satisfaction relation $\models$ it
   evaluates is the paper's finite-trace semantics, §Background, stated there in prose
   only — `underspecified`).
-- **Definition:** deciding whether a given finite trace satisfies $\varphi$ without
-  any automaton: the semantic half is `holds_on_trace`, a recursive evaluator of
-  $\models$ that shares nothing with `ltlf_to_dfa`, Spot's translator, progression
-  or BDDs. Column "Bounded-checked" marks a result so checked.
-- **C++:** `bounded_trace_check` (header `ltlf_ek/bounded_trace_check.hpp`);
+- **Definition:** deciding whether finite traces satisfy $\varphi$ without any
+  automaton, and, on top of that, checking a controller against T_in / T_out by
+  enumerating its plays. The semantic half is `holds_on_trace`, a recursive evaluator
+  of $\models$ that shares nothing with `ltlf_to_dfa`, Spot's translator or
+  progression, and uses no BDDs; the controller check builds BDD letters only to
+  query the tables and the strategy, never to evaluate $\varphi$. Column
+  "Bounded-checked" marks a result so checked, by either half.
+- **C++:** `bounded_trace_check`, `replay_witness`, `BoundedTraceResult`,
+  `BoundedOutcome`, `ReplayOutcome` (header `ltlf_ek/bounded_trace_check.hpp`);
   `holds_on_trace(phi, trace)` with `trace[i]` the atom names true at position $i$,
   evaluated at position 0; an empty trace or an operator outside its list throws
   `std::invalid_argument`.

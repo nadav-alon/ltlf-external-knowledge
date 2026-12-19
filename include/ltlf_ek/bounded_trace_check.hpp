@@ -57,15 +57,20 @@ struct BoundedTraceResult {
 // output its strategy allows is followed, so every completion of a
 // don't-care must win) and T_out the known outputs, each read from its own
 // data.  `controller.strategy` is read directly, split (state-player property
-// present) or unsplit.  A play closes when its trace (length >= 1; the empty
-// trace is never evaluated) first satisfies phi.
+// present) or unsplit, and is asked about the full letter, the known outputs
+// T_out commits included (T_out's lambda does not read them, so they are known
+// before the strategy is consulted); replay_witness asks the same way.  A play
+// closes when its trace (length >= 1; the empty trace is never evaluated) first
+// satisfies phi.
 //
 //   pass          no open play is left.
 //   fail          a play reaches a dead end: some free-input valuation has no
 //                 letter the controller allows.  With total T_in and T_out
 //                 that is the controller having no move, a loss.
 //   inconclusive  more than `budget` steps (one per play extended by one
-//                 letter) were explored.
+//                 letter) were explored.  The count can run out before a dead
+//                 end later in the same layer is reached, so fail is reported
+//                 only when the budget has not run out first.
 //
 // Throws std::invalid_argument when T_in or T_out is partial (delta or lambda
 // undefined at a reachable state on some letter) or non-functional (lambda
@@ -81,8 +86,9 @@ BoundedTraceResult bounded_trace_check(const spot::formula& phi,
 enum class ReplayOutcome { confirmed, refuted, inconclusive };
 
 // replay_witness --- replays verify_controller's lasso against the tables
-// directly, with the same independence as bounded_trace_check (the Witness
-// type is the only thing shared with verify_controller).  The witness's
+// directly; it shares no code with verify_controller or the synthesis methods,
+// as bounded_trace_check does (the Witness type is the only thing shared with
+// verify_controller).  The witness's
 // prefix, then its cycle repeated, is unrolled for up to `budget` letters;
 // each letter must be one the tables allow (T_in's and T_out's lambda agree on
 // the known variables, the controller's strategy has an edge for it) and no
