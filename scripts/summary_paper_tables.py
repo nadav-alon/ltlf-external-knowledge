@@ -40,6 +40,34 @@ def _fmt_ms(ms):
     return "n/a" if ms is None else f"{ms:.2f}"
 
 
+def _fmt_range(r):
+    """`median (min--max)` of a (min, median, max) in ms, or `n/a` for none."""
+    return "n/a" if r is None else f"{r[1]:.2f} ({r[0]:.2f}--{r[2]:.2f})"
+
+
+def _pool(ranges):
+    """One (min, median, max) over several cells' (min, median, max): the median of the cells' medians
+    between the lowest minimum and the highest maximum. None when there are no cells."""
+    ranges = list(ranges)
+    if not ranges:
+        return None
+    return (min(r[0] for r in ranges), statistics.median(r[1] for r in ranges), max(r[2] for r in ranges))
+
+
+def stage_sums(timings):
+    """(family, n, realizable, subject) -> (min, median, max) in ms of the cell's stage sum over its
+    repetitions, for the cells whose every repeat finished. The stage sum is the `wall_total` row, which
+    sums the canonical stages (`simplification` included for the `-simp` subjects)."""
+    markers = sweep_report.cell_markers(timings)
+    out = {}
+    for r in timings:
+        key = (r["family"], r["n"], r["realizable"], r["subject"])
+        if r["stage"] == "wall_total" and r.get("median_ns") is not None and r.get("repetition_ns") \
+                and key not in markers:
+            out[key] = (min(r["repetition_ns"]) / 1e6, r["median_ns"] / 1e6, max(r["repetition_ns"]) / 1e6)
+    return out
+
+
 def _fmt_speedup(x, bound=False):
     if x is None:
         return "n/a"
@@ -144,7 +172,8 @@ def cross_method_disagreements(sweep):
 
 
 def rq1(sweep):
-    """Per family at its own largest N: each variant's median wall time with / without knowledge.
+    """Per family at its own largest N: each variant's median stage sum (min--max over the repetitions)
+    with / without knowledge.
 
     A variant reads `t/o`, `mem` or `fail` (the worst of its cells) when any of the family's cells
     has an unfinished repeat, so a median is always over every cell the family ran. A variant the
@@ -158,11 +187,11 @@ def rq1(sweep):
     def at_largest(fam, n):
         return n == largest[family_group(fam)]
 
-    wall = sweep_report.finished_wall(sweep["timings"])
+    sums = stage_sums(sweep["timings"])
     meds = defaultdict(list)
-    for (fam, cell_n, _, subject), (_, med) in wall.items():
+    for (fam, cell_n, _, subject), rng in sums.items():
         if at_largest(fam, cell_n):
-            meds[(family_group(fam), subject)].append(med / 1e6)
+            meds[(family_group(fam), subject)].append(rng)
     markers = sweep_report.cell_markers(sweep["timings"])
     cell_marker = defaultdict(list)
     for (fam, cell_n, _, subject), m in markers.items():
@@ -181,11 +210,11 @@ def rq1(sweep):
             return "n/a"
         if len(meds[(g, subject)]) < cells_ran[(g, subject)]:
             return sweep_report.worst_marker(cell_marker[(g, subject)]) or "n/a"
-        return _fmt_ms(_med(meds[(g, subject)]))
+        return _fmt_range(_pool(meds[(g, subject)]))
 
-    rows = [[g] + [f"{cell(g, k)} / {cell(g, nk)}" for _, k, nk in RQ1_VARIANTS] + [str(mismatches[g])]
+    rows = [[g, f"{largest[g]}"] + [f"{cell(g, k)} / {cell(g, nk)}" for _, k, nk in RQ1_VARIANTS] + [str(mismatches[g])]
             for g in groups]
-    head = ["family"] + [name for name, _, _ in RQ1_VARIANTS] + ["\\tool{ltlfsynt} vs declared"]
+    head = ["family", "$N$"] + [name for name, _, _ in RQ1_VARIANTS] + ["\\tool{ltlfsynt} vs declared"]
     return _tabular(head, rows)
 
 
