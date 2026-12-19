@@ -647,14 +647,18 @@ TEST(MakeSynthesisMethod, MtnfaProductFlagBuildsAnMtnfaProduct) {
 // convention (docs/GLOSSARY.md "Generated corpus").
 //
 // One fixed TOTAL-by-construction partition/transducer shape (a known input
-// k committed as k <-> i, t_out trivial) crossed with random small formulas
-// over {"i","k","o"} -- "total transducers only" (PRD "Test oracles"),
+// k committed as k <-> i) crossed with random small formulas -- over
+// {"i","k","o"} with t_out trivial on the even cases, over {"i","k","o","x"}
+// with a generated window t_out governing the known output x on the odd ones
+// -- "total transducers only" (PRD "Test oracles"),
 // satisfied by construction: single-state self-loop delta (always defined)
 // and a lambda relation total over its Sigma0 (always defined).
 // ---------------------------------------------------------------------------
 
 constexpr unsigned kMtnfaProductCorpusSeed = 20260727;
 constexpr std::size_t kMtnfaProductCorpusCaseCount = 18;
+// The odd case indices carry a generated T_out (MtnfaProductCorpusHasGeneratedTout).
+constexpr std::size_t kMtnfaProductCorpusGeneratedToutCount = 9;
 constexpr int kMtnfaProductTreeSizeMin = 1;
 constexpr int kMtnfaProductTreeSizeMax = 8;
 
@@ -675,6 +679,24 @@ VariablePartition MtnfaProductCorpusVars(bool with_known_output = false) {
 // one so its shape stays covered.
 bool MtnfaProductCorpusHasGeneratedTout(std::size_t case_idx) {
   return case_idx % 2 == 1;
+}
+
+// Whether the T_out of `src` depends on the o bit: kCopy/kDelay copy their one
+// source; a kWindow table reads o when flipping some window bit of o changes
+// it (bit j*m + v of the index is window signal v at depth j); kConst ignores
+// every source.
+bool WindowToutReadsO(const WindowSource& src) {
+  if (src.kind == ltlf_ek::WindowKind::kConst) return false;
+  const std::size_t m = src.sources.size();
+  for (std::size_t v = 0; v < m; ++v) {
+    if (src.sources[v] != "o") continue;
+    if (src.kind != ltlf_ek::WindowKind::kWindow) return true;
+    for (std::size_t idx = 0; idx < src.table.size(); ++idx)
+      for (int j = 0; j <= src.depth; ++j)
+        if (src.table[idx] != src.table[idx ^ (std::size_t{1} << (j * m + v))])
+          return true;
+  }
+  return false;
 }
 
 // t_in commits k <-> i: single self-looping state (delta TOTAL), and the
@@ -787,14 +809,19 @@ TEST(MtnfaProductGeneratedCorpus,
     const OutputLabeledTransducer t_in = MtnfaProductCorpusTin(dict);
     std::string tout_text;
     if (generated_tout) {
-      const WindowSource src = draw_output_window_source(rng, readable);
+      WindowSource src = draw_output_window_source(rng, readable);
+      if (generated_tout_cases == 0) {
+        // Deterministic o-reading case: x_t = o_t (the same-step output
+        // choice), whatever the rng stream drew.
+        src.kind = ltlf_ek::WindowKind::kCopy;
+        src.free_inputs = 1;
+        src.depth = 0;
+        src.sources = {"o"};
+        src.table = {false, true};
+      }
       tout_text = window_tout_file(src);
       ++generated_tout_cases;
-      for (const std::string& s : src.sources)
-        if (s == "o") {
-          ++tout_reading_o_cases;
-          break;
-        }
+      if (WindowToutReadsO(src)) ++tout_reading_o_cases;
     }
     SCOPED_TRACE("T_out:\n" + tout_text);
     const OutputLabeledTransducer t_out = [&] {
@@ -844,7 +871,7 @@ TEST(MtnfaProductGeneratedCorpus,
           << "verify_controller rejected MtnfaProduct's own controller for "
             "phi=" << FormulaStr(phi);
   }
-  EXPECT_EQ(generated_tout_cases, kMtnfaProductCorpusCaseCount / 2);
+  EXPECT_EQ(generated_tout_cases, kMtnfaProductCorpusGeneratedToutCount);
   EXPECT_GT(tout_reading_o_cases, 0u)
       << "no generated T_out reads o: the same-step output choice is untested";
 #endif
