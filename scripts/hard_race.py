@@ -13,7 +13,7 @@ Tout sets `out` false for select values >= n, where the formula leaves it free: 
                reads them; extract_s is the deps stage, synth_s the synthesis, wall_s their sum
   ek-compact   ltlf-ek-synth with the hand-written Tout and every output known
   ek-derived-fixed, ek-compact-fixed
-               the same two, with --fix-dependent-outputs (experimental; a negative result: no
+               the same two, with --project-dependent-outputs (experimental; a negative result: no
                >=2x speedup over both NK and ltlfsynt on the hard families, see
                docs/runs/2026-11-14-full-hard-race.md): the known outputs leave the controller's
                choice. A fixed cell that finishes REALIZABLE is run again, once per cell (on the first repetition that finishes REALIZABLE), with
@@ -65,7 +65,7 @@ REPO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 DEFAULT_SPECS = os.path.join(REPO, "tests", "data", "hard-instances")
 SYNTH_FLAGS = ["--otf-mtdfa-product", "--otf-solve", "--simplify-formula", "--realizable"]
 ARMS = ("nk", "ltlfsynt", "ek-derived", "ek-compact", "ek-derived-fixed", "ek-compact-fixed")
-FIX_FLAG = "--fix-dependent-outputs"
+FIX_FLAG = "--project-dependent-outputs"
 BAR_SPEEDUP = 2.0
 HARD_FAMILIES = {"mux": 16, "shift": 20}  # family -> smallest n of the hard range
 MEM_KIB = 8 * 1024 * 1024

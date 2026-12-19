@@ -184,25 +184,39 @@ TEST(LtlfEkSynth, SimplifyFormulaFlagKeepsTheVerdictsOfOtfMtdfaProduct) {
   EXPECT_EQ(no.stdout_text, "UNREALIZABLE\n");
 }
 
-// --fix-dependent-outputs reaches OtfMtdfaProduct; with no known output it
+// --project-dependent-outputs reaches OtfMtdfaProduct; with no known output it
 // changes nothing, so both verdicts stay.
-TEST(LtlfEkSynth, FixDependentOutputsFlagKeepsTheVerdictsWithoutKnownOutputs) {
+TEST(LtlfEkSynth,
+     ProjectDependentOutputsFlagKeepsTheVerdictsWithoutKnownOutputs) {
   const CliResult yes = RunCli({"--otf-mtdfa-product", "--otf-solve",
-                                "--fix-dependent-outputs",
+                                "--project-dependent-outputs",
                                 "--formula=G(i -> o)", "--inputs", "i",
                                 "--outputs", "o", "--realizable"});
   EXPECT_EQ(yes.exit_code, 0) << yes.stderr_text;
   EXPECT_EQ(yes.stdout_text, "REALIZABLE\n");
-  const CliResult no = RunCli({"--otf-mtdfa-product", "--fix-dependent-outputs",
+  const CliResult no = RunCli({"--otf-mtdfa-product",
+                               "--project-dependent-outputs",
                                "--formula=X[!] i", "--inputs", "i",
                                "--outputs", "o", "--realizable"});
   EXPECT_EQ(no.exit_code, 20) << no.stderr_text;
   EXPECT_EQ(no.stdout_text, "UNREALIZABLE\n");
 }
 
+// The flag's old name is removed with no alias, so it is an unknown flag.
+TEST(LtlfEkSynth, TheRemovedFixDependentOutputsFlagIsAnUnrecognisedFlag) {
+  const CliResult r = RunCli({"--otf-mtdfa-product", "--fix-dependent-outputs",
+                              "--formula=G(i -> o)", "--inputs", "i",
+                              "--outputs", "o", "--realizable"});
+  EXPECT_NE(r.exit_code, 0);
+  EXPECT_NE(r.stderr_text.find("unrecognised flag: --fix-dependent-outputs"),
+            std::string::npos)
+      << r.stderr_text;
+}
+
 // The path the race takes: a known output with a Tout, the flag, and the
 // controller verified against the formula.
-TEST(LtlfEkSynth, FixDependentOutputsWithAKnownOutputTransducerYieldsAVerifiedController) {
+TEST(LtlfEkSynth,
+     ProjectDependentOutputsWithAKnownOutputTransducerYieldsAVerifiedController) {
   const ScopedTempFile part_file(
       "input_free: i\n"
       "input_known:\n"
@@ -222,7 +236,7 @@ TEST(LtlfEkSynth, FixDependentOutputsWithAKnownOutputTransducerYieldsAVerifiedCo
       "%%LAMBDA\n"
       "state 0: o <-> i\n");
   const std::vector<std::string> base{
-      "--otf-mtdfa-product", "--otf-solve", "--fix-dependent-outputs",
+      "--otf-mtdfa-product", "--otf-solve", "--project-dependent-outputs",
       "--formula=G(o <-> i)", "--part-file", part_file.path(),
       "--known-output-transducer", tout_file.path()};
   std::vector<std::string> realizable = base;
