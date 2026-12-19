@@ -74,15 +74,113 @@ TEST(WindowSource, KindNamesAreTheLowercaseMemberNames) {
   EXPECT_EQ(free_input_name(3), "a3");
 }
 
-TEST(WindowSource, DefaultTinPairTextIsUnchangedByTheSourcesField) {
+// Golden text captured from draw_window_source(mt19937(6)) on 6c774e2, the
+// commit before the sources/target fields: four draws, each "=== kind m d",
+// the T_in file, "---", then psi_in; then the next raw rng output.
+const char* const kTinGolden = R"GOLD(=== window m=2 d=0
+HOA: v1
+States: 1
+Start: 0
+AP: 3 "a0" "a1" "k"
+acc-name: all
+Acceptance: 0 t
+--BODY--
+State: 0
+  [!0&!1] 0
+  [0&!1] 0
+  [!0&1] 0
+  [0&1] 0
+--END--
+%%LAMBDA
+state 0: ((1 & !a0 & !a1) & !k) | ((1 & a0 & !a1) & k) | ((1 & !a0 & a1) & k) | ((1 & a0 & a1) & !k)
+---
+1 & G(1 & ((1 & !a0 & !a1) -> !k) & ((1 & a0 & !a1) -> k) & ((1 & !a0 & a1) -> k) & ((1 & a0 & a1) -> !k))
+=== const m=1 d=0
+HOA: v1
+States: 1
+Start: 0
+AP: 2 "a0" "k"
+acc-name: all
+Acceptance: 0 t
+--BODY--
+State: 0
+  [!0] 0
+  [0] 0
+--END--
+%%LAMBDA
+state 0: ((1 & !a0) & !k) | ((1 & a0) & !k)
+---
+1 & G(1 & ((1 & !a0) -> !k) & ((1 & a0) -> !k))
+=== copy m=1 d=0
+HOA: v1
+States: 1
+Start: 0
+AP: 2 "a0" "k"
+acc-name: all
+Acceptance: 0 t
+--BODY--
+State: 0
+  [!0] 0
+  [0] 0
+--END--
+%%LAMBDA
+state 0: ((1 & !a0) & !k) | ((1 & a0) & k)
+---
+1 & G(1 & ((1 & !a0) -> !k) & ((1 & a0) -> k))
+=== delay m=1 d=1
+HOA: v1
+States: 2
+Start: 0
+AP: 2 "a0" "k"
+acc-name: all
+Acceptance: 0 t
+--BODY--
+State: 0
+  [!0] 0
+  [0] 1
+State: 1
+  [!0] 0
+  [0] 1
+--END--
+%%LAMBDA
+state 0: ((1 & !a0) & !k) | ((1 & a0) & !k)
+state 1: ((1 & !a0) & k) | ((1 & a0) & k)
+---
+1 & (1 & ((1 & !a0) -> !k) & ((1 & a0) -> !k)) & G(1 & ((1 & !a0 & !X(a0)) -> X(!k)) & ((1 & a0 & !X(a0)) -> X(k)) & ((1 & !a0 & X(a0)) -> X(!k)) & ((1 & a0 & X(a0)) -> X(k)))
+NEXT 2073750689
+)GOLD";
+
+TEST(WindowSource, DefaultSeedTinPairTextIsUnchangedByTheSourcesField) {
+  std::mt19937 rng(6);
+  std::string got;
+  for (int i = 0; i < 4; ++i) {
+    const WindowSource src = draw_window_source(rng);
+    EXPECT_TRUE(src.sources.empty());
+    EXPECT_EQ(src.target, "k");
+    got += std::string("=== ") + WindowKindName(src.kind) +
+           " m=" + std::to_string(src.free_inputs) +
+           " d=" + std::to_string(src.depth) + "\n" + window_tin_file(src) +
+           "---\n" + window_psi_in(src) + "\n";
+  }
+  got += "NEXT " + std::to_string(rng()) + "\n";
+  EXPECT_EQ(got, kTinGolden);
+}
+
+// The delay member at d = 1 as 6c774e2 wrote it, in full.
+TEST(WindowSource, DelayDepthOneTinPairTextIsUnchanged) {
   const WindowSource src = delay_window_source(1);
-  EXPECT_TRUE(src.sources.empty());
-  EXPECT_EQ(src.target, "k");
-  const std::string text = window_tin_file(src);
-  EXPECT_NE(text.find("AP: 2 \"a0\" \"k\"\n"), std::string::npos);
-  EXPECT_NE(text.find("state 0: ((1 & !a0) & !k) | ((1 & a0) & !k)\n"),
-            std::string::npos);
-  EXPECT_EQ(window_psi_in(src).find("x"), std::string::npos);
+  EXPECT_EQ(window_tin_file(src),
+            "HOA: v1\nStates: 2\nStart: 0\nAP: 2 \"a0\" \"k\"\n"
+            "acc-name: all\nAcceptance: 0 t\n--BODY--\n"
+            "State: 0\n  [!0] 0\n  [0] 1\n"
+            "State: 1\n  [!0] 0\n  [0] 1\n--END--\n%%LAMBDA\n"
+            "state 0: ((1 & !a0) & !k) | ((1 & a0) & !k)\n"
+            "state 1: ((1 & !a0) & k) | ((1 & a0) & k)\n");
+  EXPECT_EQ(window_psi_in(src),
+            "1 & (1 & ((1 & !a0) -> !k) & ((1 & a0) -> !k)) & "
+            "G(1 & ((1 & !a0 & !X(a0)) -> X(!k)) & ((1 & a0 & !X(a0)) -> "
+            "X(k)) & ((1 & !a0 & X(a0)) -> X(!k)) & ((1 & a0 & X(a0)) -> "
+            "X(k)))");
 }
 
 VariablePartition ToutPartition() {
