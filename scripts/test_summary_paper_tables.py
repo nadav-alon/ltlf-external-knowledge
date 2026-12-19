@@ -184,11 +184,23 @@ class Rq1(unittest.TestCase):
 
 
 class Figures(unittest.TestCase):
-    def test_speedup_series_is_ltlfsynt_full_synthesis_over_the_knowledge_subject_per_n(self):
-        s = hpc_sweep(
-            timings=[timing("zeta", 1, True, K, 2e6, 2e6), timing("zeta", 2, True, K, 1e6, 1e6)],
-            ltlfsynt=[lt_row("zeta", 1, True, 10e6, 1e6), lt_row("zeta", 2, True, 10e6, 1e6)])
-        self.assertEqual(spt.speedup(s).splitlines()[0], "\\addplot coordinates {(1,5) (2,10)};")
+    def test_speedup_point_is_the_ratio_of_median_stage_sums_with_a_min_max_bar(self):
+        k = timing("zeta", 1, True, K, 100e6, 200e6)
+        k["repetition_ns"], k["max_ns"] = [100e6, 200e6, 400e6], 400e6
+        s = hpc_sweep(timings=[k], ltlfsynt=[lt_row("zeta", 1, True, 1e9, 800e6)])
+        self.assertEqual(spt.speedup(s).splitlines()[0],
+                         "\\addplot+[error bars/.cd, y dir=both, y explicit] coordinates "
+                         "{(1,4) += (0,4) -= (0,2)};")
+
+    def test_speedup_draws_a_point_only_where_the_faster_sides_median_is_at_least_100_ms(self):
+        def series(k_ms, lt_ms):
+            s = hpc_sweep(timings=[timing("zeta", 1, True, K, k_ms * 1e6, k_ms * 1e6)],
+                          ltlfsynt=[lt_row("zeta", 1, True, lt_ms * 1e6, lt_ms * 1e6)])
+            return spt.speedup(s).strip()
+        self.assertEqual(series(99, 500), "")
+        self.assertEqual(series(500, 99), "")
+        self.assertIn("(1,", series(100, 500))
+        self.assertIn("(1,", series(500, 100))
 
     def test_prune_series_is_the_explored_roots_of_the_simplified_pair_not_the_explicit_product(self):
         s = hpc_sweep(timings=[timing("zeta", 1, True, K, 1e6, 1e6), timing("zeta", 1, True, NK, 1e6, 1e6)],
@@ -198,15 +210,30 @@ class Figures(unittest.TestCase):
 
     def test_speedup_series_omits_an_n_where_a_cell_timed_out(self):
         s = hpc_sweep(
-            timings=[timing("zeta", 1, True, K, 2e6, 2e6), timing("zeta", 2, True, K, 1e6, 1e6),
-                     timing("zeta", 2, False, K, 1e6, 1e6)],
-            ltlfsynt=[lt_row("zeta", 1, True, 10e6, 1e6), lt_row("zeta", 2, True, 10e6, 1e6),
+            timings=[timing("zeta", 1, True, K, 200e6, 200e6), timing("zeta", 2, True, K, 200e6, 200e6),
+                     timing("zeta", 2, False, K, 200e6, 200e6)],
+            ltlfsynt=[lt_row("zeta", 1, True, 1e9, 1e9), lt_row("zeta", 2, True, 1e9, 1e9),
                       dict(lt_row("zeta", 2, False, 0, 0), status="timeout")])
-        self.assertEqual(spt.speedup(s).splitlines()[0], "\\addplot coordinates {(1,5)};")
+        line = spt.speedup(s).splitlines()[0]
+        self.assertIn("(1,5)", line)
+        self.assertNotIn("(2,", line)
 
     def test_a_family_with_no_figure_has_no_series(self):
         s = hpc_sweep(timings=[timing("zeta", 1, True, K, 2e6, 2e6)])
         self.assertEqual(spt.speedup(s), "\n")
+
+
+class Header(unittest.TestCase):
+    def test_every_generated_file_names_the_sweep_json_it_was_drawn_from(self):
+        import json, os, tempfile
+        with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as d:
+            src = os.path.join(d, "race.json")
+            with open(src, "w") as f:
+                json.dump(hpc_sweep(timings=[timing("zeta", 1, True, K, 1e6, 1e6)]), f)
+            spt.main([src, d])
+            for name in ("rq1.tex", "rq2.tex", "speedup.tex", "prune-ratio.tex"):
+                with open(os.path.join(d, name)) as f:
+                    self.assertIn(src, f.readline())
 
 
 if __name__ == "__main__":
