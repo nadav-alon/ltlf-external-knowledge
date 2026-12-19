@@ -1,4 +1,5 @@
 #include <random>
+#include <stdexcept>
 #include <string>
 #include <gtest/gtest.h>
 #include <sstream>
@@ -155,6 +156,13 @@ TEST(WindowSource, EveryDrawnToutParsesAsToutDeterministicAndTotal) {
       EXPECT_EQ(seen, bdd_true()) << "case " << i;
     }
   }
+}
+
+TEST(WindowSource, DrawOutputRejectsEmptyOrDuplicateReadable) {
+  std::mt19937 rng(1);
+  EXPECT_THROW(draw_output_window_source(rng, {}), std::invalid_argument);
+  EXPECT_THROW(draw_output_window_source(rng, {"a0", "a0"}),
+               std::invalid_argument);
 }
 
 }  // namespace

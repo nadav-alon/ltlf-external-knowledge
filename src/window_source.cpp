@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <random>
+#include <set>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -172,6 +174,13 @@ std::string window_psi_in(const WindowSource& src) {
 
 WindowSource draw_output_window_source(
     std::mt19937& rng, const std::vector<std::string>& readable) {
+  if (readable.empty())
+    throw std::invalid_argument(
+        "draw_output_window_source: readable must be non-empty");
+  if (std::set<std::string>(readable.begin(), readable.end()).size() !=
+      readable.size())
+    throw std::invalid_argument(
+        "draw_output_window_source: readable names must be distinct");
   WindowSource src;
   src.target = "x";
   auto pick = [&]() {
@@ -213,7 +222,6 @@ WindowSource draw_output_window_source(
       std::vector<std::string> pool = readable;
       const int m = std::min<int>(src.free_inputs, (int)pool.size());
       src.free_inputs = m;
-      while (m * (src.depth + 1) > kCoGenWindowBitsMax) --src.depth;
       for (int v = 0; v < m; ++v) {
         const std::size_t at = std::uniform_int_distribution<std::size_t>(
             0, pool.size() - 1)(rng);

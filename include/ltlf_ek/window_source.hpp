@@ -56,7 +56,8 @@ WindowSource draw_window_source(std::mt19937& rng);
 // window of `readable` signals (T_out reads Sigma0 = I u Ofree, so the caller
 // passes Ifree u Ofree, plus k in both-transducer mode).  Same members and
 // bounds as draw_window_source; copy/delay pick their one source uniformly
-// from `readable`.  `target` is "x".
+// from `readable`.  `target` is "x".  Precondition: `readable` is non-empty
+// and its names are distinct; otherwise std::invalid_argument is thrown.
 WindowSource draw_output_window_source(std::mt19937& rng,
                                        const std::vector<std::string>& readable);
 
