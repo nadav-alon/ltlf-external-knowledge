@@ -778,16 +778,19 @@ the existing term or update this file via `/glossary` — do not let drift happe
   with any transducer. main.tex: none (implementation-only). The bench subjects
   `otf-mtdfa-product-otfsolve-simp` and `otf-mtdfa-product-nk-otfsolve-simp` are the
   `--otf-solve` subjects with the knob on.
-  **`fix_dependent_outputs`** (`--fix-dependent-outputs`,
-  `OtfMtdfaProduct(…, fix_dependent_outputs=true)`) is experimental and a negative result: it gave no
+  **`project_dependent_outputs`** (`--project-dependent-outputs`,
+  `OtfMtdfaProduct(…, project_dependent_outputs=true)`) is experimental and a negative result: it gave no
   ≥2× speedup over both NK and `ltlfsynt` on the hard families (#243,
   `docs/runs/2026-11-14-full-hard-race.md`),
-  and is kept so the race's fixed arms can be rerun. The known
+  and is kept so the race's projected arms can be rerun. The known
   outputs leave the controller's choice, each product row substituting
   $X_{dep} := \lambda_{T_{out}}(q)$ so the game is solved over $O_{free}$ only
   (the TACAS'24 mechanism). main.tex: `underspecified` — `def:outdep` has no
-  soundness lemma yet, so the flag is kept out of the paper; the race checks
-  every verdict against NK and `ltlfsynt`.
+  soundness lemma yet, so the theory section does not claim it; §8 of the
+  summary paper reports these arms, and the race checks every verdict against NK
+  and `ltlfsynt`. Not the *Projected live-letter region*, a different notion.
+  Not `fix_dependent_outputs`, `--fix-dependent-outputs` or "fixed" (that word is
+  reserved against *known* outputs; the paper's word is "project … out").
 - **Do not call it:** composition, join, cross; for the symbolic pieces, not
   `symbolic_product`/`product_symbolic` (build), `GuardMap`/`product_map`
   (`ProductGuards`), `materialize`/`to_twa` (bare, for `materialize_product`);
@@ -798,7 +801,9 @@ the existing term or update this file via `/glossary` — do not let drift happe
   Goal-NFA-alone determinization, a different function); for the Method-3.1 build,
   not `build_product_otf`, `otf_product` (bare — same rule: it *returns* an
   `spot::mtdfa`), `on_the_fly_product`, `otf_mtdfa_product` (that is how the
-  `Synthesis` **class** `OtfMtdfaProduct` would be spelled, not the builder).
+  `Synthesis` **class** `OtfMtdfaProduct` would be spelled, not the builder);
+  for the dependent-outputs knob, not `fix_dependent_outputs`,
+  `--fix-dependent-outputs` or "fixed" (see `project_dependent_outputs`).
 
 ### Forward progression
 - **`main.tex`:** `FP`$(\psi,w)$ returning $(\psi',b)$ (`\cref{alg:fp}`, §`otf`);
