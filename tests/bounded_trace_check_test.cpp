@@ -400,7 +400,13 @@ TEST(BoundedTraceCheck, AgreesWithVerifyControllerOnTheFixtures) {
   for (const auto& [phi, make] :
        std::vector<std::pair<std::string, Mealy (*)()>>{
            {"F o", AlwaysO}, {"o & X[!] o", AlwaysO},
-           {"o & X[!] o", OneStepThenStuck}}) {
+           {"o & X[!] o", OneStepThenStuck},
+           // One completion of the don't-care wins and one loses.
+           {"o", [] { Mealy m(2); m.g->new_edge(0, 1, bddtrue); return m; }},
+           {"o | !o", [] { Mealy m(1); m.g->new_edge(0, 0, bddtrue); return m; }},
+           // The controller has no output at all when !i.
+           {"F o", [] { Mealy m(1); m.g->new_edge(0, 0, m.i & m.o); return m; }},
+           {"F o", [] { Mealy m(1); return m; }}}) {
     const Mealy m = make();
     auto t_in = trivial_transducer(IoVars(), Role::t_in, m.dict);
     auto t_out = trivial_transducer(IoVars(), Role::t_out, m.dict);
@@ -450,20 +456,100 @@ TEST(BoundedTraceCheck, KnownInputsAndOutputsAreReadFromTheirOwnTables) {
   EXPECT_EQ(r.depth, 1u);
 }
 
-TEST(BoundedTraceCheck, PartialTInIsRejected) {
+// A strategy edge guarded by the known output p is asked about the letter T_out
+// has committed p in: T_out commits p, so the edge allows every free output.
+TEST(BoundedTraceCheck, StrategyGuardOverAKnownOutputSeesTOutsCommitment) {
   KnowledgeFixture f;
-  const Controller c = f.echo();
-  EXPECT_THROW(bounded_trace_check(F("k"), f.vars, f.t_in(bddfalse),
-                                   f.t_out(bdd_biimp(f.m.o, f.m.p)), c, kBudget),
-               std::invalid_argument);
+  f.m.g->new_edge(0, 0, f.m.p);
+  const BoundedTraceResult r = bounded_trace_check(
+      F("p"), f.vars, f.t_in(f.m.k), f.t_out(f.m.p), f.m.controller(), kBudget);
+  EXPECT_EQ(r.outcome, BoundedOutcome::pass);
+  EXPECT_EQ(r.depth, 1u);
 }
 
-TEST(BoundedTraceCheck, PartialTOutIsRejected) {
+TEST(BoundedTraceCheck, StrategyGuardOverAKnownOutputThatTOutDeniesIsADeadEnd) {
+  KnowledgeFixture f;
+  f.m.g->new_edge(0, 0, f.m.p);
+  const BoundedTraceResult r = bounded_trace_check(
+      F("p"), f.vars, f.t_in(f.m.k), f.t_out(!f.m.p), f.m.controller(), kBudget);
+  EXPECT_EQ(r.outcome, BoundedOutcome::fail);
+  EXPECT_EQ(r.depth, 0u);
+}
+
+// The message of the std::invalid_argument the check throws.
+template <class Fn>
+std::string RejectionOf(Fn&& fn) {
+  try {
+    fn();
+  } catch (const std::invalid_argument& e) {
+    return e.what();
+  }
+  return "";
+}
+
+TEST(BoundedTraceCheck, TInWithUndefinedLambdaIsRejectedAsPartial) {
   KnowledgeFixture f;
   const Controller c = f.echo();
-  EXPECT_THROW(bounded_trace_check(F("k"), f.vars, f.t_in(f.m.k),
-                                   f.t_out(bddfalse), c, kBudget),
-               std::invalid_argument);
+  const std::string what = RejectionOf([&] {
+    bounded_trace_check(F("k"), f.vars, f.t_in(bddfalse),
+                        f.t_out(bdd_biimp(f.m.o, f.m.p)), c, kBudget);
+  });
+  EXPECT_NE(what.find("T_in is partial: lambda"), std::string::npos) << what;
+}
+
+TEST(BoundedTraceCheck, TInWithLambdaUndefinedOnOneInputIsRejectedAsPartial) {
+  KnowledgeFixture f;
+  const Controller c = f.echo();
+  // lambda commits k only when i: undefined on the letters with !i.
+  const std::string what = RejectionOf([&] {
+    bounded_trace_check(F("k"), f.vars, f.t_in(f.m.i & f.m.k),
+                        f.t_out(bdd_biimp(f.m.o, f.m.p)), c, kBudget);
+  });
+  EXPECT_NE(what.find("T_in is partial: lambda"), std::string::npos) << what;
+}
+
+TEST(BoundedTraceCheck, TInWithUndefinedDeltaIsRejectedAsPartial) {
+  KnowledgeFixture f;
+  const Controller c = f.echo();
+  auto g = spot::make_twa_graph(f.m.dict);
+  g->register_ap("i"); g->register_ap("k");
+  g->register_ap("o"); g->register_ap("p");
+  g->new_states(1);
+  g->set_init_state(0);
+  g->new_edge(0, 0, f.m.i);  // delta undefined on the letters with !i.
+  const OutputLabeledTransducer t_in(g, {f.m.k}, f.m.i, f.m.k);
+  const std::string what = RejectionOf([&] {
+    bounded_trace_check(F("k"), f.vars, t_in, f.t_out(bdd_biimp(f.m.o, f.m.p)),
+                        c, kBudget);
+  });
+  EXPECT_NE(what.find("T_in is partial: delta"), std::string::npos) << what;
+}
+
+TEST(BoundedTraceCheck, TOutWithUndefinedLambdaIsRejectedAsPartial) {
+  KnowledgeFixture f;
+  const Controller c = f.echo();
+  const std::string what = RejectionOf([&] {
+    bounded_trace_check(F("k"), f.vars, f.t_in(f.m.k), f.t_out(bddfalse), c,
+                        kBudget);
+  });
+  EXPECT_NE(what.find("T_out is partial: lambda"), std::string::npos) << what;
+}
+
+TEST(BoundedTraceCheck, TOutWithUndefinedDeltaIsRejectedAsPartial) {
+  KnowledgeFixture f;
+  const Controller c = f.echo();
+  auto g = spot::make_twa_graph(f.m.dict);
+  g->register_ap("i"); g->register_ap("k");
+  g->register_ap("o"); g->register_ap("p");
+  g->new_states(1);
+  g->set_init_state(0);
+  g->new_edge(0, 0, f.m.o);  // delta undefined on the letters with !o.
+  const OutputLabeledTransducer t_out(g, {bdd_biimp(f.m.o, f.m.p)},
+                                      f.m.i & f.m.k & f.m.o, f.m.p);
+  const std::string what = RejectionOf([&] {
+    bounded_trace_check(F("k"), f.vars, f.t_in(f.m.k), t_out, c, kBudget);
+  });
+  EXPECT_NE(what.find("T_out is partial: delta"), std::string::npos) << what;
 }
 
 TEST(BoundedTraceCheck, NonFunctionalTInIsRejected) {
@@ -552,6 +638,37 @@ TEST(ReplayWitness, IsInconclusiveWhenTheBudgetIsBelowOneUnrolling) {
   ASSERT_GE(w.prefix.size() + w.cycle.size(), 1u);
   EXPECT_EQ(Replay("F o", m, w, /*budget=*/w.prefix.size() + w.cycle.size() - 1),
             ReplayOutcome::inconclusive);
+}
+
+bdd KnowledgeLetter(const Mealy& m, bool i, bool k, bool o, bool p) {
+  return (i ? m.i : !m.i) & (k ? m.k : !m.k) & (o ? m.o : !m.o) &
+         (p ? m.p : !m.p);
+}
+
+// T_in commits k, T_out commits p exactly when o, the controller echoes o.
+ReplayOutcome KnowledgeReplay(const Witness& w) {
+  KnowledgeFixture f;
+  const Controller c = f.echo();
+  return replay_witness(F("F !o"), f.vars, f.t_in(f.m.k),
+                        f.t_out(bdd_biimp(f.m.o, f.m.p)), c, w, 200);
+}
+
+TEST(ReplayWitness, ConfirmsALetterBothKnowledgeTablesAndTheControllerAllow) {
+  const Mealy m(1);
+  EXPECT_EQ(KnowledgeReplay({{}, {KnowledgeLetter(m, false, true, true, true)}}),
+            ReplayOutcome::confirmed);
+}
+
+TEST(ReplayWitness, RefutesALetterTInsLambdaDisagreesWith) {
+  const Mealy m(1);
+  EXPECT_EQ(KnowledgeReplay({{}, {KnowledgeLetter(m, false, false, true, true)}}),
+            ReplayOutcome::refuted);
+}
+
+TEST(ReplayWitness, RefutesALetterTOutsLambdaDisagreesWith) {
+  const Mealy m(1);
+  EXPECT_EQ(KnowledgeReplay({{}, {KnowledgeLetter(m, false, true, true, false)}}),
+            ReplayOutcome::refuted);
 }
 
 }  // namespace

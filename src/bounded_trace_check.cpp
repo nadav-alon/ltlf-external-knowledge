@@ -285,12 +285,12 @@ BoundedTraceResult bounded_trace_check(const spot::formula& phi,
         bool moved = false;
         for (std::uint64_t o = 0; o < (std::uint64_t{1} << u.ofree.size()); ++o) {
           const Mask io = in | Universe::spread(u.ofree, o);
-          const std::vector<unsigned> dests = strategy.step(play.c, u.letter(io));
-          if (dests.empty()) continue;
-          moved = true;
           const Mask full =
               io | *read_cube(u, u.oknown, *t_out.lambda(play.q_out, u.letter(io)));
           const bdd v = u.letter(full);
+          const std::vector<unsigned> dests = strategy.step(play.c, v);
+          if (dests.empty()) continue;
+          moved = true;
           const unsigned q_in = *t_in.delta(play.q_in, v);
           const unsigned q_out = *t_out.delta(play.q_out, v);
           for (const unsigned c : dests) {
@@ -390,9 +390,12 @@ ReplayOutcome replay_witness(const spot::formula& phi,
       for (const unsigned c : cs) {
         bool has_move = false;
         for (std::uint64_t o = 0;
-             o < (std::uint64_t{1} << u.ofree.size()) && !has_move; ++o)
-          has_move = !strategy.step(c, u.letter(in | Universe::spread(u.ofree, o)))
-                          .empty();
+             o < (std::uint64_t{1} << u.ofree.size()) && !has_move; ++o) {
+          const Mask io = in | Universe::spread(u.ofree, o);
+          const Mask full =
+              io | *read_cube(u, u.oknown, *t_out.lambda(q_out, u.letter(io)));
+          has_move = !strategy.step(c, u.letter(full)).empty();
+        }
         if (!has_move) return ReplayOutcome::confirmed;
       }
     }
