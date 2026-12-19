@@ -131,7 +131,7 @@ void validate_product_inputs(const spot::formula& phi,
 // Totality check (docs/GLOSSARY.md "Totality check"): T_in and T_out must be
 // total --- delta defined on every full letter and lambda defined on every
 // Sigma0 valuation at every state reachable by delta.  A partial knowledge
-// transducer is an input error, not a model (#394), so every method and
+// transducer is an input error, not a model, so every method and
 // verify_controller call this once, on entry, before solving.  T_C is not
 // covered: a partial controller stays legal.  Throws std::invalid_argument
 // naming the transducer (T_in / T_out), the state and one uncovered letter

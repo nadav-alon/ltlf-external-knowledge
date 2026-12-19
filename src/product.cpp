@@ -12,8 +12,9 @@
 #include <vector>
 
 #include "ltlf_ek/consistency.hpp"
-#include "ltlf_ek/role.hpp"
 #include "ltlf_ek/detail/acceptance.hpp"
+#include "ltlf_ek/detail/util.hpp"
+#include "ltlf_ek/role.hpp"
 
 namespace ltlf_ek {
 
@@ -385,8 +386,7 @@ namespace {
 // "a & !b"; a variable the region leaves free reads as false.
 std::string render_valuation(bdd region, const std::set<std::string>& names,
                              const spot::twa_graph_ptr& registrar) {
-  bdd cube = bddtrue;
-  for (const auto& n : names) cube &= bdd_ithvar(registrar->register_ap(n));
+  const bdd cube = detail::cube_of(names, registrar);
   const bdd one = bdd_satoneset(region, cube, bddfalse);
   std::string out;
   for (const auto& n : names) {
@@ -402,9 +402,7 @@ void require_total(const Transducer& t, Role role, const VariablePartition& vars
   const std::string name = role == Role::t_in ? "T_in" : "T_out";
   const std::set<std::string> letter_names = vars.universe();
   const SigmaSlices slices = sigma_slices(vars, role);
-  bdd sigma1_cube = bddtrue;
-  for (const auto& n : slices.sigma1)
-    sigma1_cube &= bdd_ithvar(registrar->register_ap(n));
+  const bdd sigma1_cube = detail::cube_of(slices.sigma1, registrar);
 
   std::set<unsigned> seen{t.initial_state()};
   std::vector<unsigned> todo{t.initial_state()};
@@ -423,12 +421,12 @@ void require_total(const Transducer& t, Role role, const VariablePartition& vars
           "undefined at state " + std::to_string(q) + " on letter {" +
           render_valuation(!covered, letter_names, registrar) + "}");
 
-    const bdd visible = bdd_exist(t.emits_region(q), sigma1_cube);
-    if (visible != bddtrue)
+    const bdd lambda_defined_on = bdd_exist(t.emits_region(q), sigma1_cube);
+    if (lambda_defined_on != bddtrue)
       throw std::invalid_argument(
           "require_total_knowledge: " + name + " is partial: lambda is "
           "undefined at state " + std::to_string(q) + " on valuation {" +
-          render_valuation(!visible, slices.sigma0, registrar) + "}");
+          render_valuation(!lambda_defined_on, slices.sigma0, registrar) + "}");
   }
 }
 
