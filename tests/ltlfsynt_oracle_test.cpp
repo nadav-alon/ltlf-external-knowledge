@@ -3699,10 +3699,21 @@ TEST(CoGeneratedCorpus, EveryPairPassesTheFaithfulnessGuard) {
   }
 }
 
+// True iff the table of `src` changes with source `v` at some window
+// position, i.e. the pair really reads that signal.
+bool TableDependsOnSource(const WindowSource& src, int v) {
+  const int m = src.free_inputs;
+  for (unsigned idx = 0; idx < src.table.size(); ++idx)
+    for (int j = 0; j <= src.depth; ++j)
+      if (src.table[idx] != src.table[idx ^ (1u << (j * m + v))]) return true;
+  return false;
+}
+
 // The output-knowledge twin: 256 fixed-seed (T_out, psi_out) pairs over
 // I u Ofree, out-only (readable = Ifree u Ofree) and with the known input k.
 // The draw must read Ofree signals (the turn-order seam: Sigma0 of T_out
-// contains Ofree), and with k some must read k.
+// contains Ofree), and with k some must read k --- counting only signals the
+// table depends on.
 void ExpectOutputWindowPairsPassTheGuard(bool with_k) {
   std::vector<std::string> readable = {"a0", "a1", "o0", "o1"};
   if (with_k) readable.push_back("k");
@@ -3716,9 +3727,11 @@ void ExpectOutputWindowPairsPassTheGuard(bool with_k) {
   int reads_ofree = 0, reads_k = 0;
   for (int i = 0; i < 256; ++i) {
     const WindowSource src = draw_output_window_source(rng, readable);
-    for (const std::string& n : src.sources) {
-      if (n[0] == 'o') ++reads_ofree;
-      if (n == "k") ++reads_k;
+    for (std::size_t v = 0; v < src.sources.size(); ++v) {
+      if (!TableDependsOnSource(src, (int)v)) continue;
+      const std::string& n = src.sources[v];
+      if (partition.output_free.count(n)) ++reads_ofree;
+      if (partition.input_known.count(n)) ++reads_k;
     }
     const GuardResult result =
         run_faithfulness_guard(window_tout_file(src), window_psi_out(src),
