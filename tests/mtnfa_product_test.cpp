@@ -32,9 +32,11 @@
 #include "ltlf_ek/role.hpp"
 #include "ltlf_ek/synthesis.hpp"
 #include "ltlf_ek/transducer.hpp"
+#include "ltlf_ek/transducer_io.hpp"
 #include "ltlf_ek/turn_order.hpp"
 #include "ltlf_ek/variables.hpp"
 #include "ltlf_ek/verify_controller.hpp"
+#include "ltlf_ek/window_source.hpp"
 
 #include "support/fixtures.hpp"
 
@@ -67,6 +69,10 @@ using ltlf_ek::nfa_to_mtnfa;
 using ltlf_ek::ltlf_to_mtnfa;
 using ltlf_ek::NfaProduct;
 using ltlf_ek::OutputLabeledTransducer;
+using ltlf_ek::draw_output_window_source;
+using ltlf_ek::parse_transducer;
+using ltlf_ek::window_tout_file;
+using ltlf_ek::WindowSource;
 using ltlf_ek::register_turn_order_aps;
 using ltlf_ek::Role;
 using ltlf_ek::Stage;
@@ -656,8 +662,19 @@ constexpr unsigned kMtnfaProductIsolatedSeed = 20260728;
 constexpr std::size_t kMtnfaProductIsolatedCaseCount = 10;
 constexpr int kMtnfaProductIsolatedTreeSizeMax = 6;
 
-VariablePartition MtnfaProductCorpusVars() {
+// `with_known_output` adds the known output x (T_out then governs x, so
+// trivial_transducer(Role::t_out) no longer applies).
+VariablePartition MtnfaProductCorpusVars(bool with_known_output = false) {
+  if (with_known_output)
+    return VariablePartition::split({"i", "k"}, {"o", "x"},
+                                    /*governed=*/{"k", "x"});
   return VariablePartition::split({"i", "k"}, {"o"}, /*governed=*/{"k"});
+}
+
+// Every other case carries a generated window T_out; the rest keep the trivial
+// one so its shape stays covered.
+bool MtnfaProductCorpusHasGeneratedTout(std::size_t case_idx) {
+  return case_idx % 2 == 1;
 }
 
 // t_in commits k <-> i: single self-looping state (delta TOTAL), and the
@@ -750,20 +767,41 @@ TEST(MtnfaProductGeneratedCorpus,
   GTEST_SKIP() << "mona not found (CMake find_program(mona)); skipping the "
                   "MtnfaProduct generated-corpus oracle";
 #else
-  const std::vector<std::string> pool{"i", "k", "o"};
+  const std::vector<std::string> readable{"i", "k", "o"};
   std::mt19937 rng(kMtnfaProductCorpusSeed);
+  std::size_t generated_tout_cases = 0;
+  std::size_t tout_reading_o_cases = 0;
   for (std::size_t case_idx = 0; case_idx < kMtnfaProductCorpusCaseCount;
       ++case_idx) {
+    const bool generated_tout = MtnfaProductCorpusHasGeneratedTout(case_idx);
+    std::vector<std::string> pool = readable;
+    if (generated_tout) pool.push_back("x");
     const std::set<std::string> ap_names = RandomApSubset(pool, rng);
     const spot::formula phi =
         GenerateRandomFormula(ap_names, rng, kMtnfaProductTreeSizeMax);
     SCOPED_TRACE("case " + std::to_string(case_idx) + ": phi=" + FormulaStr(phi));
 
     const spot::bdd_dict_ptr dict = spot::make_bdd_dict();
-    const VariablePartition vars = MtnfaProductCorpusVars();
+    const VariablePartition vars = MtnfaProductCorpusVars(generated_tout);
     register_turn_order_aps(vars, dict);
     const OutputLabeledTransducer t_in = MtnfaProductCorpusTin(dict);
-    const OutputLabeledTransducer t_out = trivial_transducer(vars, Role::t_out, dict);
+    std::string tout_text;
+    if (generated_tout) {
+      const WindowSource src = draw_output_window_source(rng, readable);
+      tout_text = window_tout_file(src);
+      ++generated_tout_cases;
+      for (const std::string& s : src.sources)
+        if (s == "o") {
+          ++tout_reading_o_cases;
+          break;
+        }
+    }
+    SCOPED_TRACE("T_out:\n" + tout_text);
+    const OutputLabeledTransducer t_out = [&] {
+      if (!generated_tout) return trivial_transducer(vars, Role::t_out, dict);
+      std::istringstream in(tout_text);
+      return parse_transducer(in, vars, Role::t_out, dict);
+    }();
     const std::vector<const Transducer*> taus{&t_in, &t_out};
 
     // --- #1: primary, exact cross-representation oracle ---
@@ -806,6 +844,9 @@ TEST(MtnfaProductGeneratedCorpus,
           << "verify_controller rejected MtnfaProduct's own controller for "
             "phi=" << FormulaStr(phi);
   }
+  EXPECT_EQ(generated_tout_cases, kMtnfaProductCorpusCaseCount / 2);
+  EXPECT_GT(tout_reading_o_cases, 0u)
+      << "no generated T_out reads o: the same-step output choice is untested";
 #endif
 }
 
