@@ -28,11 +28,12 @@
 //
 // Not an independent check of the methods it verifies: it shares the
 // Transducer lambda/delta interface, emits (the consistency filter) and
-// validate_product_inputs with their build_product_symbolic /
-// build_product_nondet, and ltlf_to_dfa (which wraps spot::ltlf_to_mtdfa,
+// validate_product_inputs with the dfa and nfa products (build_product_symbolic
+// / build_product_nondet), and ltlf_to_dfa (which wraps spot::ltlf_to_mtdfa,
 // built on the same spot::ltlf_translator::ltlf_to_mtbdd translation the otf
 // method reaches through ForwardProgression) and, for the Controller overload,
-// controller_as_transducer (unsplit_2step) with them.  A bug in any of those passes here.
+// controller_as_transducer (unsplit_2step) with them.  A bug in any of those
+// passes here.
 // TODO[#490]: point to the check sharing none of them once it lands; see also
 // the note on verify_controller in verify_controller.hpp.
 namespace ltlf_ek {
