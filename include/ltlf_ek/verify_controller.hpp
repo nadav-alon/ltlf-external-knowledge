@@ -45,8 +45,8 @@ struct VerifyResult {
 // automata/transducers do not share one bdd_dict (same policy as
 // DfaProduct::synthesize), or when T_in or T_out has a non-functional lambda
 // (the message names the role; only states reachable by delta are checked).
-// T_C may be a relation: every agreeing letter
-// of every free-input valuation must win.
+// T_C may be a relation: every agreeing letter of every
+// free-input valuation must win.
 //
 // Caller precondition: keep I∪O registered with the shared bdd_dict for as
 // long as the returned Witness (or any bdd copied out of it) is alive.  The
