@@ -1080,7 +1080,7 @@ TEST(OtfProductToMtdfa, MoreTransducersThanTheStateKeyHoldsThrows) {
 
 // --project-dependent-outputs: X_dep := lambda_Tout(state).  i is a free input, o
 // a free output, d a known output whose Tout has one state and lambda d <-> i
-// (Sigma0 = {i}, Sigma1 = {d}), so the known output is fixed by the input.
+// (Sigma0 = {i}, Sigma1 = {d}), so the known output is determined by the input.
 struct DependentOutputFixture {
   spot::bdd_dict_ptr dict = spot::make_bdd_dict();
   VariablePartition vars;

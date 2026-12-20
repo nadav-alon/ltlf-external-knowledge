@@ -26,12 +26,13 @@
 // Bad nu-fixpoint, virtual-start split and witness extraction are hand-rolled
 // here.
 //
-// Not an independent check of the methods it verifies: it shares build_product
-// (the consistency filter agreeing_successor/emits and the Transducer
-// lambda/delta restriction), ltlf_to_dfa (which wraps the same
-// spot::ltlf_to_mtdfa translation the mtdfa and otf methods call directly)
-// and, for the Controller overload, controller_as_transducer (unsplit_2step)
-// with them.  A bug in any of those passes here.
+// Not an independent check of the methods it verifies: it shares the
+// Transducer lambda/delta interface, emits (the consistency filter) and
+// validate_product_inputs with their build_product_symbolic /
+// build_product_nondet, and ltlf_to_dfa (which wraps spot::ltlf_to_mtdfa,
+// built on the same spot::ltlf_translator::ltlf_to_mtbdd translation the otf
+// method reaches through ForwardProgression) and, for the Controller overload,
+// controller_as_transducer (unsplit_2step) with them.  A bug in any of those passes here.
 // TODO[#490]: point to the check sharing none of them once it lands; see also
 // the note on verify_controller in verify_controller.hpp.
 namespace ltlf_ek {
@@ -213,7 +214,8 @@ VerifyResult verify_controller(const spot::formula& phi,
   // --- Non-empty-trace / virtual-start split (docs/prd/
   //     controller-verifier.md): correct(T_C) iff the virtual start has no
   //     dead end and every agreeing letter's successor escapes Bad ---
-  //     Acc(init) itself is irrelevant (the system may not stop before consuming >=1 letter).
+  //     Acc(init) itself is irrelevant (the system may not stop before
+  //     consuming >=1 letter).
   const StateInfo& start = graph.at(init);
   bool ok = !start.has_dead_end;
   if (ok)

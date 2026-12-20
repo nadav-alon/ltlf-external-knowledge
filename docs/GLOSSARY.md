@@ -1734,7 +1734,7 @@ states](#minimized-product-states), the *minimized nk-product ratio*.
 - **`main.tex`:** none (implementation-only test/bench generator).
 - **Definition:** a bounded-memory source: the known atom `target` (`k` for $\Tin$, `x` for $\Tout$) is a total boolean function of a window of at most two `sources` signals over depth at most two (at most four window bits); the members are const / copy / delay / window. `draw_window_source` draws over the free inputs `a0…`; `draw_output_window_source` draws over a caller-passed readable list (Ifree ∪ Ofree, plus `k` in both-transducer mode, since $\Tout$ reads $\Sigma_0 = \mathcal{I}\cup\Ofree$).
 - **C++:** `WindowSource`, `draw_window_source`, `draw_output_window_source`, `window_tin_file`, `window_tout_file` (the tables), `window_psi_in`, `window_psi_out` (the guarded weak-X safety formulas; never `X[!]`).
-- **Do not call it:** generator (bare), load-bearing (say *verdict flip*).
+- **Do not call it:** generator (bare).
 
 ### Co-generated pair
 - **`main.tex`:** none.
