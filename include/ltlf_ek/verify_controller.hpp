@@ -36,8 +36,8 @@ struct VerifyResult {
 // and build_product; builds the attractor independently.
 // Not an independent check: it shares build_product, ltlf_to_dfa and (for the
 // Controller overload) controller_as_transducer with the methods it verifies.
-// TODO[#490]: point to bounded_trace_check as the check sharing none of them
-// once it lands.
+// bounded_trace_check (bounded_trace_check.hpp) is the check sharing none of
+// them, for small instances.
 // NEVER calls solve_dfa / solve_game --- see docs/prd/controller-verifier.md
 // "Behaviour / semantics" for the Bad nu-fixpoint this implements.
 //
@@ -45,8 +45,8 @@ struct VerifyResult {
 // automata/transducers do not share one bdd_dict (same policy as
 // DfaProduct::synthesize), or when T_in or T_out has a non-functional lambda
 // (the message names the role; only states reachable by delta are checked).
-// T_C may be a relation: every agreeing letter
-// of every free-input valuation must win.
+// T_C may be a relation: every agreeing letter of every
+// free-input valuation must win.
 //
 // Caller precondition: keep I∪O registered with the shared bdd_dict for as
 // long as the returned Witness (or any bdd copied out of it) is alive.  The

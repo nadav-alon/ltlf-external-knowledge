@@ -13,6 +13,8 @@
 
 #include "ltlf_ek/consistency.hpp"
 #include "ltlf_ek/detail/acceptance.hpp"
+#include "ltlf_ek/detail/util.hpp"
+#include "ltlf_ek/role.hpp"
 
 namespace ltlf_ek {
 
@@ -376,6 +378,65 @@ void validate_product_inputs(const spot::formula& phi,
       throw std::invalid_argument(
           "validate_product_inputs: all transducers must share one "
           "bdd_dict");
+}
+
+namespace {
+
+// One valuation of `names` inside `region` (a non-false bdd), rendered as
+// "a & !b"; a variable the region leaves free reads as false.
+std::string render_valuation(bdd region, const std::set<std::string>& names,
+                             const spot::twa_graph_ptr& registrar) {
+  const bdd cube = detail::cube_of(names, registrar);
+  const bdd one = bdd_satoneset(region, cube, bddfalse);
+  std::string out;
+  for (const auto& n : names) {
+    const bool pos = (one & bdd_ithvar(registrar->register_ap(n))) != bddfalse;
+    if (!out.empty()) out += " & ";
+    out += (pos ? "" : "!") + n;
+  }
+  return out.empty() ? "true" : out;
+}
+
+void require_total(const Transducer& t, Role role, const VariablePartition& vars,
+                   const spot::twa_graph_ptr& registrar) {
+  const std::string name = role == Role::t_in ? "T_in" : "T_out";
+  const std::set<std::string> letter_names = vars.universe();
+  const SigmaSlices slices = sigma_slices(vars, role);
+  const bdd sigma1_cube = detail::cube_of(slices.sigma1, registrar);
+
+  std::set<unsigned> seen{t.initial_state()};
+  std::vector<unsigned> todo{t.initial_state()};
+  while (!todo.empty()) {
+    const unsigned q = todo.back();
+    todo.pop_back();
+
+    bdd covered = bddfalse;
+    for (const auto& [guard, dst] : t.delta_edges(q)) {
+      covered |= guard;
+      if (seen.insert(dst).second) todo.push_back(dst);
+    }
+    if (covered != bddtrue)
+      throw std::invalid_argument(
+          "require_total_knowledge: " + name + " is partial: delta is "
+          "undefined at state " + std::to_string(q) + " on letter {" +
+          render_valuation(!covered, letter_names, registrar) + "}");
+
+    const bdd lambda_defined_on = bdd_exist(t.emits_region(q), sigma1_cube);
+    if (lambda_defined_on != bddtrue)
+      throw std::invalid_argument(
+          "require_total_knowledge: " + name + " is partial: lambda is "
+          "undefined at state " + std::to_string(q) + " on valuation {" +
+          render_valuation(!lambda_defined_on, slices.sigma0, registrar) + "}");
+  }
+}
+
+}  // namespace
+
+void require_total_knowledge(const VariablePartition& vars,
+                             const Transducer& t_in, const Transducer& t_out) {
+  const spot::twa_graph_ptr registrar = spot::make_twa_graph(t_in.dict());
+  require_total(t_in, Role::t_in, vars, registrar);
+  require_total(t_out, Role::t_out, vars, registrar);
 }
 
 std::size_t minimized_state_count(const spot::twa_graph_ptr& product) {

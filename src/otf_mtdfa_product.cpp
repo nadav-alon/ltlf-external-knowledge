@@ -540,6 +540,7 @@ std::optional<Controller> OtfMtdfaProduct::synthesize(const spot::formula& phi,
                                                        const Transducer& t_out) {
   const std::vector<const Transducer*> taus{&t_in, &t_out};
   validate_product_inputs(phi, vars, taus);  // product.hpp preamble
+  require_total_knowledge(vars, t_in, t_out);
   const spot::bdd_dict_ptr dict = t_in.dict();
   require_turn_order_aps(vars, dict);  // BEFORE any automaton is built
   // The simplification the -simp subjects benefit from counts against them.
