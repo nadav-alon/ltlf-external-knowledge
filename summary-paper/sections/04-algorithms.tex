@@ -1,12 +1,29 @@
 \section{Algorithms}\label{sec:algorithms}
 
 \guide{Shared interface: every method takes $(\varphi,\mathcal{I},\mathcal{O},\Tin,\Tout)$ and returns
-a controller or ``unrealizable''. State the common correctness claim once here.}
+a controller or ``unrealizable''.}
 
 We present three methods for solving the problem of \cref{def:problem}, Methods~1, 2 and~3.1; the aggregating variants, Methods~3.2 and~3.3 of \cref{sec:intro}, are out of scope and not described further in this paper.
 Each takes an $\LTLf$ specification $\varphi$ over $\mathcal{I}$ and $\mathcal{O}$ and the transducers $\Tin$ and $\Tout$, and returns either a controller $T_C$ under which every trace consistent with $\Tin$ and $\Tout$ (\cref{def:consistency}) satisfies $\varphi$, or \textsc{Unrealizable}.
 All three take the product of an automaton for $\varphi$ with the transducers and solve the resulting game; they differ in the automaton and in how much of the product they build.
 Method~1 uses an NFA for $\varphi$, Method~2 a DFA, and Method~3.1 builds the DFA product on the fly, exploring only the part of the product that is reachable in the game.
+
+The correctness claim is the same for all three, so we state it once.
+It relies on $\Tin$ and $\Tout$ being total, that is, on the total transition and output functions of \cref{def:ek-transducer}.
+
+\begin{theorem}\label{thm:correctness}
+Let $\Tin$ and $\Tout$ be total external-knowledge transducers (\cref{def:ek-transducer}).
+Each of Methods~1, 2 and~3.1 returns a controller $T_C$ if and only if the problem of \cref{def:problem} is realizable, and the controller it returns is a solution.
+\end{theorem}
+
+\begin{proof}[Proof sketch]
+Each method builds a product of an automaton for $\varphi$ with $\Tin$ and $\Tout$, and the language of this product is $L(\varphi)$ intersected with the traces consistent with $\Tin$ and $\Tout$ (\cref{def:consistency}).
+Because $\delta$ and $\lambda$ are total, every state and letter of the product has the transducers' successor and output defined, so keeping exactly the letters on which the known values agree with $\lambda$ neither blocks a consistent trace nor admits an inconsistent one.
+Methods~1 and~2 build this product in full and Method~3.1 builds only its reachable part, which does not change the language reachable from the initial state.
+The method then solves the reachability game on the product, where the environment sets $\Ifree$, the system sets $\Ofree$, and the system controls termination: it wins by reaching an accepting state, at which it may end the trace.
+A winning strategy for the system is a controller all of whose traces are consistent and end in $L(\varphi)$, that is, a solution of \cref{def:problem}.
+Conversely, a solution yields a winning strategy, so the system wins the game if and only if the problem is realizable, and the controller extracted from the winning region is a solution.
+\end{proof}
 
 \subsection{From \texorpdfstring{$\LTLf$}{LTLf} to Automata}\label{sec:translators}
 Each method needs an automaton for $\varphi$, and they obtain it in three ways, two of which are the same Spot construction.
