@@ -17,7 +17,7 @@ Read, before the first message:
 
 - `docs/methods/<method>.md` for each method touched: the developer's own statement of the idea and
   of what they accept. Where it is missing, read the method's section in `latex/main.tex`.
-- `docs/methods/briefs.md`: what the last briefs covered, and what confused.
+- `docs/methods/briefs.md`: what the last briefs covered, and what to do differently.
 - The tickets in scope with their comments, and their pull requests. For a finished block, scope is
   the tickets closed since the last brief that covered it.
 - The transcript of any run you will explain, for what was tried and dropped. Loop runs are kept for
@@ -75,7 +75,8 @@ you don't, before going on. The aim may already be settled on their side.
 ## Close
 
 - Update `docs/methods/<method>.md` with the say-back, in their words, and show them the result.
-- Add a line to `docs/methods/briefs.md`.
+- Add a line to `docs/methods/briefs.md`. The repo is public: the last column is about the brief, never
+  about the developer.
 - Commit both on a branch and open a draft pull request.
 - When the log reaches three briefs, ask whether the say-back is worth keeping, and whether
   "non-trivial" lets through too much or too little.

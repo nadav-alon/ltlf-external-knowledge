@@ -1,7 +1,7 @@
 # otfagg (Method 3.2)
 
-`latex/main.tex` `\cref{otfagg}`. Status: first draft, from a conversation on 2026-12-25; the
-developer has not said it back yet.
+`latex/main.tex` `\cref{otfagg}`. Status: draft of 2026-12-25, not yet confirmed by the
+developer.
 
 - **Idea:** merge product states that have the same remaining goal, so the game is never larger than
   the goal's own DFA.

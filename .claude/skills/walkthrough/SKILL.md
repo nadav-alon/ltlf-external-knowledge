@@ -8,7 +8,8 @@ description: After a PRD is implemented, give a live, code-first guided tour of 
 Familiarize the user with **how a finished PRD was actually implemented**. This
 is a **live, interactive, code-first tour**: "major concepts" here means the
 **major code components** (key structs, functions, control flow). Give
-each component its purpose in plain words before its code, and switch to `/brief` when the idea itself is what's unclear.
+each component its purpose in plain words before its code, and switch to `/brief`
+when the idea itself is what's unclear.
 The tour ends by saving a condensed **as-built guide** for later reference.
 
 Runs **inline on the main (Opus) session** — it is interactive, so it is *not*

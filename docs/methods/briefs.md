@@ -2,5 +2,5 @@
 
 One line per `/brief`, newest last.
 
-| Date | Covered | Say-back matched? | What confused |
-|---|---|---|---|
+| Date | Covered | Do differently next time |
+|---|---|---|
