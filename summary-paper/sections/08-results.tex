@@ -11,18 +11,20 @@ The methods never disagree on a verdict, neither with each other nor with \tool{
 \small
 \caption{RQ1: verdict agreement and controller verification per suite.
 An instance is one family at one $n$, realizable or unrealizable variant.
-\tool{ltlfsynt} is counted only where it could run and finished.}\label{tab:rq1}
+\tool{ltlfsynt} is counted only where it could run and finished.
+Bounded-checked runs the bounded trace check on each controller with a budget of $10^6$ explored steps per controller; inconclusive means the budget ran out, not a failure.}\label{tab:rq1}
 \setlength{\tabcolsep}{4pt}
-\begin{tabular}{lrccc}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lrcccc}
 \toprule
-Suite & Instances & Methods agree & Agree with \tool{ltlfsynt} & Controllers verified \\
+Suite & Instances & Methods agree & Agree with \tool{ltlfsynt} & Controllers verified & Bounded-checked \\
 \midrule
-Parametric & 98 & 98 / 98 & 56 / 56 & not checked \\
-Engineered domain & 60 & 60 / 60 & 48 / 48 & not checked \\
-SYNTCOMP, knowledge found & 6 & 6 / 6 & 6 / 6 & none realizable \\
-Generated corpus & 256 & 256 / 256 & all compared & all \\
+Parametric & 98 & 98 / 98 & 56 / 56 & not checked & not checked \\
+Engineered domain & 60 & 60 / 60 & 48 / 48 & not checked & not checked \\
+SYNTCOMP, knowledge found & 6 & 6 / 6 & 6 / 6 & none realizable & none realizable \\
+Generated corpus & 256 & 256 / 256 & all compared & all & 620 pass, 0 inconclusive of 620 \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{table}
 
 \subsubsection{Cross-Method Agreement}\label{sec:agreement}
