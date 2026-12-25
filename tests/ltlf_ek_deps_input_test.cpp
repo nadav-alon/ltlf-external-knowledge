@@ -452,7 +452,7 @@ class LtlfEkDepsInputOracleTest : public ::testing::Test {
 // plays a^b regardless of x). I6 warns the risk here is the OPPOSITE of the
 // output tool's I4: a wrongly-partial Tin deletes the environment's LOSING
 // moves and would flip this to falsely UNREALIZABLE. A correctly totalized
-// Tin (I5) must agree with both the no-knowledge baseline and ltlfsynt -- all
+// Tin (I5) must agree with both the knowledge-as-formula baseline and ltlfsynt -- all
 // three REALIZABLE.
 TEST_F(LtlfEkDepsInputOracleTest,
       I6TotalityWitnessAgreesAcrossAllThreeAndIsRealizable) {

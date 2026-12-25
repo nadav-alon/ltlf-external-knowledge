@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Race EK against NK and ltlfsynt on the hard instances of the output-dependency race.
+"""Race EK against the knowledge-as-formula product and ltlfsynt on the hard instances of the output-dependency race.
 
     python3 scripts/hard_race.py [--specs DIR] [--out FILE.json] [--timeout S] [--repeat N] [--family F] [--n-min N] [--n-max N]
 
@@ -8,7 +8,7 @@ hand-written compact Tout exists: every mux and shift; at a mux size that is not
 Tout sets `out` false for select values >= n, where the formula leaves it free: see
 hard_instances.py) is run under four arms, each a cell of the JSON:
 
-  nk           ltlf-ek-synth, no knowledge (the instance's own part file)
+  as-formula   ltlf-ek-synth on the formula alone, the knowledge-as-formula product (the instance's own part file)
   ltlfsynt     Spot's ltlfsynt, full synthesis (the controller is built, then discarded), same formula
   ek-extracted ltlf-ek-deps --direction out emits the part file and the Tout, then ltlf-ek-synth
                reads them; extract_s is the deps stage, synth_s the synthesis, wall_s their sum
@@ -16,7 +16,7 @@ hard_instances.py) is run under four arms, each a cell of the JSON:
                ltlf-ek-synth with the hand-written Tout and every output known
   ek-extracted-projected, ek-handwritten-projected
                the same two, with --project-dependent-outputs (experimental; a negative result: no
-               >=2x speedup over both NK and ltlfsynt on the hard families, see
+               >=2x speedup over both the knowledge-as-formula product and ltlfsynt on the hard families, see
                docs/runs/2026-11-14-full-hard-race.md): the known outputs leave the controller's
                choice. A projected cell that finishes REALIZABLE is run again, once per cell (on the first
                repetition that finishes REALIZABLE), with --model-check, which verifies its
@@ -25,7 +25,7 @@ hard_instances.py) is run under four arms, each a cell of the JSON:
                of time or memory, or exited otherwise than SAFE or UNSAFE; recorded in verify_limit)
                leaves the cell ok but its instance unchecked unless a baseline verdict agrees. A projected
                cell that finishes takes its instance into the bar (below), and a verdict that differs
-               from NK's or ltlfsynt's fails the run.
+               from the as-formula arm's or ltlfsynt's fails the run.
 
 --repeat N (default 3) runs every arm of an instance once before the next repetition starts, so a load
 spike on a shared node reaches every arm alike. A cell keeps each repetition under `repetitions` and
@@ -36,13 +36,13 @@ stderr, counted in the bar's `unstable` (any makes `met` false), and a non-zero 
 A stray errored repetition beside finished ones leaves the cell ok; an unsafe controller makes it an error.
 
 ltlf-ek-synth runs --otf-mtdfa-product --otf-solve --simplify-formula --realizable in every EK and
-NK cell; --realizable only suppresses printing the controller, which is still built. A
+as-formula cell; --realizable only suppresses printing the controller, which is still built. A
 cell names its arm and ends as ok (verdict REALIZABLE / UNREALIZABLE), timeout, error, or none
 (ek-extracted only: no output dependency found, so there is no Tout to race). The run's
 verdict_mismatches lists every instance on which two finished arms disagree, and its `bar` says
 whether the bar is met: on at least one hard family (mux n>=16, shift n>=20), a projected arm is
-at least 2x faster than both NK and ltlfsynt (geometric mean over the family's instances where
-that projected arm finished and checked, that is a finished NK or ltlfsynt verdict agrees or its
+at least 2x faster than both the knowledge-as-formula product and ltlfsynt (geometric mean over the family's instances where
+that projected arm finished and checked, that is a finished as-formula or ltlfsynt verdict agrees or its
 controller was verified; a baseline that timed out counts as its timeout, a lower bound; an
 instance whose baseline errored is left out), with 0 verdict mismatches, 0 projected failures and 0 unstable cells.
 The evidence reports the checked and unchecked instances side by side; unchecked ones never
@@ -67,7 +67,7 @@ import hard_instances
 REPO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 DEFAULT_SPECS = os.path.join(REPO, "tests", "data", "hard-instances")
 SYNTH_FLAGS = ["--otf-mtdfa-product", "--otf-solve", "--simplify-formula", "--realizable"]
-ARMS = ("nk", "ltlfsynt", "ek-extracted", "ek-handwritten", "ek-extracted-projected", "ek-handwritten-projected")
+ARMS = ("as-formula", "ltlfsynt", "ek-extracted", "ek-handwritten", "ek-extracted-projected", "ek-handwritten-projected")
 FIX_FLAG = "--project-dependent-outputs"
 BAR_SPEEDUP = 2.0
 HARD_FAMILIES = {"mux": 16, "shift": 20}  # family -> smallest n of the hard range
@@ -190,7 +190,7 @@ def race_round(name, specs, build, ltlfsynt, timeout, to_verify=()):
         formula = f.read().strip()
     part = read_part(base + ".part")
     synth = os.path.join(build, "ltlf-ek-synth")
-    cells = [synth_cell("nk", synth, formula, ["--part-file", base + ".part"], timeout),
+    cells = [synth_cell("as-formula", synth, formula, ["--part-file", base + ".part"], timeout),
              ltlfsynt_cell(ltlfsynt, formula, part, timeout)]
     with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as scratch:
         cells += derived_cell(build, formula, base + ".part", scratch, timeout, to_verify)
@@ -275,7 +275,7 @@ def geomean(xs):
 
 
 def is_checked(projected, base_cells):
-    """Whether a finished projected cell's verdict is backed: a finished baseline (NK or ltlfsynt) agrees with it,
+    """Whether a finished projected cell's verdict is backed: a finished baseline (as-formula or ltlfsynt) agrees with it,
     or its controller was verified."""
     agreed = any(b["status"] == "ok" and b["verdict"] == projected["verdict"] for b in base_cells)
     return agreed or projected.get("controller") == "verified"
@@ -284,10 +284,10 @@ def is_checked(projected, base_cells):
 def bar(cells, timeout, mismatches, failures, unstable=()):
     """Whether the bar is met, with the evidence per (projected arm, hard family).
 
-    speedup of an instance = min(NK wall, ltlfsynt wall) / projected wall, every wall a cell's median over its
+    speedup of an instance = min(as-formula wall, ltlfsynt wall) / projected wall, every wall a cell's median over its
     repetitions, a timed-out baseline counting as
     `timeout` and an instance with an errored baseline left out. An instance is checked when a finished
-    NK or ltlfsynt verdict agrees with the projected arm's, or its controller was verified; otherwise it is
+    as-formula or ltlfsynt verdict agrees with the projected arm's, or its controller was verified; otherwise it is
     unchecked. `speedup_geomean_range` is [low, high] of the same geometric mean with each instance's
     projected time taken at its slowest (max) and its fastest (min) repetition against the baseline's median.
     Per evidence, `instances` = `checked` + `unchecked`; `speedup_geomean` is the geometric mean
@@ -312,7 +312,7 @@ def bar(cells, timeout, mismatches, failures, unstable=()):
                 if projected["status"] != "ok":
                     unfinished += 1
                     continue
-                base_cells = [got.get(a) for a in ("nk", "ltlfsynt")]
+                base_cells = [got.get(a) for a in ("as-formula", "ltlfsynt")]
                 if any(not b or b["status"] not in ("ok", "timeout") for b in base_cells):
                     continue
                 base = [b["wall_s"] if b["status"] == "ok" else timeout for b in base_cells]

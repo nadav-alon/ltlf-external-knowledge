@@ -734,7 +734,7 @@ class LtlfEkDepsOracleTest : public ::testing::Test {
 // G(!a) & G(x), I={a}, O={x}. Plain synthesis of phi is UNREALIZABLE (the
 // environment can always play a). A WRONGLY partial Tout would flip
 // ek-with-emitted-Tout to REALIZABLE; a correctly totalized one (I5) must
-// agree with both the no-knowledge baseline and ltlfsynt -- all three
+// agree with both the knowledge-as-formula baseline and ltlfsynt -- all three
 // UNREALIZABLE. This is the test the PRD calls out explicitly as catching
 // I4.
 TEST_F(LtlfEkDepsOracleTest,
