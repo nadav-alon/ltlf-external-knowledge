@@ -137,7 +137,7 @@ We compare six arms:
 \item the no-knowledge product
 \item \tool{ltlfsynt}
 \item our method with a $\Tout$ extracted by \tool{ltlf-ek-deps} (\emph{extracted});
-\item our method with a hand-written one-state $\Tout$, for \texttt{mux} at $n \in \{16, 32, 64\}$ and for \texttt{shift} at every $n$ (\emph{hand-written});
+\item our method with a hand-written one-state $\Tout$, for \texttt{mux} and \texttt{shift} at every raced $n$ (\emph{hand-written});
 \item each of these with $\Xdep$ \emph{projected} out of the controller's choice, $\Xdep := \lambda$, so the controller no longer chooses the dependent outputs (\emph{extracted, projected}, \emph{hand-written, projected}), as in the TACAS'24 divide and conquer approach.
 \end{itemize}
 No lemma yet shows that projecting out the dependent outputs preserves realizability; its correctness here is only empirical.
@@ -146,9 +146,12 @@ All arms agree on every verdict where they finish, and every controller we could
 \begin{table}[H]
 \centering
 \scriptsize
-\caption{Output dependencies: median wall time in seconds over three interleaved repetitions, with the min--max in parentheses, at the sizes that have a knowledge arm.
-``timeout'' means all three repetitions exceeded 120\,s; --- means the arm does not exist at that size; $^\dagger$ means the controller could not be verified (the verifier ran out of memory).
+\caption{Output dependencies: median wall time in seconds over three interleaved repetitions, with the min--max in parentheses.
+\texttt{mux} is shown only at $n \in \{16, 32, 64\}$, the sizes where every arm exists; the run file has the other sizes.
+``timeout'' means all three repetitions exceeded 120\,s; --- means the arm does not exist at that size; $^\dagger$ means the controller could not be verified (the verifier exceeded its 120\,s limit).
 The run is the HPC race at commit \texttt{3018eba} on Intel Xeon Gold 6130 nodes (2.10\,GHz, shared), three repetitions interleaved, 120\,s per cell; the committed run is \texttt{docs/runs/2026-12-19-hard-race-repeated.json}.}\label{tab:outdep-results}
+\setlength{\tabcolsep}{3pt}
+\resizebox{\linewidth}{!}{%
 \begin{tabular}{lcccccc}
 \toprule
 & & & \multicolumn{2}{c}{$\Xdep$ in the game} & \multicolumn{2}{c}{$\Xdep$ projected out} \\
@@ -156,13 +159,13 @@ The run is the HPC race at commit \texttt{3018eba} on Intel Xeon Gold 6130 nodes
 Instance & no-knowledge & \tool{ltlfsynt} & extracted & hand-written & extracted & hand-written \\
 \midrule
 \texttt{mux}-16 & 2.44 (2.30--2.62) & 0.014 (0.014--0.022) & 3.55 (3.53--3.64) & 3.44 (3.31--3.70) & 0.54 (0.52--0.57) & 0.29 (0.29--0.31) \\
-\texttt{mux}-32, -64 & timeout & $\le 0.02$ (0.02--0.04) & timeout & timeout & timeout & timeout \\
+\texttt{mux}-32, -64 & timeout & $\le 0.022$ (0.02--0.04) & timeout & timeout & timeout & timeout \\
 \texttt{shift}-20 & 51.8 (51.0--52.4) & timeout & timeout & 83.6 (81.1--83.6) & timeout & 32.4$^\dagger$ (32.1--33.0) \\
 \texttt{shift}-21 & timeout & timeout & timeout & timeout & --- & 73.4$^\dagger$ (71.8--77.3) \\
 \texttt{shift}-22..40 & timeout & timeout & timeout & timeout & --- & timeout \\
 \texttt{TwoCountersDisButAC} & 1.29 (1.27--1.34) & 0.016 (0.016--0.021) & 55.2 (53.8--59.3) & --- & 54.8 (53.3--58.7) & --- \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{table}
 
 \subsubsection{Against the No-Knowledge Product}
