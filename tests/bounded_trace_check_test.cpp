@@ -1,3 +1,4 @@
+#include <chrono>
 #include <iostream>
 #include <random>
 #include <set>
@@ -638,6 +639,21 @@ TEST(ReplayWitness, IsInconclusiveWhenTheBudgetIsBelowOneUnrolling) {
   ASSERT_GE(w.prefix.size() + w.cycle.size(), 1u);
   EXPECT_EQ(Replay("F o", m, w, /*budget=*/w.prefix.size() + w.cycle.size() - 1),
             ReplayOutcome::inconclusive);
+}
+
+TEST(ReplayWitness, UnrollsALassoToAFewMultiplesOfItsLengthNotTheBudget) {
+  const Mealy m = AlwaysNotO();
+  const Witness w = WitnessOf("F o", m);
+  const auto start = std::chrono::steady_clock::now();
+  EXPECT_EQ(Replay("F o", m, w, /*budget=*/1000000), ReplayOutcome::confirmed);
+  EXPECT_LT(std::chrono::steady_clock::now() - start, std::chrono::seconds(1));
+}
+
+TEST(ReplayWitness, StillRefutesAPrefixThatSatisfiesPhiAtTheDefaultBudget) {
+  const Mealy m = AlwaysO();
+  const Witness corrupted{{Letter(m, false, true)}, {Letter(m, false, true)}};
+  EXPECT_EQ(Replay("F o", m, corrupted, /*budget=*/1000000),
+            ReplayOutcome::refuted);
 }
 
 bdd KnowledgeLetter(const Mealy& m, bool i, bool k, bool o, bool p) {
