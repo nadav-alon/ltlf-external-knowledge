@@ -321,8 +321,7 @@ def main(argv=None):
     ap.add_argument("sweep")
     ap.add_argument("out_dir")
     args = ap.parse_args(argv)
-    with open(args.sweep) as f:
-        sweep = json.load(f)
+    sweep = sweep_report.load_sweep(args.sweep)
     os.makedirs(args.out_dir, exist_ok=True)
     for name, text in render(sweep).items():
         with open(os.path.join(args.out_dir, name), "w") as out:
