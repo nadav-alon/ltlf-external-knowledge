@@ -21,6 +21,8 @@ We compare against three baselines:
   \item The \emph{knowledge-as-formula product}: our method on the same folded formula, with trivial transducers. It poses the same problem as the original, with the knowledge as a formula instead of a transducer.
   \item The \emph{unpruned product}: our method on $\varphi$ alone, with the known variables made free and trivial transducers. It solves a different, harder game, so we only use its size. The \emph{prune ratio} is the number of reachable product states with the knowledge over the number in the unpruned product; below 1, the knowledge prunes.
 \end{itemize}
+Our product (Method~2, \cref{sec:dfa}) is the plain composition of the transducers' automata with the goal DFA, with no formula involved.
+So the comparison against the knowledge-as-formula product and \tool{ltlfsynt} isolates how the knowledge enters the problem, as a transducer or as a formula, and not a different solver.
 The \emph{speedup} against a baseline is the baseline's time over ours.
 
 \subsection{Benchmark Families}
