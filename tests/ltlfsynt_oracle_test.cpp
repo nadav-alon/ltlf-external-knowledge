@@ -54,9 +54,11 @@
 #include <spot/twaalgos/backprop.hh>
 #include <spot/twaalgos/ltlf2dfa.hh>
 #include <spot/twaalgos/complete.hh>
+#include <spot/twaalgos/hoa.hh>
 #include <spot/twaalgos/isdet.hh>
 #include <spot/twaalgos/powerset.hh>
 
+#include "ltlf_ek/bounded_trace_check.hpp"
 #include "ltlf_ek/cli.hpp"
 #include "ltlf_ek/detail/past_ltlf_to_dfa.hpp"
 #include "ltlf_ek/detail/util.hpp"
@@ -3119,6 +3121,151 @@ TEST(GeneratedCorpus, MetamorphicRoundTrip) {
   RecordProperty("levels_reached", static_cast<int>(stats.levels_reached));
   RecordProperty("cases_run", static_cast<int>(stats.cases_run));
   RecordProperty("cases_skipped", static_cast<int>(stats.cases_skipped));
+}
+
+// BoundedTraceCheckGeneratedCorpus: the bounded trace check as an oracle on
+// the generated corpus.  Every controller DfaProduct, MtdfaProduct and
+// OtfMtdfaProduct synthesize is run through verify_controller and
+// bounded_trace_check (budget 10^6); when verify_controller says UNSAFE its
+// witness goes to replay_witness.  A disagreement fails the test; an
+// inconclusive outcome does not, it is counted.
+struct BoundedCorpusCounts {
+  int controllers = 0;
+  int bounded_pass = 0, bounded_fail = 0, bounded_inconclusive = 0;
+  int replay_confirmed = 0, replay_refuted = 0, replay_inconclusive = 0;
+  int disagreements = 0;
+};
+
+std::string DescribeStrategyForReplay(const Controller& controller) {
+  std::ostringstream os;
+  spot::print_hoa(os, controller.strategy);
+  return os.str();
+}
+
+std::string DescribeBoundedPlay(const ltlf_ek::BoundedTraceResult& r) {
+  std::ostringstream os;
+  if (!r.play) return "(no play)";
+  for (const auto& letter : *r.play) {
+    os << "{";
+    const char* sep = "";
+    for (const std::string& a : letter) {
+      os << sep << a;
+      sep = ",";
+    }
+    os << "} ";
+  }
+  return os.str();
+}
+
+std::string DescribeWitness(const ltlf_ek::Witness& w, const spot::bdd_dict_ptr& dict) {
+  std::ostringstream os;
+  auto letters = [&](const std::vector<bdd>& v) {
+    for (const bdd& l : v)
+      os << canonical_text(spot::bdd_to_formula(l, dict)) << " ; ";
+  };
+  os << "prefix: ";
+  letters(w.prefix);
+  os << "cycle: ";
+  letters(w.cycle);
+  return os.str();
+}
+
+TEST(BoundedTraceCheckGeneratedCorpus, AgreesWithVerifyControllerOnEveryController) {
+  constexpr std::size_t kBudget = 1000000;
+  const CorpusConfig base = corpus_config_from_env();
+  BoundedCorpusCounts counts;
+  run_corpus(
+      base, [&counts](const GeneratedCase& c, const CorpusConfig& cfg,
+                      unsigned level, std::size_t i) {
+        std::ostringstream phi_os;
+        phi_os << c.phi;
+        SCOPED_TRACE("case " + std::to_string(i) + ": phi=" + phi_os.str() +
+                     ", partition=" + DescribeGeneratedPartition(c.partition) +
+                     ", level=" + std::to_string(level) + " " +
+                     DescribeCorpusConfig(cfg));
+        DfaProduct dfa_method;
+        MtdfaProduct mtdfa_method;
+        OtfMtdfaProduct otf_method;
+        const std::pair<const char*, ltlf_ek::Synthesis*> methods[] = {
+            {"DfaProduct", &dfa_method},
+            {"MtdfaProduct", &mtdfa_method},
+            {"OtfMtdfaProduct", &otf_method}};
+        for (const auto& [name, method] : methods) {
+          const std::optional<Controller> ctrl =
+              method->synthesize(c.phi, c.partition, c.t_in, c.t_out);
+          if (!ctrl) continue;
+          ++counts.controllers;
+          const ltlf_ek::VerifyResult v =
+              verify_controller(c.phi, c.partition, c.t_in, c.t_out, *ctrl);
+          const ltlf_ek::BoundedTraceResult b = ltlf_ek::bounded_trace_check(
+              c.phi, c.partition, c.t_in, c.t_out, *ctrl, kBudget);
+          using ltlf_ek::BoundedOutcome;
+          switch (b.outcome) {
+            case BoundedOutcome::pass: ++counts.bounded_pass; break;
+            case BoundedOutcome::fail: ++counts.bounded_fail; break;
+            case BoundedOutcome::inconclusive:
+              ++counts.bounded_inconclusive;
+              break;
+          }
+          const std::string context =
+              std::string("method=") + name + "\nphi=" + phi_os.str() +
+              "\npartition=" + DescribeGeneratedPartition(c.partition) +
+              "\ncontroller:\n" + DescribeStrategyForReplay(*ctrl) +
+              "\nT_in: " + DescribeGeneratedTransducer(c.t_in) +
+              "\nT_out: " + DescribeGeneratedTransducer(c.t_out) +
+              "\nbounded play: " + DescribeBoundedPlay(b) + "\n" +
+              DumpTinForReplay(c.t_in, c.partition) +
+              DumpToutForReplay(c.t_out, c.partition);
+          if (v.ok && b.outcome == BoundedOutcome::fail) {
+            ++counts.disagreements;
+            ADD_FAILURE() << "verify_controller ok but bounded_trace_check "
+                             "fail\n" << context;
+          }
+          if (!v.ok) {
+            const ltlf_ek::ReplayOutcome r = ltlf_ek::replay_witness(
+                c.phi, c.partition, c.t_in, c.t_out, *ctrl, *v.counterexample,
+                kBudget);
+            const std::string wit =
+                DescribeWitness(*v.counterexample, c.t_in.dict());
+            switch (r) {
+              case ltlf_ek::ReplayOutcome::confirmed:
+                ++counts.replay_confirmed;
+                break;
+              case ltlf_ek::ReplayOutcome::inconclusive:
+                ++counts.replay_inconclusive;
+                break;
+              case ltlf_ek::ReplayOutcome::refuted:
+                ++counts.replay_refuted;
+                ++counts.disagreements;
+                ADD_FAILURE() << "replay_witness refuted verify_controller's "
+                                 "witness\n" << context << "\nwitness: " << wit;
+                break;
+            }
+            if (b.outcome == BoundedOutcome::pass) {
+              ++counts.disagreements;
+              ADD_FAILURE() << "verify_controller UNSAFE but "
+                               "bounded_trace_check pass\n"
+                            << context << "\nwitness: " << wit;
+            }
+          }
+        }
+      });
+  std::ostringstream summary;
+  summary << "BoundedTraceCheckGeneratedCorpus: controllers=" << counts.controllers
+          << " bounded pass=" << counts.bounded_pass
+          << " fail=" << counts.bounded_fail
+          << " inconclusive=" << counts.bounded_inconclusive
+          << " replays confirmed=" << counts.replay_confirmed
+          << " inconclusive=" << counts.replay_inconclusive
+          << " refuted=" << counts.replay_refuted;
+  std::cout << summary.str() << std::endl;
+  RecordProperty("controllers_checked", counts.controllers);
+  RecordProperty("bounded_pass", counts.bounded_pass);
+  RecordProperty("bounded_fail", counts.bounded_fail);
+  RecordProperty("bounded_inconclusive", counts.bounded_inconclusive);
+  RecordProperty("replays_confirmed", counts.replay_confirmed);
+  RecordProperty("replays_inconclusive", counts.replay_inconclusive);
+  RecordProperty("replays_refuted", counts.replay_refuted);
 }
 
 // --otf-solve over the generated corpus (docs/prd/otf-mtdfa-product.md
