@@ -3921,6 +3921,10 @@ constexpr std::size_t kCoGenSkippedCeiling = 8;
 // Out mode, seed 510001, 256 cases: 19 T_out flips measured, none skipped;
 // the floor is 75 %.
 constexpr std::size_t kCoGenOutTOutFlipFloor = 14;
+// Both mode, seed 510002, 512 cases: 40 T_out flips and 20 T_in flips
+// measured, none skipped; each floor is 75 %.
+constexpr std::size_t kCoGenBothTOutFlipFloor = 30;
+constexpr std::size_t kCoGenBothTInFlipFloor = 15;
 
 // The corpus config of one mode: the env overrides of corpus_config_from_env,
 // under the mode's own fixed seed and default size.  in keeps kCorpusSeed and
@@ -4101,6 +4105,22 @@ TEST_F(LtlfsyntOracleTest, CoGeneratedOutputKnowledgeDifferential) {
   if (r.cases >= CoGenDefaultCaseCount(CoGenMode::out)) {
     EXPECT_GE(r.verdict_flips, kCoGenOutTOutFlipFloor)
         << "too few T_out flips: the output knowledge rarely matters";
+    EXPECT_LE(r.skipped, kCoGenSkippedCeiling)
+        << "too many co-generated cases timed out: the differential is "
+           "mostly unchecked";
+  }
+}
+
+TEST_F(LtlfsyntOracleTest, CoGeneratedBothTransducerDifferential) {
+  const CoGenDifferentialResult r =
+      RunCoGeneratedDifferential(CoGenMode::both, ltlfsynt_runner());
+  RecordProperty("t_out_flips", static_cast<int>(r.t_out_flips));
+  RecordProperty("t_in_flips", static_cast<int>(r.t_in_flips));
+  if (r.cases >= CoGenDefaultCaseCount(CoGenMode::both)) {
+    EXPECT_GE(r.t_out_flips, kCoGenBothTOutFlipFloor)
+        << "too few T_out flips in both mode";
+    EXPECT_GE(r.t_in_flips, kCoGenBothTInFlipFloor)
+        << "too few T_in flips in both mode";
     EXPECT_LE(r.skipped, kCoGenSkippedCeiling)
         << "too many co-generated cases timed out: the differential is "
            "mostly unchecked";
