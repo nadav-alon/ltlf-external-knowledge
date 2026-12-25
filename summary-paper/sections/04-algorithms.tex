@@ -55,7 +55,16 @@ The system may end the trace as soon as it reaches an accepting state, so reachi
 \subsubsection{Complexity}
 \guide{Theorem statement; proof sketch here.}
 
-$N$ has $2^{O(|\varphi|)}$ states, and because the transducers are deterministic, every state of $D_P$ pairs a set of $N$-states with a single state of each transducer.
+\begin{theorem}\label{thm:nfa-mirror-size}
+For every $\LTLf$ formula $\varphi$, the NFA $N$ has $2^{O(|\varphi|)}$ states.
+\end{theorem}
+\begin{proof}[Proof sketch]
+The mirror $\mirror{\varphi}$ has size $|\varphi|$ (\cite[Lemma~1]{DeGiacomoDiStasioFuggittiRubin2020}), and an alternating finite automaton (AFA) with $k = O(|\varphi|)$ states for it is built in linear time~\cite{DeGiacomoVardi2013}.
+The reverse language of a $k$-state AFA has a DFA with $2^k$ states~\cite[\S5.1]{ChandraKozenStockmeyer1981}, and this reverse language is $\Lang{\mirror{\varphi}}$.
+\tool{MONA} returns the minimal DFA for $\Lang{\mirror{\varphi}}$, so $D$ has at most $2^{k}$ states, and reversing $D$ adds at most one state (a fresh initial state when needed), so $N$ has $2^{O(|\varphi|)}$ states.
+\end{proof}
+
+Because the transducers are deterministic, every state of $D_P$ pairs a set of $N$-states with a single state of each transducer.
 Hence $D_P$, and so the arena, has at most $2^{|N|} \cdot |\Sin| \cdot |\Sout| = 2^{2^{O(|\varphi|)}} \cdot |\Sin| \cdot |\Sout|$ states, and solving is linear in that.
 This is doubly exponential in $|\varphi|$.
 
