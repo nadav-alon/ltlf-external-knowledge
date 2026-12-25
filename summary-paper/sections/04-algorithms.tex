@@ -22,10 +22,10 @@ Method~1 is the only method that goes through MONA, and it does so in both the e
 \subsection{Method 1: NFA Product}\label{sec:nfa}
 \subsubsection{From \texorpdfstring{$\LTLf$}{LTLf} to a Small NFA}
 \guide{Formula mirror, reversal; size theorem.}
-We build the NFA for $\varphi$ in three steps.
+We build the NFA for $\varphi$ in three steps, following the pipeline of~\cite{ZhuPuVardi2019}: mirror, translate to a DFA, reverse.
 \begin{enumerate}
-\item We take the \emph{mirror} $\mirror{\varphi}$, the past-$\LTLf$ formula obtained by replacing each operator of $\varphi$ with its past counterpart, so that $w \models \varphi$ if and only if $\rev{w}$ satisfies $\mirror{\varphi}$ at its last position.
-\item We translate $\mirror{\varphi}$ to a DFA $D$ with MONA (\cref{sec:translators}), which accepts the reverse language $\{\rev{w} : w \models \varphi\}$.
+\item We take the \emph{mirror} $\mirror{\varphi}$, the past-$\LTLf$ formula obtained by replacing each future operator of $\varphi$ with its past dual in both strengths, $\X \mapsto \Y$ and $\Xs \mapsto \Ys$ (and $\U \mapsto \Since$, $\F \mapsto \Once$, $\G \mapsto \Hist$), as in the swap of~\cite[Lemma~1]{DeGiacomoDiStasioFuggittiRubin2020}, so that $w \models \varphi$ if and only if $\rev{w}$ satisfies $\mirror{\varphi}$ at its last position.
+\item We translate $\mirror{\varphi}$ to a DFA $D$ with \tool{MONA}~\cite{Henriksen1995} (\cref{sec:translators}), which accepts the reverse language $\{\rev{w} : w \models \varphi\}$.
 \item We reverse every edge of $D$, starting from $D$'s accepting states and accepting only in $D$'s initial state, which yields an NFA $N$ with $L(N) = L(\varphi)$.
 \end{enumerate}
 
@@ -55,7 +55,16 @@ The system may end the trace as soon as it reaches an accepting state, so reachi
 \subsubsection{Complexity}
 \guide{Theorem statement; proof sketch here.}
 
-$N$ has $2^{O(|\varphi|)}$ states, and because the transducers are deterministic, every state of $D_P$ pairs a set of $N$-states with a single state of each transducer.
+\begin{theorem}\label{thm:nfa-mirror-size}
+For every $\LTLf$ formula $\varphi$, the NFA $N$ has $2^{O(|\varphi|)}$ states.
+\end{theorem}
+\begin{proof}[Proof sketch]
+An alternating finite automaton (AFA) with $k = O(|\varphi|)$ states for $\varphi$ is built in linear time~\cite{DeGiacomoVardi2013}.
+The reverse language of a $k$-state AFA has a DFA with $2^k$ states~\cite[\S5.1]{ChandraKozenStockmeyer1981}, and the reverse of $\Lang{\varphi}$ is $\Lang{\mirror{\varphi}}$~\cite[Lemma~1]{DeGiacomoDiStasioFuggittiRubin2020}.
+\tool{MONA} returns the minimal DFA for $\Lang{\mirror{\varphi}}$, so $D$ has at most $2^{k}$ states, and reversing $D$ adds at most one state (a fresh initial state when needed), so $N$ has $2^{O(|\varphi|)}$ states.
+\end{proof}
+
+Because the transducers are deterministic, every state of $D_P$ pairs a set of $N$-states with a single state of each transducer.
 Hence $D_P$, and so the arena, has at most $2^{|N|} \cdot |\Sin| \cdot |\Sout| = 2^{2^{O(|\varphi|)}} \cdot |\Sin| \cdot |\Sout|$ states, and solving is linear in that.
 This is doubly exponential in $|\varphi|$.
 
@@ -91,7 +100,8 @@ There is no determinization step, so we split $P$ into an arena and solve it exa
 
 \subsubsection{Complexity}
 \guide{Theorem, proof sketch.}
-The DFA $A$ has $2^{2^{O(|\varphi|)}}$ states in the worst case, so $P$ and the arena have at most $|A| \cdot |\Sin| \cdot |\Sout|$ states, and solving is linear in that.
+The DFA $A$ has $2^{2^{O(|\varphi|)}}$ states in the worst case~\cite{DeGiacomoVardi2013}, and there are $\LTLf$ formulas whose smallest DFA has $2^{2^{\Omega(\sqrt{|\varphi|})}}$ states~\cite{KupfermanVardi2001}; this lower bound is not tight against the upper one.
+Hence $P$ and the arena have at most $|A| \cdot |\Sin| \cdot |\Sout|$ states, and solving is linear in that.
 The worst case is the same as for Method~1.
 Still, Method~1 determinizes after the product, so the transducers prune the NFA before the subset construction, while Method~2 pays for the full DFA of $\varphi$ before any pruning.
 
