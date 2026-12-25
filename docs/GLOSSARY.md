@@ -1701,7 +1701,8 @@ states](#minimized-product-states), the *minimized as-formula product ratio*.
   (more than `budget` steps explored). A T_in or T_out that is partial or
   non-functional throws `std::invalid_argument`. Small instances only; no CLI flag.
 - **Witness replay:** `replay_witness(phi, vars, t_in, t_out, controller, witness, budget)`
-  unrolls a `Witness` from `verify_controller` against the tables and returns a
+  unrolls a `Witness` from `verify_controller` against the tables, for at most
+  `kReplayUnrollMultiple` times its prefix plus cycle, and returns a
   `ReplayOutcome`: `confirmed`, `refuted` (a letter the tables do not allow, a
   non-empty prefix that satisfies $\varphi$, or a claimed dead end that is not one) or
   `inconclusive` (budget below one unrolling).

@@ -348,7 +348,7 @@ ReplayOutcome replay_witness(const spot::formula& phi,
   };
 
   const std::size_t lasso = witness.prefix.size() + witness.cycle.size();
-  const std::size_t unroll = witness.cycle.empty() ? lasso : budget;
+  const std::size_t unroll = witness.cycle.empty() ? lasso : kReplayUnrollMultiple * lasso;
 
   unsigned q_in = t_in.initial_state();
   unsigned q_out = t_out.initial_state();

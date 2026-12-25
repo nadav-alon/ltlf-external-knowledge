@@ -1,12 +1,30 @@
 \section{Algorithms}\label{sec:algorithms}
 
 \guide{Shared interface: every method takes $(\varphi,\mathcal{I},\mathcal{O},\Tin,\Tout)$ and returns
-a controller or ``unrealizable''. State the common correctness claim once here.}
+a controller or ``unrealizable''.}
 
 We present three methods for solving the problem of \cref{def:problem}, Methods~1, 2 and~3.1; the aggregating variants, Methods~3.2 and~3.3 of \cref{sec:intro}, are out of scope and not described further in this paper.
 Each takes an $\LTLf$ specification $\varphi$ over $\mathcal{I}$ and $\mathcal{O}$ and the transducers $\Tin$ and $\Tout$, and returns either a controller $T_C$ under which every trace consistent with $\Tin$ and $\Tout$ (\cref{def:consistency}) satisfies $\varphi$, or \textsc{Unrealizable}.
 All three take the product of an automaton for $\varphi$ with the transducers and solve the resulting game; they differ in the automaton and in how much of the product they build.
 Method~1 uses an NFA for $\varphi$, Method~2 a DFA, and Method~3.1 builds the DFA product on the fly, exploring only the part of the product that is reachable in the game.
+
+The correctness claim is the same for all three, so we state it once.
+It relies on $\Tin$ and $\Tout$ being total, that is, on the total transition and output functions of \cref{def:ek-transducer}.
+
+\begin{theorem}\label{thm:correctness}
+Let $\Tin$ and $\Tout$ be total external-knowledge transducers (\cref{def:ek-transducer}).
+Each of Methods~1, 2 and~3.1 returns a controller $T_C$ if and only if the problem of \cref{def:problem} is realizable, and the controller it returns is a solution.
+\end{theorem}
+
+\begin{proof}[Proof sketch]
+Each method builds a product of an automaton for $\varphi$ with $\Tin$ and $\Tout$, and, for Methods~1 and~2, the language of this product is $\Lang{\varphi}$ intersected with the traces consistent with $\Tin$ and $\Tout$ (\cref{def:consistency}).
+Because $\delta$ and $\lambda$ are total, every state and letter of the product has the transducers' successor and output defined, so keeping exactly the letters on which the known values agree with $\lambda$ neither blocks a consistent trace nor admits an inconsistent one.
+Method~3.1 builds only the reachable part and replaces everything after an irrevocable satisfaction of $\varphi$ by an accepting sink.
+Its language can therefore be larger, but every trace it accepts has a consistent prefix in $\Lang{\varphi}$, where the system can stop, so the winner is unchanged.
+The method then solves the reachability game on the product (determinized first in Method~1), where the environment sets $\Ifree$, the system sets $\Ofree$, and the system controls termination: it wins by reaching an accepting state, at which it may end the trace.
+A winning strategy for the system is a controller that, against every environment, ends the trace after finitely many steps, with a consistent trace in $\Lang{\varphi}$, that is, a solution of \cref{def:problem}.
+Conversely, a solution yields a winning strategy, so the system wins the game if and only if the problem is realizable, and the controller extracted from the winning region is a solution.
+\end{proof}
 
 \subsection{From \texorpdfstring{$\LTLf$}{LTLf} to Automata}\label{sec:translators}
 Each method needs an automaton for $\varphi$, and they obtain it in three ways, two of which are the same Spot construction.
@@ -22,10 +40,10 @@ Method~1 is the only method that goes through MONA, and it does so in both the e
 \subsection{Method 1: NFA Product}\label{sec:nfa}
 \subsubsection{From \texorpdfstring{$\LTLf$}{LTLf} to a Small NFA}
 \guide{Formula mirror, reversal; size theorem.}
-We build the NFA for $\varphi$ in three steps.
+We build the NFA for $\varphi$ in three steps, following the pipeline of~\cite{ZhuPuVardi2019}: mirror, translate to a DFA, reverse.
 \begin{enumerate}
-\item We take the \emph{mirror} $\mirror{\varphi}$, the past-$\LTLf$ formula obtained by replacing each operator of $\varphi$ with its past counterpart, so that $w \models \varphi$ if and only if $\rev{w}$ satisfies $\mirror{\varphi}$ at its last position.
-\item We translate $\mirror{\varphi}$ to a DFA $D$ with MONA (\cref{sec:translators}), which accepts the reverse language $\{\rev{w} : w \models \varphi\}$.
+\item We take the \emph{mirror} $\mirror{\varphi}$, the past-$\LTLf$ formula obtained by replacing each future operator of $\varphi$ with its past dual in both strengths, $\X \mapsto \Y$ and $\Xs \mapsto \Ys$ (and $\U \mapsto \Since$, $\F \mapsto \Once$, $\G \mapsto \Hist$), as in the swap of~\cite[Lemma~1]{DeGiacomoDiStasioFuggittiRubin2020}, so that $w \models \varphi$ if and only if $\rev{w}$ satisfies $\mirror{\varphi}$ at its last position.
+\item We translate $\mirror{\varphi}$ to a DFA $D$ with \tool{MONA}~\cite{Henriksen1995} (\cref{sec:translators}), which accepts the reverse language $\{\rev{w} : w \models \varphi\}$.
 \item We reverse every edge of $D$, starting from $D$'s accepting states and accepting only in $D$'s initial state, which yields an NFA $N$ with $L(N) = L(\varphi)$.
 \end{enumerate}
 
@@ -55,7 +73,16 @@ The system may end the trace as soon as it reaches an accepting state, so reachi
 \subsubsection{Complexity}
 \guide{Theorem statement; proof sketch here.}
 
-$N$ has $2^{O(|\varphi|)}$ states, and because the transducers are deterministic, every state of $D_P$ pairs a set of $N$-states with a single state of each transducer.
+\begin{theorem}\label{thm:nfa-mirror-size}
+For every $\LTLf$ formula $\varphi$, the NFA $N$ has $2^{O(|\varphi|)}$ states.
+\end{theorem}
+\begin{proof}[Proof sketch]
+An alternating finite automaton (AFA) with $k = O(|\varphi|)$ states for $\varphi$ is built in linear time~\cite{DeGiacomoVardi2013}.
+The reverse language of a $k$-state AFA has a DFA with $2^k$ states~\cite[\S5.1]{ChandraKozenStockmeyer1981}, and the reverse of $\Lang{\varphi}$ is $\Lang{\mirror{\varphi}}$~\cite[Lemma~1]{DeGiacomoDiStasioFuggittiRubin2020}.
+\tool{MONA} returns the minimal DFA for $\Lang{\mirror{\varphi}}$, so $D$ has at most $2^{k}$ states, and reversing $D$ adds at most one state (a fresh initial state when needed), so $N$ has $2^{O(|\varphi|)}$ states.
+\end{proof}
+
+Because the transducers are deterministic, every state of $D_P$ pairs a set of $N$-states with a single state of each transducer.
 Hence $D_P$, and so the arena, has at most $2^{|N|} \cdot |\Sin| \cdot |\Sout| = 2^{2^{O(|\varphi|)}} \cdot |\Sin| \cdot |\Sout|$ states, and solving is linear in that.
 This is doubly exponential in $|\varphi|$.
 
@@ -91,7 +118,8 @@ There is no determinization step, so we split $P$ into an arena and solve it exa
 
 \subsubsection{Complexity}
 \guide{Theorem, proof sketch.}
-The DFA $A$ has $2^{2^{O(|\varphi|)}}$ states in the worst case, so $P$ and the arena have at most $|A| \cdot |\Sin| \cdot |\Sout|$ states, and solving is linear in that.
+The DFA $A$ has $2^{2^{O(|\varphi|)}}$ states in the worst case~\cite{DeGiacomoVardi2013}, and there are $\LTLf$ formulas whose smallest DFA has $2^{2^{\Omega(\sqrt{|\varphi|})}}$ states~\cite{KupfermanVardi2001}; this lower bound is not tight against the upper one.
+Hence $P$ and the arena have at most $|A| \cdot |\Sin| \cdot |\Sout|$ states, and solving is linear in that.
 The worst case is the same as for Method~1.
 Still, Method~1 determinizes after the product, so the transducers prune the NFA before the subset construction, while Method~2 pays for the full DFA of $\varphi$ before any pruning.
 
@@ -122,16 +150,35 @@ Method~3.1 builds the same product DFA on the fly, starting from the initial sta
 \guide{Construction; what is explored; early termination.}
 Instead of building $A$ up front, we use \emph{formula progression}, the translation of \cref{sec:translators}: the states of the goal automaton are formulas, starting from $\varphi$.
 Progressing a formula $\psi$ through a letter $v$ gives a pair $(\psi', b)$, where $\psi'$ is the formula the rest of the trace must satisfy, and $b$ records whether the trace may end after $v$.
-We write $[\psi]$ for a canonical representative of $\psi$, so that equivalent progressed formulas collapse to the same state.
+We never progress one letter at a time: for each formula $\psi$ one MTBDD \emph{row} covers every letter, and $\algname{FP}(\psi, v)$ is that row restricted to $v$.
+Each leaf of a row is one of three things: false, which means that $\psi$ is irrevocably violated; true, which means that it is irrevocably satisfied; or a terminal $(\psi', b)$.
+
+We write $[\psi]$ for the representative of $\psi$ that Spot picks, so that progressed formulas that are propositionally equivalent usually collapse to the same state.
+Spot first applies light rewrites such as $\G\alpha \wedge \alpha \equiv \G\alpha$, then encodes the formula as a BDD over its maximal temporal subformulas and returns the first formula seen with that encoding.
+This is propositional equivalence, not semantic equivalence: two formulas that are equivalent only by temporal reasoning may remain distinct states.
+On top of it, states whose rows are identical are fused.
 A product state is then a triple $([\psi], s, t)$, and its successors on the consistent letters are $([\psi'], \delta_{\Tin}(s, v), \delta_{\Tout}(t, v))$.
 Acceptance is placed on the transition rather than on the target state, since the bit $b$ depends on the letter: two letters can lead to the same $[\psi']$ with different values of $b$.
 
-We do not wait for the product to be complete before solving.
-Each newly discovered state is fed to the game solver, and the search stops as soon as the winner of the initial state is determined, so states that cannot affect the outcome are never built.
+The leaves that are not terminals become two sinks.
+A true leaf goes to the accepting sink, and its branch is pruned: the sink is not expanded, so everything after an irrevocable satisfaction is never explored.
+The product may therefore accept inconsistent continuations of a trace that already satisfies $\varphi$; this does not change the winner, since the system can stop at the satisfaction.
+A false leaf goes to the rejecting sink.
+Acceptance stays on transitions, so the sinks are ordinary target states.
+
+Exploration is a worklist in breadth-first order: the initial state is queued, each state is dequeued, its row is split into edges, and every new target state is appended to the queue.
+
+\subsubsection{Solving}
+The game on the product can be solved in two ways.
+In the first, we explore the whole reachable product and solve it afterwards, as in Method~2.
+In the second, we solve on the fly: each expanded state is fed to an incremental game solver (Spot's \texttt{backprop\_graph}), and the search stops as soon as the initial state is decided.
+States that are discovered but not yet expanded when it stops are treated as losing for the system, which does not change a realizable verdict.
+Only the second variant terminates early.
+The experiments of \cref{sec:results} measure the second, with Spot's $\LTLf$ simplifier applied to $\varphi$ before exploration.
 
 \subsubsection{Complexity}
 In the worst case the reachable product is as large as in Method~2, so the bound is the same: doubly exponential in $|\varphi|$ and linear in each transducer.
-In practice the method builds only the states reachable under the external knowledge, and early termination often stops it well before that.
+In practice the method builds only the states reachable under the external knowledge, and when solving on the fly, early termination often stops it well before that.
 
 \begin{algorithm}[H]
 \caption{On-the-fly DFA product}\label{alg:otf}
@@ -140,13 +187,13 @@ In practice the method builds only the states reachable under the external knowl
 \Ensure controller $T_C$ or \textsc{Unrealizable}
 \Statex
 \Function{SyntOtfDfaProduct}{$\varphi$, $\Tin$, $\Tout$}
-    \State $stack \gets \{([\varphi], s_0, t_0)\}$ \label{alg:otf:init}
-    \While{$stack$ is non-empty \textbf{and} the initial state is undetermined} \label{alg:otf:loop}
-        \State $(\psi, s, t) \gets pop(stack)$
+    \State $queue \gets \{([\varphi], s_0, t_0)\}$ \label{alg:otf:init}
+    \While{$queue$ is non-empty \textbf{and} the initial state is undetermined} \label{alg:otf:loop}
+        \State $(\psi, s, t) \gets dequeue(queue)$
         \For{\textbf{each} $v \in 2^{\mathcal{I} \cup \mathcal{O}}$ consistent with $\Tin$ at $s$ and $\Tout$ at $t$} \label{alg:otf:cons}
             \State $([\psi'], b) \gets \algname{FP}(\psi, v)$ \label{alg:otf:fp}
             \State add the transition $(\psi, s, t) \xrightarrow{v} ([\psi'], \delta_{\Tin}(s, v), \delta_{\Tout}(t, v))$, accepting if $b = \top$ \label{alg:otf:edge}
-            \State push the successor onto $stack$ if not visited yet
+            \State enqueue the successor onto $queue$ if not visited yet
         \EndFor
         \State update the game solver with the new transitions \label{alg:otf:solve}
     \EndWhile
@@ -154,6 +201,27 @@ In practice the method builds only the states reachable under the external knowl
 \EndFunction
 \end{algorithmic}
 \end{algorithm}
+
+\Cref{alg:otf} loops over letters for clarity; the implementation never enumerates one.
+It restricts the row of $\psi$ to the region of letters consistent with $\Tin$ at $s$ and $\Tout$ at $t$, and splits that region by the guards of $\delta_{\Tin}$ and $\delta_{\Tout}$; within each combination of guards the transducer successors are fixed, and each leaf of the restricted row gives one target.
+The loop condition on line~\ref{alg:otf:loop} is that of the on-the-fly variant; the other variant solves after the loop.
+
+\begin{example}[\cref{ex:running}, continued]\label{ex:running-otf}
+Method~3.1 starts from $([\varphi], s_0)$ with $\varphi = \Xs\,\top \wedge (o \leftrightarrow \X\,k)$; we again drop $\Tout$.
+The row of $\varphi$ does not depend on $r$, which $\varphi$ does not mention, or on $k$, which is only read at step~$1$.
+If $o$ holds, every letter leads to the terminal $(k, 0)$; if $o$ does not hold, to $(\neg k, 0)$.
+The bit $b$ is $0$ in both cases: the trace may not end at step~$0$, because $\Xs\,\top$ is false at the last position.
+
+At $s_0$, $\lambda$ sets $k$ to false, so the consistent letters are those without $k$.
+With $r$, the product moves to $(k, s_1)$ for $o$, and with $\neg r$ to $(\neg k, s_0)$ for $\neg o$.
+The two remaining choices, $r$ with $\neg o$ and $\neg r$ with $o$, lead to $(\neg k, s_1)$ and $(k, s_0)$.
+The row of $k$ has a true leaf where $k$ holds and a false leaf elsewhere, and the row of $\neg k$ the opposite.
+At $s_1$, $\lambda$ sets $k$ to true, so from $(k, s_1)$ the only consistent letters reach the true leaf, which goes to the accepting sink and is not expanded further.
+From $(\neg k, s_0)$ the only consistent letters (those without $k$) also reach the true leaf.
+From these two winning states the false leaves, which would lead to the rejecting sink, sit on inconsistent letters, so they are never taken.
+From $(k, s_0)$ and $(\neg k, s_1)$ every consistent letter reaches a false leaf, and these two states are losing.
+So the system wins from the initial state by copying $r$ into $o$, as before, and the game is decided without building anything beyond these states and the sinks.
+\end{example}
 
 \subsection{Explicit vs.\ Symbolic Representations}
 \guide{Which methods exist in which representation (explicit, mtdfa, mtnfa). Table.}

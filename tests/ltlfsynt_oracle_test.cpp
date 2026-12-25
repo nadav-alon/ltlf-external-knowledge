@@ -3192,9 +3192,6 @@ std::string DescribeWitness(const ltlf_ek::Witness& w, const spot::bdd_dict_ptr&
 
 TEST(BoundedTraceCheckGeneratedCorpus, AgreesWithVerifyControllerOnEveryController) {
   constexpr std::size_t kBudget = 1000000;
-  // replay_witness re-evaluates phi on every prefix, so its cost is quadratic
-  // in the budget; kBudget would take hours on a witness with a cycle.
-  constexpr std::size_t kReplayBudget = 1000;
   const CorpusConfig base = corpus_config_from_env();
   BoundedCorpusCounts counts;
   run_corpus(
@@ -3254,7 +3251,7 @@ TEST(BoundedTraceCheckGeneratedCorpus, AgreesWithVerifyControllerOnEveryControll
           if (!v.ok) {
             const ltlf_ek::ReplayOutcome r = ltlf_ek::replay_witness(
                 c.phi, c.partition, c.t_in, c.t_out, *ctrl, *v.counterexample,
-                kReplayBudget);
+                kBudget);
             const std::string wit =
                 DescribeWitness(*v.counterexample, c.t_in.dict());
             switch (r) {

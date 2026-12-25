@@ -50,7 +50,7 @@ The NFA of a formula can have $2^{O(|\varphi|)}$ states, and the DFA $2^{2^{O(|\
 The translation from $\LTLf$ to DFA can be done by translating to NFA and determinizing, or directly by \emph{formula progression}: each state is a formula, and reading a letter rewrites it into the formula that the rest of the trace must satisfy.
 
 Using Past-$\LTLf$, we can get an NFA of single-exponential size another way.
-We replace every operator of $\varphi$ with its past counterpart, translate the resulting past formula to a DFA, which is only single-exponential for past formulas~\cite{DeGiacomoDFR2020}, and then reverse that DFA to get an NFA for $\varphi$.
+We replace every operator of $\varphi$ with its past counterpart, translate the resulting past formula to a DFA, which is only single-exponential for past formulas~\cite{DeGiacomoDiStasioFuggittiRubin2020}, and then reverse that DFA to get an NFA for $\varphi$.
 
 \subsection{Reactive Synthesis on Finite Traces}
 \guide{Controller as a transducer; realizability; DFA game.
