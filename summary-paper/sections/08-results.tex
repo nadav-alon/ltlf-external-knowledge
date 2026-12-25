@@ -63,7 +63,7 @@ All timings are of \tool{otf-solve-simp}, our on-the-fly DFA product (\cref{sec:
 Knowledge shrinks the product when it fixes an input the goal depends on (\cref{fig:prune}).
 At $n = 6$ the product is $13\%$ of the unpruned one on \texttt{cons-prunes} and $22\%$ on \texttt{knowledge-chain}, and the ratio keeps falling with $n$.
 On \texttt{co-generated} the knowledge adds states instead, because $\Tin$ itself has $2^n$ states.
-\texttt{slippery-*} is left out: its goal $F(\text{cell})$ has only two states, so the ratio only measures $|\Tin|$.
+\texttt{slippery-*} is left out: its goal $\F(\text{cell})$ has only two states, so the ratio only measures $|\Tin|$.
 \tool{otf-solve-simp} explores only part of the product, and there knowledge prunes less (\cref{fig:prune-otf}): at $n = 6$ it explores $62.5\%$ of the no-knowledge roots on \texttt{cons-prunes}, and $51\%$ on \texttt{co-generated} at $n = 5$.
 
 \begin{figure}[H]

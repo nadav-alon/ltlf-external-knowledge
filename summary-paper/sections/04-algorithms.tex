@@ -101,7 +101,7 @@ the product transition becomes the single state $(\delta_A(q, v), \delta_{\Tin}(
 and line~\ref{alg:nfa:determinize} is dropped, so \algname{SolveDfa} runs on $P$ directly.
 
 \begin{example}[\cref{ex:running}, continued]\label{ex:running-dfa}
-The DFA $A$ of $\varphi = X[!]\,\top \wedge (o \leftrightarrow X\,k)$ has an initial state $q_0$, two states $q_o$ and $q_{\bar o}$ that remember the value of $o$ at step~$0$, an accepting sink $q_\top$ and a rejecting sink $q_\bot$.
+The DFA $A$ of $\varphi = \Xs\,\top \wedge (o \leftrightarrow \X\,k)$ has an initial state $q_0$, two states $q_o$ and $q_{\bar o}$ that remember the value of $o$ at step~$0$, an accepting sink $q_\top$ and a rejecting sink $q_\bot$.
 From $q_o$, a letter with $k$ goes to $q_\top$ and a letter without $k$ to $q_\bot$; $q_{\bar o}$ is the other way around.
 Without knowledge, the environment picks $k$ at step~$1$, so from $q_o$ it always has a letter that leads to $q_\bot$, and the system loses.
 
