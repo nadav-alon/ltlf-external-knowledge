@@ -17,11 +17,12 @@ Each of Methods~1, 2 and~3.1 returns a controller $T_C$ if and only if the probl
 \end{theorem}
 
 \begin{proof}[Proof sketch]
-Each method builds a product of an automaton for $\varphi$ with $\Tin$ and $\Tout$, and the language of this product is $L(\varphi)$ intersected with the traces consistent with $\Tin$ and $\Tout$ (\cref{def:consistency}).
+Each method builds a product of an automaton for $\varphi$ with $\Tin$ and $\Tout$, and, for Methods~1 and~2, the language of this product is $\Lang{\varphi}$ intersected with the traces consistent with $\Tin$ and $\Tout$ (\cref{def:consistency}).
 Because $\delta$ and $\lambda$ are total, every state and letter of the product has the transducers' successor and output defined, so keeping exactly the letters on which the known values agree with $\lambda$ neither blocks a consistent trace nor admits an inconsistent one.
-Methods~1 and~2 build this product in full and Method~3.1 builds only its reachable part, which does not change the language reachable from the initial state.
-The method then solves the reachability game on the product, where the environment sets $\Ifree$, the system sets $\Ofree$, and the system controls termination: it wins by reaching an accepting state, at which it may end the trace.
-A winning strategy for the system is a controller all of whose traces are consistent and end in $L(\varphi)$, that is, a solution of \cref{def:problem}.
+Method~3.1 builds only the reachable part and replaces everything after an irrevocable satisfaction of $\varphi$ by an accepting sink.
+Its language can therefore be larger, but every trace it accepts has a consistent prefix in $\Lang{\varphi}$, where the system can stop, so the winner is unchanged.
+The method then solves the reachability game on the product (determinized first in Method~1), where the environment sets $\Ifree$, the system sets $\Ofree$, and the system controls termination: it wins by reaching an accepting state, at which it may end the trace.
+A winning strategy for the system is a controller that, against every environment, ends the trace after finitely many steps, with a consistent trace in $\Lang{\varphi}$, that is, a solution of \cref{def:problem}.
 Conversely, a solution yields a winning strategy, so the system wins the game if and only if the problem is realizable, and the controller extracted from the winning region is a solution.
 \end{proof}
 
