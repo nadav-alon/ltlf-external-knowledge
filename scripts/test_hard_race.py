@@ -23,12 +23,12 @@ class HardRace(unittest.TestCase):
         self.assertEqual(hr.instance_key("TwoCountersDisButAC"), ("TwoCountersDisButAC", None))
 
     def test_two_finished_arms_that_disagree_are_a_verdict_mismatch(self):
-        cells = [cell("a", "nk", "REALIZABLE"), cell("a", "ltlfsynt", "UNREALIZABLE"),
-                 cell("b", "nk", "REALIZABLE"), cell("b", "ek-extracted", "REALIZABLE")]
-        self.assertEqual(hr.verdict_mismatches(cells), {"a": {"nk": "REALIZABLE", "ltlfsynt": "UNREALIZABLE"}})
+        cells = [cell("a", "as-formula", "REALIZABLE"), cell("a", "ltlfsynt", "UNREALIZABLE"),
+                 cell("b", "as-formula", "REALIZABLE"), cell("b", "ek-extracted", "REALIZABLE")]
+        self.assertEqual(hr.verdict_mismatches(cells), {"a": {"as-formula": "REALIZABLE", "ltlfsynt": "UNREALIZABLE"}})
 
     def test_an_unfinished_arm_is_no_mismatch(self):
-        cells = [cell("a", "nk", "REALIZABLE"), cell("a", "ltlfsynt", None, "timeout")]
+        cells = [cell("a", "as-formula", "REALIZABLE"), cell("a", "ltlfsynt", None, "timeout")]
         self.assertEqual(hr.verdict_mismatches(cells), {})
 
     def test_instances_filter_by_family_and_size(self):
@@ -45,21 +45,21 @@ class HardRace(unittest.TestCase):
         self.assertIn("TwoCountersDisButAC", names)
 
     def test_the_bar_is_met_when_a_projected_arm_is_twice_as_fast_as_both_baselines(self):
-        def mux16_cells(projected_wall, nk_wall=10.0, nk_status="ok"):
-            return [dict(cell("mux-16", "nk", "REALIZABLE", nk_status), wall_s=nk_wall),
+        def mux16_cells(projected_wall, as_formula_wall=10.0, as_formula_status="ok"):
+            return [dict(cell("mux-16", "as-formula", "REALIZABLE", as_formula_status), wall_s=as_formula_wall),
                     dict(cell("mux-16", "ltlfsynt", "REALIZABLE"), wall_s=8.0),
                     dict(cell("mux-16", "ek-handwritten-projected", "REALIZABLE"), wall_s=projected_wall)]
         self.assertTrue(hr.bar(mux16_cells(4.0), 60, {}, [])["met"])
         self.assertFalse(hr.bar(mux16_cells(4.1), 60, {}, [])["met"])
         self.assertFalse(hr.bar(mux16_cells(1.0), 60, {"mux-16": {}}, [])["met"])
-        self.assertTrue(hr.bar(mux16_cells(3.9, nk_wall=99.0, nk_status="timeout"), 60, {}, [])["met"])
+        self.assertTrue(hr.bar(mux16_cells(3.9, as_formula_wall=99.0, as_formula_status="timeout"), 60, {}, [])["met"])
         self.assertFalse(hr.bar(mux16_cells(1.0), 60, {}, ["mux-16:ek-handwritten-projected"])["met"])
-        self.assertFalse(hr.bar(mux16_cells(1.0, nk_wall=99.0, nk_status="error"), 60, {}, [])["met"])
-        self.assertEqual(hr.bar(mux16_cells(1.0, nk_status="error"), 60, {}, [])["evidence"], [])
+        self.assertFalse(hr.bar(mux16_cells(1.0, as_formula_wall=99.0, as_formula_status="error"), 60, {}, [])["met"])
+        self.assertEqual(hr.bar(mux16_cells(1.0, as_formula_status="error"), 60, {}, [])["evidence"], [])
 
     def test_unchecked_instances_report_beside_the_checked_and_never_make_the_bar_met(self):
         def shift21_cells(controller=None, projected_verdict="REALIZABLE"):
-            return [dict(cell("shift-21", "nk", None, "timeout"), wall_s=60.0),
+            return [dict(cell("shift-21", "as-formula", None, "timeout"), wall_s=60.0),
                     dict(cell("shift-21", "ltlfsynt", None, "timeout"), wall_s=60.0),
                     dict(cell("shift-21", "ek-handwritten-projected", projected_verdict), wall_s=1.0, controller=controller)]
         unchecked = hr.bar(shift21_cells("unverifiable"), 60, {}, [])
@@ -72,7 +72,7 @@ class HardRace(unittest.TestCase):
         self.assertTrue(verified["met"])
         self.assertEqual(verified["evidence"][0]["checked"], 1)
         # no mismatch is recorded, yet as-formula finished and disagrees: the unverifiable controller leaves it unchecked
-        unchecked_despite_a_finished_baseline = [dict(cell("mux-16", "nk", "UNREALIZABLE"), wall_s=10.0),
+        unchecked_despite_a_finished_baseline = [dict(cell("mux-16", "as-formula", "UNREALIZABLE"), wall_s=10.0),
                        dict(cell("mux-16", "ltlfsynt", None, "timeout"), wall_s=60.0),
                        dict(cell("mux-16", "ek-handwritten-projected", "REALIZABLE"), wall_s=1.0, controller="unverifiable")]
         self.assertFalse(hr.bar(unchecked_despite_a_finished_baseline, 60, {}, [])["met"])
@@ -93,13 +93,13 @@ class HardRace(unittest.TestCase):
         finally:
             hr.run = real
         self.assertEqual((got["status"], got["controller"], got["verify_limit"]), ("ok", "unverifiable", "rc 2"))
-        cells = [dict(cell("shift-21", "nk", None, "timeout"), wall_s=60.0),
+        cells = [dict(cell("shift-21", "as-formula", None, "timeout"), wall_s=60.0),
                  dict(cell("shift-21", "ltlfsynt", None, "timeout"), wall_s=60.0),
                  dict(got, instance="shift-21", wall_s=1.0)]
         self.assertFalse(hr.bar(cells, 60, {}, [])["met"])
 
     def test_the_bar_speedup_uses_medians_and_reports_the_range_of_the_projected_time(self):
-        cells = [dict(cell("mux-16", "nk", "REALIZABLE"), wall_s=10.0, wall_s_min=1.0, wall_s_max=99.0),
+        cells = [dict(cell("mux-16", "as-formula", "REALIZABLE"), wall_s=10.0, wall_s_min=1.0, wall_s_max=99.0),
                  dict(cell("mux-16", "ltlfsynt", "REALIZABLE"), wall_s=8.0),
                  dict(cell("mux-16", "ek-handwritten-projected", "REALIZABLE"), wall_s=2.0, wall_s_min=1.0, wall_s_max=4.0)]
         e = hr.bar(cells, 60, {}, [])["evidence"][0]
@@ -107,7 +107,7 @@ class HardRace(unittest.TestCase):
         self.assertEqual([round(x, 6) for x in e["speedup_geomean_range"]], [2.0, 8.0])
 
     def test_the_bar_ignores_instances_below_the_hard_range(self):
-        cells = [dict(cell("mux-8", "nk", "REALIZABLE"), wall_s=10.0), dict(cell("mux-8", "ltlfsynt", "REALIZABLE"), wall_s=10.0),
+        cells = [dict(cell("mux-8", "as-formula", "REALIZABLE"), wall_s=10.0), dict(cell("mux-8", "ltlfsynt", "REALIZABLE"), wall_s=10.0),
                  dict(cell("mux-8", "ek-handwritten-projected", "REALIZABLE"), wall_s=0.1)]
         self.assertEqual(hr.bar(cells, 60, {}, [])["evidence"], [])
 
@@ -128,21 +128,21 @@ class HardRace(unittest.TestCase):
         def fake_round(name, *rest):
             seen.append(len(seen))
             w = 1.0 + 10 * len(seen)
-            return [dict(cell(name, a, "REALIZABLE"), wall_s=w) for a in ("nk", "ltlfsynt")]
+            return [dict(cell(name, a, "REALIZABLE"), wall_s=w) for a in ("as-formula", "ltlfsynt")]
         real, hr.race_round = hr.race_round, fake_round
         try:
             got = hr.race_instance("mux-16", "", "", "", 60, 3)
         finally:
             hr.race_round = real
-        self.assertEqual([c["arm"] for c in got], ["nk", "ltlfsynt"])
-        nk = got[0]
-        self.assertEqual([r["wall_s"] for r in nk["repetitions"]], [11.0, 21.0, 31.0])
-        self.assertEqual((nk["wall_s_median"], nk["wall_s_min"], nk["wall_s_max"], nk["wall_s"]), (21.0, 11.0, 31.0, 21.0))
-        self.assertNotIn("unstable", nk)
+        self.assertEqual([c["arm"] for c in got], ["as-formula", "ltlfsynt"])
+        as_formula = got[0]
+        self.assertEqual([r["wall_s"] for r in as_formula["repetitions"]], [11.0, 21.0, 31.0])
+        self.assertEqual((as_formula["wall_s_median"], as_formula["wall_s_min"], as_formula["wall_s_max"], as_formula["wall_s"]), (21.0, 11.0, 31.0, 21.0))
+        self.assertNotIn("unstable", as_formula)
 
     def test_repetitions_that_disagree_or_mix_finished_and_timed_out_make_a_flagged_cell(self):
         def reps(*cells):
-            return [dict(cell("a", "nk", v, s), wall_s=w) for v, s, w in cells]
+            return [dict(cell("a", "as-formula", v, s), wall_s=w) for v, s, w in cells]
         verdicts = hr.aggregate(reps(("REALIZABLE", "ok", 1.0), ("UNREALIZABLE", "ok", 2.0)))
         self.assertIn("unstable", verdicts)
         mixed = hr.aggregate(reps((None, "timeout", 60.0), ("REALIZABLE", "ok", 5.0), ("REALIZABLE", "ok", 7.0)))
@@ -151,7 +151,7 @@ class HardRace(unittest.TestCase):
         timed_out = hr.aggregate(reps((None, "timeout", 60.0), (None, "timeout", 61.0)))
         self.assertNotIn("unstable", timed_out)
         self.assertEqual((timed_out["status"], timed_out["wall_s_median"], timed_out["wall_s"]), ("timeout", None, 60.5))
-        self.assertEqual(hr.unstable_cells([dict(mixed, instance="a")]), ["a:nk"])
+        self.assertEqual(hr.unstable_cells([dict(mixed, instance="a")]), ["a:as-formula"])
 
     def test_a_stray_error_keeps_the_finished_repetitions_but_an_unsafe_controller_errors_the_cell(self):
         def reps(*cells):
@@ -164,14 +164,14 @@ class HardRace(unittest.TestCase):
         self.assertEqual(unsafe["status"], "error")
 
     def test_a_cell_with_fewer_repetitions_than_asked_is_unstable_and_unstable_cells_fail_the_bar(self):
-        short = hr.aggregate([dict(cell("a", "nk", "REALIZABLE"), wall_s=1.0)], 3)
+        short = hr.aggregate([dict(cell("a", "as-formula", "REALIZABLE"), wall_s=1.0)], 3)
         self.assertIn("unstable", short)
-        self.assertNotIn("unstable", hr.aggregate([dict(cell("a", "nk", "REALIZABLE"), wall_s=1.0)], 1))
-        cells = [dict(cell("mux-16", "nk", "REALIZABLE"), wall_s=10.0),
+        self.assertNotIn("unstable", hr.aggregate([dict(cell("a", "as-formula", "REALIZABLE"), wall_s=1.0)], 1))
+        cells = [dict(cell("mux-16", "as-formula", "REALIZABLE"), wall_s=10.0),
                  dict(cell("mux-16", "ltlfsynt", "REALIZABLE"), wall_s=8.0),
                  dict(cell("mux-16", "ek-handwritten-projected", "REALIZABLE"), wall_s=1.0)]
         self.assertTrue(hr.bar(cells, 60, {}, [])["met"])
-        got = hr.bar(cells, 60, {}, [], ["mux-16:nk"])
+        got = hr.bar(cells, 60, {}, [], ["mux-16:as-formula"])
         self.assertFalse(got["met"])
         self.assertEqual(got["unstable"], 1)
 

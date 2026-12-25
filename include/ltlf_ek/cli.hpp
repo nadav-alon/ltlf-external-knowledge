@@ -69,7 +69,7 @@ void print_partition_file(std::ostream& out, const VariablePartition& p);
 // `--otf-solve`, likewise OtfMtdfaProduct-only, as is `simplify_formula`
 // (`--simplify-formula`), and `project_dependent_outputs`
 // (`--project-dependent-outputs`) likewise; it is experimental and a negative
-// result: no >=2x speedup over both as-formula and ltlfsynt on the hard families (see
+// result: no >=2x speedup over both the as-formula arm and ltlfsynt on the hard families (see
 // docs/GLOSSARY.md).
 std::unique_ptr<Synthesis> make_synthesis_method(
     const std::string& method_flag, bool minimize_mtdfa = false,

@@ -1508,7 +1508,7 @@ class MtnfaProductAsFormulaSubject final : public BenchSubject {
 class OtfMtdfaProductAsFormulaSubject final : public BenchSubject {
  public:
   OtfMtdfaProductAsFormulaSubject(std::string name, bool otf_solve,
-                           bool simplify_formula = false)
+                                  bool simplify_formula = false)
       : name_(std::move(name)),
         otf_solve_(otf_solve),
         simplify_formula_(simplify_formula) {}

@@ -23,8 +23,8 @@ where:
 \begin{itemize}
   \item $S$ is a finite set of states, and $s_0 \in S$ is the initial state
   \item $V_{in}$ is the set of variables the transducer may see at the current step, and $V_{out}$ is the set of known variables it sets
-  \item $\delta: S \times 2^{\mathcal{V}} \rightharpoonup S$ is the partial transition function; it reads the full letter, so the state tracks the entire history, including values not visible to $\lambda$
-  \item $\lambda: S \times 2^{V_{in}} \rightharpoonup 2^{V_{out}}$ is the partial output function, which sets the known variables from the state and the visible part of the current letter
+  \item $\delta: S \times 2^{\mathcal{V}} \to S$ is the total transition function; it reads the full letter, so the state tracks the entire history, including values not visible to $\lambda$
+  \item $\lambda: S \times 2^{V_{in}} \to 2^{V_{out}}$ is the total output function, which sets the known variables from the state and the visible part of the current letter
 \end{itemize}
 
 For $\Tin$, $V_{in} = \Ifree$ and $V_{out} = \Iknown$; for $\Tout$, $V_{in} = \mathcal{I} \cup \Ofree$ and $V_{out} = \Oknown$.
@@ -40,7 +40,7 @@ The visible sets follow the turn order: $\Tin$ moves together with the environme
 \begin{definition}[Consistency]\label{def:consistency}
 Let $T$ be an external-knowledge transducer and $\pi$ a trace.
 Let $s_0$ be the initial state of $T$, and $s_{i+1} = \delta(s_i, \pi[i])$, the state $T$ reaches after reading $\pi[0..i]$.
-$\pi$ is consistent with $T$ if, for every step $i$, $s_i$ is defined and $\lambda(s_i, \pi[i]|_{V_{in}}) = \pi[i]|_{V_{out}}$.
+$\pi$ is consistent with $T$ if, for every step $i$, $\lambda(s_i, \pi[i]|_{V_{in}}) = \pi[i]|_{V_{out}}$.
 \end{definition}
 
 \subsection{The Synthesis Problem}

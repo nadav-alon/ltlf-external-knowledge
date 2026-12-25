@@ -800,14 +800,14 @@ the existing term or update this file via `/glossary` — do not let drift happe
   `--otf-solve` subjects with the knob on.
   **`project_dependent_outputs`** (`--project-dependent-outputs`,
   `OtfMtdfaProduct(…, project_dependent_outputs=true)`) is experimental and a negative result: it gave no
-  ≥2× speedup over both as-formula and `ltlfsynt` on the hard families (#243,
+  ≥2× speedup over both the `as-formula` arm and `ltlfsynt` on the hard families (#243,
   `docs/runs/2026-11-14-full-hard-race.md`),
   and is kept so the race's projected arms can be rerun. The known
   outputs leave the controller's choice, each product row substituting
   $X_{dep} := \lambda_{T_{out}}(q)$ so the game is solved over $O_{free}$ only
   (the TACAS'24 mechanism). main.tex: `underspecified` — `def:outdep` has no
   soundness lemma yet, so the theory section does not claim it; §8 of the
-  summary paper reports these arms, and the race checks every verdict against the as-formula subjects
+  summary paper reports these arms, and the race checks every verdict against the `as-formula` arm
   and `ltlfsynt`. Not the *Projected live-letter region*, a different notion.
   Not `fix_dependent_outputs`, `--fix-dependent-outputs` or "fixed" (that word is
   reserved against *known* outputs; the paper's word is "project … out").
