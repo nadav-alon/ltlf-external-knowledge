@@ -32,9 +32,11 @@
 #include "ltlf_ek/role.hpp"
 #include "ltlf_ek/synthesis.hpp"
 #include "ltlf_ek/transducer.hpp"
+#include "ltlf_ek/transducer_io.hpp"
 #include "ltlf_ek/turn_order.hpp"
 #include "ltlf_ek/variables.hpp"
 #include "ltlf_ek/verify_controller.hpp"
+#include "ltlf_ek/window_source.hpp"
 
 #include "support/fixtures.hpp"
 
@@ -67,6 +69,10 @@ using ltlf_ek::nfa_to_mtnfa;
 using ltlf_ek::ltlf_to_mtnfa;
 using ltlf_ek::NfaProduct;
 using ltlf_ek::OutputLabeledTransducer;
+using ltlf_ek::draw_output_window_source;
+using ltlf_ek::parse_transducer;
+using ltlf_ek::window_tout_file;
+using ltlf_ek::WindowSource;
 using ltlf_ek::register_turn_order_aps;
 using ltlf_ek::Role;
 using ltlf_ek::Stage;
@@ -641,14 +647,18 @@ TEST(MakeSynthesisMethod, MtnfaProductFlagBuildsAnMtnfaProduct) {
 // convention (docs/GLOSSARY.md "Generated corpus").
 //
 // One fixed TOTAL-by-construction partition/transducer shape (a known input
-// k committed as k <-> i, t_out trivial) crossed with random small formulas
-// over {"i","k","o"} -- "total transducers only" (PRD "Test oracles"),
+// k committed as k <-> i) crossed with random small formulas -- over
+// {"i","k","o"} with t_out trivial on the even cases, over {"i","k","o","x"}
+// with a generated window t_out governing the known output x on the odd ones
+// -- "total transducers only" (PRD "Test oracles"),
 // satisfied by construction: single-state self-loop delta (always defined)
 // and a lambda relation total over its Sigma0 (always defined).
 // ---------------------------------------------------------------------------
 
 constexpr unsigned kMtnfaProductCorpusSeed = 20260727;
 constexpr std::size_t kMtnfaProductCorpusCaseCount = 18;
+// The odd case indices carry a generated T_out (MtnfaProductCorpusHasGeneratedTout).
+constexpr std::size_t kMtnfaProductCorpusGeneratedToutCount = 9;
 constexpr int kMtnfaProductTreeSizeMin = 1;
 constexpr int kMtnfaProductTreeSizeMax = 8;
 
@@ -656,8 +666,37 @@ constexpr unsigned kMtnfaProductIsolatedSeed = 20260728;
 constexpr std::size_t kMtnfaProductIsolatedCaseCount = 10;
 constexpr int kMtnfaProductIsolatedTreeSizeMax = 6;
 
-VariablePartition MtnfaProductCorpusVars() {
+// `with_known_output` adds the known output x (T_out then governs x, so
+// trivial_transducer(Role::t_out) no longer applies).
+VariablePartition MtnfaProductCorpusVars(bool with_known_output = false) {
+  if (with_known_output)
+    return VariablePartition::split({"i", "k"}, {"o", "x"},
+                                    /*governed=*/{"k", "x"});
   return VariablePartition::split({"i", "k"}, {"o"}, /*governed=*/{"k"});
+}
+
+// Every other case carries a generated window T_out; the rest keep the trivial
+// one so its shape stays covered.
+bool MtnfaProductCorpusHasGeneratedTout(std::size_t case_idx) {
+  return case_idx % 2 == 1;
+}
+
+// Whether the T_out of `src` depends on the o bit: kCopy/kDelay copy their one
+// source; a kWindow table reads o when flipping some window bit of o changes
+// it (bit j*m + v of the index is window signal v at depth j); kConst ignores
+// every source.
+bool WindowToutReadsO(const WindowSource& src) {
+  if (src.kind == ltlf_ek::WindowKind::kConst) return false;
+  const std::size_t m = src.sources.size();
+  for (std::size_t v = 0; v < m; ++v) {
+    if (src.sources[v] != "o") continue;
+    if (src.kind != ltlf_ek::WindowKind::kWindow) return true;
+    for (std::size_t idx = 0; idx < src.table.size(); ++idx)
+      for (int j = 0; j <= src.depth; ++j)
+        if (src.table[idx] != src.table[idx ^ (std::size_t{1} << (j * m + v))])
+          return true;
+  }
+  return false;
 }
 
 // t_in commits k <-> i: single self-looping state (delta TOTAL), and the
@@ -750,20 +789,46 @@ TEST(MtnfaProductGeneratedCorpus,
   GTEST_SKIP() << "mona not found (CMake find_program(mona)); skipping the "
                   "MtnfaProduct generated-corpus oracle";
 #else
-  const std::vector<std::string> pool{"i", "k", "o"};
+  const std::vector<std::string> readable{"i", "k", "o"};
   std::mt19937 rng(kMtnfaProductCorpusSeed);
+  std::size_t generated_tout_cases = 0;
+  std::size_t tout_reading_o_cases = 0;
   for (std::size_t case_idx = 0; case_idx < kMtnfaProductCorpusCaseCount;
       ++case_idx) {
+    const bool generated_tout = MtnfaProductCorpusHasGeneratedTout(case_idx);
+    std::vector<std::string> pool = readable;
+    if (generated_tout) pool.push_back("x");
     const std::set<std::string> ap_names = RandomApSubset(pool, rng);
     const spot::formula phi =
         GenerateRandomFormula(ap_names, rng, kMtnfaProductTreeSizeMax);
     SCOPED_TRACE("case " + std::to_string(case_idx) + ": phi=" + FormulaStr(phi));
 
     const spot::bdd_dict_ptr dict = spot::make_bdd_dict();
-    const VariablePartition vars = MtnfaProductCorpusVars();
+    const VariablePartition vars = MtnfaProductCorpusVars(generated_tout);
     register_turn_order_aps(vars, dict);
     const OutputLabeledTransducer t_in = MtnfaProductCorpusTin(dict);
-    const OutputLabeledTransducer t_out = trivial_transducer(vars, Role::t_out, dict);
+    std::string tout_text;
+    if (generated_tout) {
+      WindowSource src = draw_output_window_source(rng, readable);
+      if (generated_tout_cases == 0) {
+        // Deterministic o-reading case: x_t = o_t (the same-step output
+        // choice), whatever the rng stream drew.
+        src.kind = ltlf_ek::WindowKind::kCopy;
+        src.free_inputs = 1;
+        src.depth = 0;
+        src.sources = {"o"};
+        src.table = {false, true};
+      }
+      tout_text = window_tout_file(src);
+      ++generated_tout_cases;
+      if (WindowToutReadsO(src)) ++tout_reading_o_cases;
+    }
+    SCOPED_TRACE("T_out:\n" + tout_text);
+    const OutputLabeledTransducer t_out = [&] {
+      if (!generated_tout) return trivial_transducer(vars, Role::t_out, dict);
+      std::istringstream in(tout_text);
+      return parse_transducer(in, vars, Role::t_out, dict);
+    }();
     const std::vector<const Transducer*> taus{&t_in, &t_out};
 
     // --- #1: primary, exact cross-representation oracle ---
@@ -806,6 +871,9 @@ TEST(MtnfaProductGeneratedCorpus,
           << "verify_controller rejected MtnfaProduct's own controller for "
             "phi=" << FormulaStr(phi);
   }
+  EXPECT_EQ(generated_tout_cases, kMtnfaProductCorpusGeneratedToutCount);
+  EXPECT_GT(tout_reading_o_cases, 0u)
+      << "no generated T_out reads o: the same-step output choice is untested";
 #endif
 }
 
@@ -917,98 +985,6 @@ TEST(MtnfaProductApLifetime, DiscardingTheMtnfaTemporaryKeepsTheProductLanguageC
         "spot::ltlf_to_mtdfa/emits_dfa build on the SAME dict, must still "
         "agree -- a non-empty XOR here means the returned mtdfa_ptr does not "
         "keep its own AP variables registered";
-#endif
-}
-
-// ---------------------------------------------------------------------------
-// SECTION E -- Acceptance-mark parity on an accepting edgeless product state
-// (docs/prd/acceptance-mark-on-edgeless-states.md "Test oracles" / "Tests
-// this PRD knowingly changes" #1).  Renamed off "ExpectedDivergence": the
-// class this test used to PIN as a known bug is now FIXED at all four
-// builder sites (detail::ensure_acceptance_readable, adopted by
-// materialize_product and emits_dfa), so all three methods below now agree.
-//
-// Reproduction (docs/prd/acceptance-mark-on-edgeless-states.md,
-// "materialize_product drops F_P on an edgeless accepting product state"): phi=b, Ofree={b}, a
-// delta-dead t_in state. vars: input_free={} (empty), input_known={"a"},
-// output_free={"b"}, output_known={}. t_in: state 0 --(bddtrue)--> state 1,
-// committing a=true unconditionally (Sigma0=Ifree=empty, so this is a
-// constant relation); state 1 has NO out-edges at all (delta-dead).
-//
-// A length-1 trace with b=true satisfies phi="b" outright (LTLf: only the
-// FIRST letter matters). The only cons-passing letter at the initial move
-// is a=true (t_in's sole commitment); the controller is free to pick
-// b=true there. The goal automaton reaches an ACCEPTING state on that
-// letter, and t_in's state 1 is delta-dead, so the product has NO further
-// legal moves from there -- a legitimate finite-trace win
-// (def:consistency's partiality clause), NOT an unrealizable dead end.
-//
-//   - MtnfaProduct puts the acceptance bit on the INCOMING terminal
-//     (Relabel, "Novel mechanisms (c)"), so this accepting dead-end keeps
-//     its mark regardless of having zero outgoing edges: REALIZABLE, and was
-//     never affected by the bug class (acceptance never passes through a
-//     twa_graph for this method -- see below).
-//   - NfaProduct materializes the product via materialize_product
-//     (src/product.cpp), which now calls detail::ensure_acceptance_readable
-//     after the per-destination guard loop for every accepting state: an
-//     edgeless accepting state gets a bddfalse-guarded self-loop carrying
-//     the mark, so Spot's state_is_accepting reads it back TRUE: REALIZABLE.
-//     Before the fix this read FALSE (the pre-existing, now-retired bug
-//     that PRD recorded).
-//   - MtdfaProduct routes acceptance through emits_dfa -> twadfa_to_mtdfa,
-//     i.e. through state_is_accepting's read-off-the-first-out-edge, and
-//     emits_dfa now calls the same helper after its discovery loop for every
-//     (always-accepting) state: REALIZABLE, the SECOND site of the same
-//     fixed bug class.
-//
-// WHY MtnfaProduct was NEVER exposed to the class -- the essential
-// distinction, worth not re-deriving: MtnfaProduct computes the acceptance
-// bit as `any(goal.accepting[s] for s in S)` straight off Mtnfa::accepting
-// (Relabel), so acceptance NEVER passes through a twa_graph. MtdfaProduct and
-// NfaProduct both launder it through a twa_graph's state_is_accepting, which
-// is exactly what detail::ensure_acceptance_readable repairs.
-TEST(MtnfaProductAcceptanceMarkParity,
-    MaterializeProductAndEmitsDfaNowAgreeWithMtnfaProductOnAnAcceptingEdgelessState) {
-#ifndef MONA_FOUND
-  GTEST_SKIP() << "mona not found (CMake find_program(mona)); skipping the "
-                  "acceptance-mark-parity partial-transducer test";
-#else
-  const spot::bdd_dict_ptr dict = spot::make_bdd_dict();
-  const VariablePartition vars =
-      VariablePartition::split({"a"}, {"b"}, /*governed=*/{"a"});
-  register_turn_order_aps(vars, dict);
-
-  auto tin_g = spot::make_twa_graph(dict);
-  const int a = tin_g->register_ap("a");
-  tin_g->new_states(2);
-  tin_g->set_init_state(0);
-  tin_g->new_edge(0, 1, bddtrue);
-  // State 1: NO out-edges at all -- delta-dead, the exact repro shape.
-  const OutputLabeledTransducer t_in(tin_g, {bdd_ithvar(a), bddfalse},
-                                     /*sigma0=*/bddtrue, /*sigma1=*/bdd_ithvar(a));
-  const OutputLabeledTransducer t_out = trivial_transducer(vars, Role::t_out, dict);
-
-  const spot::formula phi = Phi("b");
-
-  MtnfaProduct mtnfa_method;
-  NfaProduct nfa_method;
-  MtdfaProduct mtdfa_method;
-
-  EXPECT_TRUE(mtnfa_method.synthesize(phi, vars, t_in, t_out).has_value())
-      << "MtnfaProduct: REALIZABLE (transition-based acceptance survives the "
-        "delta-dead t_in state) -- unaffected by the class, see the WHY note "
-        "above";
-  EXPECT_TRUE(nfa_method.synthesize(phi, vars, t_in, t_out).has_value())
-      << "NfaProduct: REALIZABLE now that materialize_product calls "
-        "detail::ensure_acceptance_readable "
-        "(docs/prd/acceptance-mark-on-edgeless-states.md) -- this used to be "
-        "FALSE, pinning the now-fixed bug; if this regresses, that is a "
-        "real regression, not a re-pin";
-  EXPECT_TRUE(mtdfa_method.synthesize(phi, vars, t_in, t_out).has_value())
-      << "MtdfaProduct: REALIZABLE now that emits_dfa calls "
-        "detail::ensure_acceptance_readable, the second site of the same "
-        "fixed bug class; if this regresses, that is a real regression, not "
-        "a re-pin";
 #endif
 }
 

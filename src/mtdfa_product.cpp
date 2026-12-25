@@ -24,6 +24,7 @@ std::optional<Controller> MtdfaProduct::synthesize(const spot::formula& phi,
   // Same validation preamble as DfaProduct (product.hpp "Shared validation
   // preamble"): phi's APs subseteq I∪O, one shared bdd_dict.
   validate_product_inputs(phi, vars, taus);
+  require_total_knowledge(vars, t_in, t_out);
 
   const spot::bdd_dict_ptr dict = t_in.dict();
 

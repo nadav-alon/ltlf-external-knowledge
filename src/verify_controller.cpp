@@ -196,6 +196,7 @@ VerifyResult verify_controller(const spot::formula& phi,
 
   // Throwaway graph on the shared dict: it only registers APs.
   const spot::twa_graph_ptr registrar = spot::make_twa_graph(dict);
+  require_total_knowledge(vars, t_in, t_out);
   require_functional(t_in, Role::t_in, vars, registrar);
   require_functional(t_out, Role::t_out, vars, registrar);
 
