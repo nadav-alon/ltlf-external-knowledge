@@ -29,7 +29,7 @@ class Rq2(unittest.TestCase):
     def test_rq2_sides_carry_the_min_and_max_of_the_stage_sum_over_the_repetitions(self):
         k = timing("zeta", 2, True, K, 1e6, 2e6)
         k["repetition_ns"], k["max_ns"] = [1e6, 2e6, 4e6], 4e6
-        s = hpc_sweep(timings=[k, timing("zeta", 2, True, NK, 8e6, 8e6)])
+        s = hpc_sweep(timings=[k, timing("zeta", 2, True, AS_FORMULA, 8e6, 8e6)])
         row = [l for l in spt.rq2(s).splitlines() if l.startswith("zeta ")][0].split(" & ")
         self.assertEqual(row[2:5], ["2.00 (1.00--4.00)", "8.00 (8.00--8.00)", "4.00$\\times$"])
 
