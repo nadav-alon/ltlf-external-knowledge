@@ -1,0 +1,205 @@
+co-generated-n2-realizable1	A	58	0.01	4	1c4e5164	ok
+co-generated-n2-realizable1	B	28	0.01	4	1c4e5164	ok
+co-generated-n2-realizable1	C	28	0.01	4	1c4e5164	ok
+co-generated-n2-realizable1	D	62	0.01	4	1c4e5164	ok
+co-generated-n2-realizable1	E	62	0.01	4	1c4e5164	ok
+co-generated-n3-realizable1	A	204	0.01	5	1c4e5164	ok
+co-generated-n3-realizable1	B	37	0.01	5	1c4e5164	ok
+co-generated-n3-realizable1	C	37	0.01	5	1c4e5164	ok
+co-generated-n3-realizable1	D	208	0.01	5	1c4e5164	ok
+co-generated-n3-realizable1	E	208	0.01	5	1c4e5164	ok
+co-generated-n4-realizable1	A	654	0.03	6	1c4e5164	ok
+co-generated-n4-realizable1	B	46	0.04	10	1c4e5164	ok
+co-generated-n4-realizable1	C	46	0.02	7	1c4e5164	ok
+co-generated-n4-realizable1	D	658	0.03	6	1c4e5164	ok
+co-generated-n4-realizable1	E	658	0.03	6	1c4e5164	ok
+slippery-binary-compact-n2-realizable1	A	84	0.01	5	11934e1b	ok
+slippery-binary-compact-n2-realizable1	B	83	2.24	183	-	rc134:BDD too large (>16777216 nodes) timeout: the monitored command dumped core Command terminated by signal 6 RSS 188336
+slippery-binary-compact-n2-realizable1	C	83	0.01	5	11934e1b	ok
+slippery-binary-compact-n2-realizable1	D	114	5.22	368	-	rc134:BDD too large (>16777216 nodes) timeout: the monitored command dumped core Command terminated by signal 6 RSS 377092
+slippery-binary-compact-n2-realizable1	E	114	0.02	5	11934e1b	ok
+slippery-binary-n2-realizable1	A	124	0.02	5	11934e1b	ok
+slippery-binary-n2-realizable1	B	206	6.27	372	-	rc134:BDD too large (>16777216 nodes) timeout: the monitored command dumped core Command terminated by signal 6 RSS 381112
+slippery-binary-n2-realizable1	C	206	0.03	6	11934e1b	ok
+slippery-binary-n2-realizable1	D	238	5.09	363	-	rc134:BDD too large (>16777216 nodes) timeout: the monitored command dumped core Command terminated by signal 6 RSS 372296
+slippery-binary-n2-realizable1	E	238	0.02	6	11934e1b	ok
+slippery-onehot-n2-realizable1	A	128	0.03	6	fee6c834	ok
+slippery-onehot-n2-realizable1	B	210	5.14	354	-	rc134:BDD too large (>16777216 nodes) timeout: the monitored command dumped core Command terminated by signal 6 RSS 362684
+slippery-onehot-n2-realizable1	C	210	0.03	7	fee6c834	ok
+slippery-onehot-n2-realizable1	D	242	5.74	377	-	rc134:BDD too large (>16777216 nodes) timeout: the monitored command dumped core Command terminated by signal 6 RSS 386720
+slippery-onehot-n2-realizable1	E	242	0.03	7	fee6c834	ok
+slippery-binary-n3-realizable1	A	238	0.09	8	89e4e274	ok
+slippery-binary-n3-realizable1	B	400	4.02	344	-	rc134:BDD too large (>16777216 nodes) timeout: the monitored command dumped core Command terminated by signal 6 RSS 353264
+slippery-binary-n3-realizable1	C	400	0.21	24	89e4e274	ok
+slippery-binary-n3-realizable1	D	464	5.46	373	-	rc134:BDD too large (>16777216 nodes) timeout: the monitored command dumped core Command terminated by signal 6 RSS 382040
+slippery-binary-n3-realizable1	E	464	0.10	10	89e4e274	ok
+slippery-onehot-n3-realizable1	A	248	0.19	10	a97b94b6	ok
+slippery-onehot-n3-realizable1	B	410	5.99	383	-	rc134:BDD too large (>16777216 nodes) timeout: the monitored command dumped core Command terminated by signal 6 RSS 392384
+slippery-onehot-n3-realizable1	C	410	0.44	36	a97b94b6	ok
+slippery-onehot-n3-realizable1	D	474	3.73	341	-	rc134:BDD too large (>16777216 nodes) timeout: the monitored command dumped core Command terminated by signal 6 RSS 350048
+slippery-onehot-n3-realizable1	E	474	0.20	13	a97b94b6	ok
+co-generated-n5-realizable1	A	1936	0.11	11	1c4e5164	ok
+co-generated-n5-realizable1	B	55	0.24	26	1c4e5164	ok
+co-generated-n5-realizable1	C	55	0.08	16	1c4e5164	ok
+co-generated-n5-realizable1	D	1940	0.11	10	1c4e5164	ok
+co-generated-n5-realizable1	E	1940	0.10	11	1c4e5164	ok
+co-generated-n6-realizable1	A	5394	0.56	26	-	rc134:bdd.c:1283: failed invariant - please inform amoeller@cs.au.dk timeout: the monitored command dumped core Command terminated by signal 6 RSS 27516
+co-generated-n6-realizable1	B	64	2.13	187	1c4e5164	ok
+co-generated-n6-realizable1	C	64	0.54	49	1c4e5164	ok
+co-generated-n6-realizable1	D	5398	0.43	23	1c4e5164	ok
+co-generated-n6-realizable1	E	5398	0.85	25	-	rc134:bdd.c:1283: failed invariant - please inform amoeller@cs.au.dk timeout: the monitored command dumped core Command terminated by signal 6 RSS 26472
+co-generated-n5-realizable0	A	1938	0.12	11	da2b922b	ok
+co-generated-n5-realizable0	B	59	1.42	88	da2b922b	ok
+co-generated-n5-realizable0	C	59	0.13	26	da2b922b	ok
+co-generated-n5-realizable0	D	1942	0.11	11	da2b922b	ok
+co-generated-n5-realizable0	E	1942	0.10	11	da2b922b	ok
+co-generated-n6-realizable0	A	5396	0.59	25	-	rc134:bdd.c:1283: failed invariant - please inform amoeller@cs.au.dk timeout: the monitored command dumped core Command terminated by signal 6 RSS 26584
+co-generated-n6-realizable0	B	68	8.79	360	65b2ec1b	ok
+co-generated-n6-realizable0	C	68	0.91	92	65b2ec1b	ok
+co-generated-n6-realizable0	D	5400	0.39	24	65b2ec1b	ok
+co-generated-n6-realizable0	E	5400	0.67	25	-	rc134:bdd.c:1283: failed invariant - please inform amoeller@cs.au.dk timeout: the monitored command dumped core Command terminated by signal 6 RSS 26344
+slippery-binary-compact-n2-realizable0	A	84	0.01	5	94ca9026	ok
+slippery-binary-compact-n2-realizable0	B	83	2.51	183	-	rc134:BDD too large (>16777216 nodes) timeout: the monitored command dumped core Command terminated by signal 6 RSS 188320
+slippery-binary-compact-n2-realizable0	C	83	0.02	5	94ca9026	ok
+slippery-binary-compact-n2-realizable0	D	114	5.33	368	-	rc134:BDD too large (>16777216 nodes) timeout: the monitored command dumped core Command terminated by signal 6 RSS 376908
+slippery-binary-compact-n2-realizable0	E	114	0.02	5	94ca9026	ok
+slippery-binary-n2-realizable0	A	124	0.02	5	94ca9026	ok
+slippery-binary-n2-realizable0	B	206	5.87	372	-	rc134:BDD too large (>16777216 nodes) timeout: the monitored command dumped core Command terminated by signal 6 RSS 381128
+slippery-binary-n2-realizable0	C	206	0.03	6	94ca9026	ok
+slippery-binary-n2-realizable0	D	238	5.07	364	-	rc134:BDD too large (>16777216 nodes) timeout: the monitored command dumped core Command terminated by signal 6 RSS 373240
+slippery-binary-n2-realizable0	E	238	0.03	6	94ca9026	ok
+slippery-binary-n3-realizable0	A	238	0.08	8	e2f97af5	ok
+slippery-binary-n3-realizable0	B	400	3.84	340	-	rc134:BDD too large (>16777216 nodes) timeout: the monitored command dumped core Command terminated by signal 6 RSS 349116
+slippery-binary-n3-realizable0	C	400	0.18	24	e2f97af5	ok
+slippery-binary-n3-realizable0	D	464	5.48	373	-	rc134:BDD too large (>16777216 nodes) timeout: the monitored command dumped core Command terminated by signal 6 RSS 382000
+slippery-binary-n3-realizable0	E	464	0.09	10	e2f97af5	ok
+slippery-onehot-n2-realizable0	A	128	0.02	6	0e761a8b	ok
+slippery-onehot-n2-realizable0	B	210	4.27	362	-	rc134:BDD too large (>16777216 nodes) timeout: the monitored command dumped core Command terminated by signal 6 RSS 370796
+slippery-onehot-n2-realizable0	C	210	0.03	7	0e761a8b	ok
+slippery-onehot-n2-realizable0	D	242	5.31	380	-	rc134:BDD too large (>16777216 nodes) timeout: the monitored command dumped core Command terminated by signal 6 RSS 389160
+slippery-onehot-n2-realizable0	E	242	0.04	6	0e761a8b	ok
+slippery-onehot-n3-realizable0	A	248	0.15	10	24091da7	ok
+slippery-onehot-n3-realizable0	B	410	4.80	382	-	rc134:BDD too large (>16777216 nodes) timeout: the monitored command dumped core Command terminated by signal 6 RSS 391440
+slippery-onehot-n3-realizable0	C	410	0.36	36	24091da7	ok
+slippery-onehot-n3-realizable0	D	474	3.04	338	-	rc134:BDD too large (>16777216 nodes) timeout: the monitored command dumped core Command terminated by signal 6 RSS 346736
+slippery-onehot-n3-realizable0	E	474	0.18	13	24091da7	ok
+hidden-counter-n1-realizable0	A	30	0.01	4	c5bc8463	ok
+hidden-counter-n1-realizable0	B	53	0.01	5	c5bc8463	ok
+hidden-counter-n1-realizable0	C	53	0.01	4	c5bc8463	ok
+hidden-counter-n1-realizable0	D	38	0.01	4	c5bc8463	ok
+hidden-counter-n1-realizable0	E	38	0.01	4	c5bc8463	ok
+hidden-counter-n1-realizable1	A	28	0.01	4	824d0e39	ok
+hidden-counter-n1-realizable1	B	50	0.01	4	824d0e39	ok
+hidden-counter-n1-realizable1	C	50	0.01	4	824d0e39	ok
+hidden-counter-n1-realizable1	D	36	0.01	4	824d0e39	ok
+hidden-counter-n1-realizable1	E	36	0.01	4	824d0e39	ok
+hidden-counter-n2-realizable0	A	42	0.01	4	e8a04099	ok
+hidden-counter-n2-realizable0	B	65	0.02	5	e8a04099	ok
+hidden-counter-n2-realizable0	C	65	0.01	4	e8a04099	ok
+hidden-counter-n2-realizable0	D	46	0.01	4	e8a04099	ok
+hidden-counter-n2-realizable0	E	46	0.01	4	e8a04099	ok
+hidden-counter-n2-realizable1	A	40	0.01	4	ef6dc56b	ok
+hidden-counter-n2-realizable1	B	62	0.01	5	ef6dc56b	ok
+hidden-counter-n2-realizable1	C	62	0.01	4	ef6dc56b	ok
+hidden-counter-n2-realizable1	D	44	0.01	4	ef6dc56b	ok
+hidden-counter-n2-realizable1	E	44	0.01	4	ef6dc56b	ok
+hidden-counter-n3-realizable0	A	68	0.01	4	4a58dcf5	ok
+hidden-counter-n3-realizable0	B	95	0.06	8	4a58dcf5	ok
+hidden-counter-n3-realizable0	C	95	0.01	5	4a58dcf5	ok
+hidden-counter-n3-realizable0	D	64	0.01	5	4a58dcf5	ok
+hidden-counter-n3-realizable0	E	64	0.01	4	4a58dcf5	ok
+hidden-counter-n3-realizable1	A	66	0.01	4	00f44943	ok
+hidden-counter-n3-realizable1	B	92	0.06	8	00f44943	ok
+hidden-counter-n3-realizable1	C	92	0.02	5	00f44943	ok
+hidden-counter-n3-realizable1	D	62	0.01	5	00f44943	ok
+hidden-counter-n3-realizable1	E	62	0.01	4	00f44943	ok
+mirror-small-n4-realizable0	A	11	0.01	4	56909940	ok
+mirror-small-n4-realizable0	B	25	0.01	4	56909940	ok
+mirror-small-n4-realizable0	C	25	0.01	4	56909940	ok
+mirror-small-n4-realizable0	D	13	0.01	4	56909940	ok
+mirror-small-n4-realizable0	E	13	0.01	4	56909940	ok
+mirror-small-n4-realizable1	A	9	0.00	4	68e2f948	ok
+mirror-small-n4-realizable1	B	21	0.01	4	68e2f948	ok
+mirror-small-n4-realizable1	C	21	0.01	4	68e2f948	ok
+mirror-small-n4-realizable1	D	11	0.00	4	68e2f948	ok
+mirror-small-n4-realizable1	E	11	0.01	4	68e2f948	ok
+cons-prunes-n4-realizable0	A	11	0.01	4	c748b895	ok
+cons-prunes-n4-realizable0	B	25	0.01	4	c748b895	ok
+cons-prunes-n4-realizable0	C	25	0.01	4	c748b895	ok
+cons-prunes-n4-realizable0	D	15	0.01	4	c748b895	ok
+cons-prunes-n4-realizable0	E	15	0.01	4	c748b895	ok
+cons-prunes-n4-realizable1	A	9	0.00	4	ca91ff50	ok
+cons-prunes-n4-realizable1	B	21	0.01	4	ca91ff50	ok
+cons-prunes-n4-realizable1	C	21	0.01	4	ca91ff50	ok
+cons-prunes-n4-realizable1	D	13	0.01	4	ca91ff50	ok
+cons-prunes-n4-realizable1	E	13	0.01	4	ca91ff50	ok
+slippery-binary-n4-realizable1	A	464	0.79	18	939f6543	ok
+slippery-binary-n4-realizable1	C	786	20.18	386	939f6543	ok
+slippery-binary-n4-realizable1	E	914	0.76	23	939f6543	ok
+slippery-onehot-n4-realizable1	A	488	2.31	31	8979668d	ok
+slippery-onehot-n4-realizable1	C	810	42.19	468	8979668d	ok
+slippery-onehot-n4-realizable1	E	938	2.41	40	8979668d	ok
+slippery-binary-compact-n3-realizable1	A	108	0.04	5	89e4e274	ok
+slippery-binary-compact-n3-realizable1	C	97	0.06	11	89e4e274	ok
+slippery-binary-compact-n3-realizable1	E	138	0.04	5	89e4e274	ok
+slippery-binary-compact-n4-realizable1	A	132	0.19	11	939f6543	ok
+slippery-binary-compact-n4-realizable1	C	111	1.48	83	939f6543	ok
+slippery-binary-compact-n4-realizable1	E	162	0.22	11	939f6543	ok
+slippery-binary-compact-n5-realizable1	A	156	1.77	29	8e96c0d3	ok
+slippery-binary-compact-n5-realizable1	C	125	2.84	171	-	rc134:BDD too large (>16777216 nodes) timeout: the monitored command dumped core Command terminated by signal 6 RSS 175740
+slippery-binary-compact-n5-realizable1	E	186	2.32	34	8e96c0d3	ok
+slippery-binary-n5-realizable1	A	914	15.88	63	8e96c0d3	ok
+slippery-binary-n5-realizable1	C	1556	9.53	404	-	rc134:BDD too large (>16777216 nodes) timeout: the monitored command dumped core Command terminated by signal 6 RSS 414640
+slippery-binary-n5-realizable1	E	1812	15.64	74	8e96c0d3	ok
+co-generated-n7-realizable0	A	14358	0.81	32	-	rc134:*** buffer overflow detected ***: terminated timeout: the monitored command dumped core Command terminated by signal 6 RSS 33208
+co-generated-n7-realizable0	C	77	6.70	366	aa84ffff	ok
+co-generated-n7-realizable0	E	14362	0.79	32	-	rc134:*** buffer overflow detected ***: terminated timeout: the monitored command dumped core Command terminated by signal 6 RSS 33404
+slippery-onehot-n5-realizable1	A	968	0.79	27	-	rc134:*** buffer overflow detected ***: terminated timeout: the monitored command dumped core Command terminated by signal 6 RSS 28636
+slippery-onehot-n5-realizable1	C	1610	2.58	127	-	rc134:bdd.c:1283: failed invariant - please inform amoeller@cs.au.dk timeout: the monitored command dumped core Command terminated by signal 6 RSS 130524
+slippery-onehot-n5-realizable1	E	1866	0.85	29	-	rc134:*** buffer overflow detected ***: terminated timeout: the monitored command dumped core Command terminated by signal 6 RSS 30460
+slippery-binary-n6-realizable1	A	1812	2.36	125	-	rc134:bdd.c:1283: failed invariant - please inform amoeller@cs.au.dk timeout: the monitored command dumped core Command terminated by signal 6 RSS 128164
+slippery-binary-n6-realizable1	C	3094	5.79	249	-	rc134:bdd.c:1283: failed invariant - please inform amoeller@cs.au.dk timeout: the monitored command dumped core Command terminated by signal 6 RSS 255780
+slippery-binary-n6-realizable1	E	3606	5.36	242	-	rc134:bdd.c:1283: failed invariant - please inform amoeller@cs.au.dk timeout: the monitored command dumped core Command terminated by signal 6 RSS 248220
+co-generated-n8-realizable0	A	36888	1.26	70	-	rc134:*** buffer overflow detected ***: terminated timeout: the monitored command dumped core Command terminated by signal 6 RSS 72668
+co-generated-n8-realizable0	C	86	7.19	379	-	rc134:BDD too large (>16777216 nodes) timeout: the monitored command dumped core Command terminated by signal 6 RSS 388348
+co-generated-n8-realizable0	E	36892	1.38	71	-	rc134:*** buffer overflow detected ***: terminated timeout: the monitored command dumped core Command terminated by signal 6 RSS 72768
+co-generated-n7-realizable0	B	77	4.29	353	-	rc134:BDD too large (>16777216 nodes) timeout: the monitored command dumped core Command terminated by signal 6 RSS 361520
+co-generated-n7-realizable0	D	14362	0.68	32	-	rc134:*** buffer overflow detected ***: terminated timeout: the monitored command dumped core Command terminated by signal 6 RSS 33160
+slippery-binary-compact-n2-realizable1	F	114	0.02	5	11934e1b	ok
+slippery-binary-compact-n3-realizable1	F	138	0.05	5	89e4e274	ok
+slippery-binary-compact-n4-realizable1	F	162	0.22	11	939f6543	ok
+slippery-binary-compact-n5-realizable1	F	186	1.83	32	8e96c0d3	ok
+slippery-binary-n2-realizable1	F	238	0.05	6	11934e1b	ok
+slippery-binary-n3-realizable1	F	464	0.12	10	89e4e274	ok
+slippery-binary-n4-realizable1	F	914	0.86	23	939f6543	ok
+slippery-binary-n5-realizable1	F	1812	13.94	82	8e96c0d3	ok
+slippery-onehot-n2-realizable1	F	242	0.04	7	fee6c834	ok
+slippery-onehot-n3-realizable1	F	474	0.20	13	a97b94b6	ok
+slippery-onehot-n4-realizable1	F	938	2.68	40	8979668d	ok
+slippery-onehot-n5-realizable1	F	1866	0.80	29	-	rc134:*** buffer overflow detected ***: terminated timeout: the monitored command dumped core Command terminated by signal 6 RSS 30104
+co-generated-n4-realizable0	F	106	0.03	7	1db85036	ok
+co-generated-n5-realizable0	F	179	0.13	24	da2b922b	ok
+co-generated-n6-realizable0	F	316	0.89	84	65b2ec1b	ok
+co-generated-n7-realizable0	F	581	6.04	363	aa84ffff	ok
+co-generated-n8-realizable0	F	1102	11.33	425	-	rc134:BDD too large (>16777216 nodes) timeout: the monitored command dumped core Command terminated by signal 6 RSS 435300
+co-generated-n6-realizable1	F	314	0.45	48	1c4e5164	ok
+hidden-counter-n3-realizable0	F	86	0.01	5	4a58dcf5	ok
+hidden-counter-n3-realizable1	F	84	0.01	4	00f44943	ok
+co-generated-n2-realizable0	A	60	0.01	4	a0bdc666	ok
+co-generated-n2-realizable0	B	32	0.01	5	a0bdc666	ok
+co-generated-n2-realizable0	C	32	0.01	4	a0bdc666	ok
+co-generated-n2-realizable0	D	64	0.01	4	a0bdc666	ok
+co-generated-n2-realizable0	E	64	0.01	4	a0bdc666	ok
+co-generated-n2-realizable0	F	40	0.01	4	a0bdc666	ok
+co-generated-n3-realizable0	A	206	0.01	5	f42f330d	ok
+co-generated-n3-realizable0	B	41	0.03	9	f42f330d	ok
+co-generated-n3-realizable0	C	41	0.01	5	f42f330d	ok
+co-generated-n3-realizable0	D	210	0.01	5	f42f330d	ok
+co-generated-n3-realizable0	E	210	0.01	5	f42f330d	ok
+co-generated-n3-realizable0	F	65	0.01	5	f42f330d	ok
+co-generated-n4-realizable0	A	656	0.03	6	1db85036	ok
+co-generated-n4-realizable0	B	50	0.18	25	1db85036	ok
+co-generated-n4-realizable0	C	50	0.03	10	1db85036	ok
+co-generated-n4-realizable0	D	660	0.03	6	1db85036	ok
+co-generated-n4-realizable0	E	660	0.03	6	1db85036	ok
+co-generated-n4-realizable0	F	106	0.03	7	1db85036	ok
