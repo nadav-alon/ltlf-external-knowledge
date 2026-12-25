@@ -67,6 +67,7 @@ add_library(ltlf_ek
   src/mtnfa_product.cpp
   src/progression.cpp
   src/otf_mtdfa_product.cpp
+  src/otf_mtdfa_agg_product.cpp
   src/synthesis.cpp
   src/verify_controller.cpp
   src/produced_trace_equivalence.cpp
@@ -175,6 +176,7 @@ if(LTLF_EK_BUILD_TESTS)
     tests/mtnfa_test.cpp
     tests/mtnfa_product_test.cpp
     tests/otf_mtdfa_product_test.cpp
+    tests/otf_mtdfa_agg_product_test.cpp
     tests/acceptance_test.cpp
     tests/totality_check_test.cpp
     tests/verify_controller_test.cpp
