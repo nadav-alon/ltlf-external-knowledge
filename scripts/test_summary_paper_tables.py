@@ -19,6 +19,13 @@ def lt_row(family, n, real, med, internal):
 
 
 class Rq2(unittest.TestCase):
+    def test_rq2_headers_name_the_sides_as_transducer_and_as_formula(self):
+        s = hpc_sweep(
+            timings=[timing("zeta", 2, True, K, 2e6, 2e6), timing("zeta", 2, True, AS_FORMULA, 8e6, 8e6)],
+            ltlfsynt=[lt_row("zeta", 2, True, 20e6, 5e6)])
+        head = spt.rq2(s).splitlines()[2]
+        self.assertIn("as transducer (ms) & as formula (ms) & transducer speed-up", head)
+
     def test_rq2_row_pairs_the_simplified_solves_and_reads_ltlfsynt_full_and_stage_time(self):
         s = hpc_sweep(
             timings=[timing("zeta", 2, True, K, 2e6, 2e6), timing("zeta", 2, True, AS_FORMULA, 8e6, 8e6)],
@@ -59,7 +66,7 @@ class Rq2(unittest.TestCase):
                 if l.startswith("zeta ")][0]
         self.assertTrue(line.endswith("& 5.00 \\\\"), line)
 
-    def test_rq2_reads_t_o_and_a_lower_bound_when_the_no_knowledge_side_never_finishes(self):
+    def test_rq2_reads_t_o_and_a_lower_bound_when_the_as_formula_side_never_finishes(self):
         s = hpc_sweep(timings=[timing("zeta", 2, True, K, 1e6, 1e6),
                                timing("zeta", 2, True, AS_FORMULA, 0, None, stage="TIMEOUT")])
         s["provenance"]["timeout_seconds"] = 1
@@ -76,7 +83,7 @@ class Rq2(unittest.TestCase):
         row = [l for l in spt.rq2(s).splitlines() if l.startswith("zeta ")][0]
         self.assertEqual(row.split(" & ")[2:], ["1.00 (1.00--1.00)", "t/o", "$\\ge$ 501.00$\\times$", "0", "t/o", "t/o \\\\"])
 
-    def test_rq2_reads_no_knowledge_t_o_only_when_it_timed_out_where_the_knowledge_side_is_partial(self):
+    def test_rq2_reads_as_formula_t_o_only_when_it_timed_out_where_the_knowledge_side_is_partial(self):
         def row(as_formula_true):
             s = hpc_sweep(timings=[timing("zeta", 2, True, K, 1e6, 1e6),
                                    timing("zeta", 2, False, K, 0, None, stage="TIMEOUT"),
@@ -85,7 +92,7 @@ class Rq2(unittest.TestCase):
         self.assertEqual(row(timing("zeta", 2, True, AS_FORMULA, 0, None, stage="TIMEOUT")), ["t/o", "t/o", "n/a"])
         self.assertEqual(row(timing("zeta", 2, True, AS_FORMULA, 2e6, 2e6)), ["t/o", "n/a", "n/a"])
 
-    def test_rq2_reads_mem_or_fail_for_a_failed_no_knowledge_cell_and_excludes_it_from_the_speedup(self):
+    def test_rq2_reads_mem_or_fail_for_a_failed_as_formula_cell_and_excludes_it_from_the_speedup(self):
         def row(stage):
             s = hpc_sweep(timings=[timing("zeta", 2, True, K, 1e6, 1e6), timing("zeta", 2, False, K, 1e6, 1e6),
                                    timing("zeta", 2, True, AS_FORMULA, 4e6, 4e6),
@@ -129,7 +136,7 @@ class Rq2(unittest.TestCase):
 
 
 class Rq1(unittest.TestCase):
-    def test_rq1_row_lists_every_variant_as_knowledge_over_no_knowledge_at_the_largest_n(self):
+    def test_rq1_row_lists_every_variant_as_knowledge_over_as_formula_at_the_largest_n(self):
         s = hpc_sweep(timings=[
             timing("zeta", 2, True, "nfa-product", 3e6, 3e6), timing("zeta", 2, True, "nfa-product-as-formula", 6e6, 6e6),
             timing("zeta", 1, True, "nfa-product", 9e6, 9e6)])

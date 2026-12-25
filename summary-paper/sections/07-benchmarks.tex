@@ -7,18 +7,18 @@ We aim to answer the following research questions in our experiments:
 
 \begin{enumerate}
   \item[RQ1] Verify equivalence of methods in terms of realizability and correctness of the synthesized controller.
-  \item[RQ2] Quantify the impact of external knowledge on solve time, compared to the same problem without knowledge and to a baseline tool.
+  \item[RQ2] Quantify the impact of external knowledge on solve time, compared to the same problem with the knowledge as a formula and to a baseline tool.
 \end{enumerate}
 
 \subsection{Metrics and Baselines}
 \guide{Structural (state counts, deterministic, committed) vs.\ timing (wall clock, median of
-repeats). Prune ratio; nk-product ratio; speedup. Why state counts are the decisive number.}
+repeats). Prune ratio; as-formula product ratio; speedup. Why state counts are the decisive number.}
 
 We measure the number of reachable product states and the wall-clock time of synthesis.
 We compare against three baselines:
 \begin{itemize}
   \item \tool{ltlfsynt} on the folded formula $\psiin \rightarrow \varphi$ (\cref{sec:problem}), in Mealy mode. It needs a $\psiin$, so it only runs on families that provide one.
-  \item The \emph{no-knowledge product}: our method on the same folded formula, with trivial transducers. It poses the same problem as the original, with the knowledge as a formula instead of a transducer.
+  \item The \emph{knowledge-as-formula product}: our method on the same folded formula, with trivial transducers. It poses the same problem as the original, with the knowledge as a formula instead of a transducer.
   \item The \emph{unpruned product}: our method on $\varphi$ alone, with the known variables made free and trivial transducers. It solves a different, harder game, so we only use its size. The \emph{prune ratio} is the number of reachable product states with the knowledge over the number in the unpruned product; below 1, the knowledge prunes.
 \end{itemize}
 The \emph{speedup} against a baseline is the baseline's time over ours.
