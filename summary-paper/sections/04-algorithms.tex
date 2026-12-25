@@ -123,10 +123,10 @@ Method~3.1 builds the same product DFA on the fly, starting from the initial sta
 Instead of building $A$ up front, we use \emph{formula progression}, the translation of \cref{sec:translators}: the states of the goal automaton are formulas, starting from $\varphi$.
 Progressing a formula $\psi$ through a letter $v$ gives a pair $(\psi', b)$, where $\psi'$ is the formula the rest of the trace must satisfy, and $b$ records whether the trace may end after $v$.
 We never progress one letter at a time: for each formula $\psi$ one MTBDD \emph{row} covers every letter, and $\algname{FP}(\psi, v)$ is that row restricted to $v$.
-Each leaf of a row is one of three things: false, when $\psi$ is irrevocably violated; true, when $\psi$ is irrevocably satisfied; or a terminal $(\psi', b)$.
+Each leaf of a row is one of three things: false, which means that $\psi$ is irrevocably violated; true, which means that it is irrevocably satisfied; or a terminal $(\psi', b)$.
 
-We write $[\psi]$ for the representative of $\psi$ that Spot picks, so that progressed formulas that are propositionally equivalent collapse to the same state.
-Spot first applies light rewrites such as $G\alpha \wedge \alpha \equiv G\alpha$, then encodes the formula as a BDD over its maximal temporal subformulas and returns the first formula seen with that encoding.
+We write $[\psi]$ for the representative of $\psi$ that Spot picks, so that progressed formulas that are propositionally equivalent usually collapse to the same state.
+Spot first applies light rewrites such as $\G\alpha \wedge \alpha \equiv \G\alpha$, then encodes the formula as a BDD over its maximal temporal subformulas and returns the first formula seen with that encoding.
 This is propositional equivalence, not semantic equivalence: two formulas that are equivalent only by temporal reasoning may remain distinct states.
 On top of it, states whose rows are identical are fused.
 A product state is then a triple $([\psi], s, t)$, and its successors on the consistent letters are $([\psi'], \delta_{\Tin}(s, v), \delta_{\Tout}(t, v))$.
@@ -134,6 +134,7 @@ Acceptance is placed on the transition rather than on the target state, since th
 
 The leaves that are not terminals become two sinks.
 A true leaf goes to the accepting sink, and its branch is pruned: the sink is not expanded, so everything after an irrevocable satisfaction is never explored.
+The product may therefore accept inconsistent continuations of a trace that already satisfies $\varphi$; this does not change the winner, since the system can stop at the satisfaction.
 A false leaf goes to the rejecting sink.
 Acceptance stays on transitions, so the sinks are ordinary target states.
 
@@ -174,14 +175,14 @@ In practice the method builds only the states reachable under the external knowl
 \end{algorithm}
 
 \Cref{alg:otf} loops over letters for clarity; the implementation never enumerates one.
-It restricts the row of $\psi$ to the region of letters consistent with $\Tin$ at $s$ and $\Tout$ at $t$, and splits that region by the guards of $\delta_{\Tin}$ and $\delta_{\Tout}$, so each guard yields one edge whose target is read off the row.
+It restricts the row of $\psi$ to the region of letters consistent with $\Tin$ at $s$ and $\Tout$ at $t$, and splits that region by the guards of $\delta_{\Tin}$ and $\delta_{\Tout}$; within each combination of guards the transducer successors are fixed, and each leaf of the restricted row gives one target.
 The loop condition on line~\ref{alg:otf:loop} is that of the on-the-fly variant; the other variant solves after the loop.
 
 \begin{example}[\cref{ex:running}, continued]\label{ex:running-otf}
-Method~3.1 starts from $([\varphi], s_0)$ with $\varphi = X[!]\,\top \wedge (o \leftrightarrow X\,k)$; we again drop $\Tout$.
-The row of $\varphi$ does not depend on $r$ or $k$, since both are only read at step~$1$.
+Method~3.1 starts from $([\varphi], s_0)$ with $\varphi = \Xs\,\top \wedge (o \leftrightarrow \X\,k)$; we again drop $\Tout$.
+The row of $\varphi$ does not depend on $r$, which $\varphi$ does not mention, or on $k$, which is only read at step~$1$.
 If $o$ holds, every letter leads to the terminal $(k, 0)$; if $o$ does not hold, to $(\neg k, 0)$.
-The bit $b$ is $0$ in both cases: the trace may not end at step~$0$, because $X[!]\,\top$ is false at the last position.
+The bit $b$ is $0$ in both cases: the trace may not end at step~$0$, because $\Xs\,\top$ is false at the last position.
 
 At $s_0$, $\lambda$ sets $k$ to false, so the consistent letters are those without $k$.
 With $r$, the product moves to $(k, s_1)$ for $o$, and with $\neg r$ to $(\neg k, s_0)$ for $\neg o$.
