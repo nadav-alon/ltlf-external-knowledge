@@ -102,9 +102,9 @@ Generated corpus & random & random & cross-checks (RQ1) \\
 \subsection{Experimental Setup}
 \guide{Machine, build type, Spot version, commit, repeats, timeout, budget.}
 
-All timings come from one sweep on a computing cluster (HPC), on nodes \texttt{cn01} and \texttt{cn16}, both Intel Xeon Gold 6130 at 2.10\,GHz.
-Each case runs the Release build at commit \texttt{4e3beec} with Spot 2.15.1 in its own process, with a 20\,s timeout, for $n$ up to 6; the reported time is the median of five repeats.
-The committed run is \texttt{docs/runs/2026-11-14-summary-paper-sweep.json}.
+All timings come from one sweep on a computing cluster (HPC), on nodes \texttt{cn01}, \texttt{cn23}, \texttt{cn29} and \texttt{cn30}, both Intel Xeon Gold 6130 at 2.10\,GHz.
+Each case runs the Release build at commit \texttt{6c774e2} with Spot 2.15.1 in its own process, with a 20\,s timeout, for $n$ up to 12; the reported time is the median of three interleaved repeats.
+The committed run is \texttt{docs/runs/2026-12-19-race.json}.
 The timing sweep covers every parametric family except \texttt{parity-t3}, which has no \tool{ltlfsynt} baseline to time against, plus the three \texttt{slippery-*} variants and \texttt{hidden-counter}.
 The RQ1 correctness checks ran on the developer's desktop, not on the HPC, and are machine-independent.
 The SYNTCOMP verdict cross-checks come from the 2026-08-18 SYNTCOMP-fin sweep (\texttt{docs/runs/2026-08-18-syntcomp-fin-sweep.json}), run on the desktop with tools built at commit \texttt{40c5d72} and Spot 2.15.1.
