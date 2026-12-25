@@ -3124,11 +3124,11 @@ TEST(GeneratedCorpus, MetamorphicRoundTrip) {
 }
 
 // BoundedTraceCheckGeneratedCorpus: the bounded trace check as an oracle on
-// the generated corpus.  Every controller DfaProduct, MtdfaProduct and
-// OtfMtdfaProduct synthesize is run through verify_controller and
-// bounded_trace_check (budget 10^6); when verify_controller says UNSAFE its
-// witness goes to replay_witness.  A disagreement fails the test; an
-// inconclusive outcome does not, it is counted.
+// the generated corpus.  Every controller DfaProduct, MtdfaProduct,
+// OtfMtdfaProduct and (when mona is found) NfaProduct synthesize is run through
+// verify_controller and bounded_trace_check (budget 10^6); when
+// verify_controller says UNSAFE its witness goes to replay_witness.  A
+// disagreement fails the test; an inconclusive outcome does not, it is counted.
 struct BoundedCorpusCounts {
   int controllers = 0;
   int bounded_pass = 0, bounded_fail = 0, bounded_inconclusive = 0;
@@ -3172,6 +3172,9 @@ std::string DescribeWitness(const ltlf_ek::Witness& w, const spot::bdd_dict_ptr&
 
 TEST(BoundedTraceCheckGeneratedCorpus, AgreesWithVerifyControllerOnEveryController) {
   constexpr std::size_t kBudget = 1000000;
+  // replay_witness re-evaluates phi on every prefix, so its cost is quadratic
+  // in the budget; kBudget would take hours on a witness with a cycle.
+  constexpr std::size_t kReplayBudget = 1000;
   const CorpusConfig base = corpus_config_from_env();
   BoundedCorpusCounts counts;
   run_corpus(
@@ -3186,10 +3189,17 @@ TEST(BoundedTraceCheckGeneratedCorpus, AgreesWithVerifyControllerOnEveryControll
         DfaProduct dfa_method;
         MtdfaProduct mtdfa_method;
         OtfMtdfaProduct otf_method;
+#ifdef MONA_FOUND
+        NfaProduct nfa_method;
+#endif
         const std::pair<const char*, ltlf_ek::Synthesis*> methods[] = {
             {"DfaProduct", &dfa_method},
             {"MtdfaProduct", &mtdfa_method},
-            {"OtfMtdfaProduct", &otf_method}};
+            {"OtfMtdfaProduct", &otf_method},
+#ifdef MONA_FOUND
+            {"NfaProduct", &nfa_method},
+#endif
+        };
         for (const auto& [name, method] : methods) {
           const std::optional<Controller> ctrl =
               method->synthesize(c.phi, c.partition, c.t_in, c.t_out);
@@ -3224,7 +3234,7 @@ TEST(BoundedTraceCheckGeneratedCorpus, AgreesWithVerifyControllerOnEveryControll
           if (!v.ok) {
             const ltlf_ek::ReplayOutcome r = ltlf_ek::replay_witness(
                 c.phi, c.partition, c.t_in, c.t_out, *ctrl, *v.counterexample,
-                kBudget);
+                kReplayBudget);
             const std::string wit =
                 DescribeWitness(*v.counterexample, c.t_in.dict());
             switch (r) {
