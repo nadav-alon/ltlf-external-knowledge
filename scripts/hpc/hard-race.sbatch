@@ -9,7 +9,7 @@
 # 120 s per cell, 8 GiB per process (its own ulimit -v). Each task times all arms of its instance itself, so a speedup never
 # crosses nodes. Placement, CPUs and memory are sweep.sbatch's: unpinned on gold6130, two
 # CPUs (one physical core), --mem=16G above the 8 GiB per-process cap. hard_race.py exits
-# 1 on a verdict mismatch or a fixed failure; the task still succeeds when its part is
+# 1 on a verdict mismatch or a projected failure; the task still succeeds when its part is
 # written, and the merge recomputes both over all parts.
 #
 # Environment:

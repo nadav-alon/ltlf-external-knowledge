@@ -94,7 +94,7 @@ last position, more than one `(phi, T_in)` pair where knowledge flips the verdic
 with several known inputs or an empty free-output set. A fixed-seed generated corpus, printing the
 offending case on failure, is preferred to hand-picked cases: the oracle is its label.
 
-A partial transducer's non-enabled letters are skipped. A test asserts nothing that contradicts
+A partial T_C or internal automaton's non-enabled letters are skipped; a partial T_in or T_out is rejected at solve entry (*Totality check*). A test asserts nothing that contradicts
 `main.tex`; an expected value the paper leaves open is the **stop rule**'s.
 
 ## Before committing

@@ -176,7 +176,7 @@ if(LTLF_EK_BUILD_TESTS)
     tests/mtnfa_product_test.cpp
     tests/otf_mtdfa_product_test.cpp
     tests/acceptance_test.cpp
-    tests/acceptance_partiality_matrix_test.cpp
+    tests/totality_check_test.cpp
     tests/verify_controller_test.cpp
     tests/produced_trace_equivalence_test.cpp
     tests/produced_trace_equivalence_oracles_test.cpp
