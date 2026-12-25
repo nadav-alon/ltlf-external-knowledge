@@ -33,7 +33,7 @@ The transducer can come from the formula itself, as with output dependencies, or
 
 Knowledge buys two things.
 First, \textbf{realizability}: some instances are unrealizable when the knowledge is ignored and realizable once it is used.
-In the running example (\cref{ex:running}), $\varphi = X[!]\,\top \wedge (o \leftrightarrow X\,k)$ asks the controller to announce the value that $k$ will take at the next step.
+In the running example (\cref{ex:running}), $\varphi = \Xs\,\top \wedge (o \leftrightarrow \X\,k)$ asks the controller to announce the value that $k$ will take at the next step.
 If $k$ is a free input, the environment sets it against the announcement; if $k$ is known to echo $r$ one step late, the controller announces $r$ and wins.
 Second, \textbf{a smaller product}: the knowledge rules out the traces it does not allow, so the product contains only the states reachable under consistent traces, which can be far fewer than the states of the goal automaton (\texttt{cons-prunes}, \cref{sec:benchmarks}).
 
