@@ -783,6 +783,16 @@ constexpr char kPsiOutDelayCorrected[] =
 constexpr char kPsiOutDelayOverStrong[] =
     "(!x) & G(a -> X[!] x) & G(!a -> X[!] !x)";
 
+// Product back-ends every known-knowledge row drives: the hand-written
+// known-output and mixed tables and the co-generated differential. nfa and
+// mtnfa need mona, so they are listed only under MONA_FOUND.
+const std::vector<std::string> kKnownKnowledgeMethods = {
+    "--dfa-product", "--mtdfa-product", "--otf-mtdfa-product",
+#ifdef MONA_FOUND
+    "--nfa-product", "--mtnfa-product",
+#endif
+};
+
 struct KnownOutputRow {
   std::string name;  // gtest-safe identifier suffix
   const char* tout_file;
@@ -870,15 +880,19 @@ TEST_P(KnownOutputOracleTest, MatchesLtlfsyntUnderGuaranteeReduction) {
   const ScopedTempFile part_file(kPartFileAOX);
   const ScopedTempFile transducer_file(row.tout_file);
 
-  const CliResult ek =
-      RunEkSynth({"--dfa-product", "--formula=" + row.phi, "--part-file",
-                  part_file.path(), "--known-output-transducer",
-                  transducer_file.path(), "--realizable"});
-  const Verdict ek_verdict = ParseEkSynthVerdict(ek);
-  EXPECT_EQ(IsRealizable(ek_verdict), row.realizable)
-      << "ltlf-ek-synth verdict for phi=" << row.phi
-      << " does not match the PRD corpus "
-         "(docs/prd/ltlfsynt-oracle-known-output.md)";
+  std::vector<std::pair<std::string, Verdict>> ek_verdicts;
+  for (const std::string& method : kKnownKnowledgeMethods) {
+    const CliResult ek =
+        RunEkSynth({method, "--formula=" + row.phi, "--part-file",
+                    part_file.path(), "--known-output-transducer",
+                    transducer_file.path(), "--realizable"});
+    const Verdict ek_verdict = ParseEkSynthVerdict(ek);
+    EXPECT_EQ(IsRealizable(ek_verdict), row.realizable)
+        << method << ": ltlf-ek-synth verdict for phi=" << row.phi
+        << " does not match the PRD corpus "
+           "(docs/prd/ltlfsynt-oracle-known-output.md)";
+    ek_verdicts.emplace_back(method, ek_verdict);
+  }
 
   const std::string reduced = "(" + row.phi + ") & (" + row.psi_out + ")";
   const CliResult synt =
@@ -888,8 +902,9 @@ TEST_P(KnownOutputOracleTest, MatchesLtlfsyntUnderGuaranteeReduction) {
 
   // The oracle itself: ltlf-ek-synth (known-output problem) and ltlfsynt
   // (phi & psi_out reduction) must agree on realizability.
-  EXPECT_EQ(IsRealizable(ek_verdict), IsRealizable(synt_verdict))
-      << "phi=" << row.phi << ", psi_out=" << row.psi_out;
+  for (const auto& [method, ek_verdict] : ek_verdicts)
+    EXPECT_EQ(IsRealizable(ek_verdict), IsRealizable(synt_verdict))
+        << method << ": phi=" << row.phi << ", psi_out=" << row.psi_out;
 
   if (row.verdict_flip) {
     // Verdict-flip guard (see PRD "Behaviour" #3): drop psi_out, keep x on
@@ -1158,15 +1173,19 @@ TEST_P(MixedOracleTest, MatchesLtlfsyntUnderComposedReduction) {
   const ScopedTempFile tin_file(kTinCopy);
   const ScopedTempFile tout_file(row.tout_file);
 
-  const CliResult ek = RunEkSynth(
-      {"--dfa-product", "--formula=" + row.phi, "--part-file",
-       part_file.path(), "--known-input-transducer", tin_file.path(),
-       "--known-output-transducer", tout_file.path(), "--realizable"});
-  const Verdict ek_verdict = ParseEkSynthVerdict(ek);
-  EXPECT_EQ(IsRealizable(ek_verdict), row.realizable)
-      << "ltlf-ek-synth verdict for phi=" << row.phi
-      << " does not match the PRD corpus "
-         "(docs/prd/ltlfsynt-oracle-known-output.md)";
+  std::vector<std::pair<std::string, Verdict>> ek_verdicts;
+  for (const std::string& method : kKnownKnowledgeMethods) {
+    const CliResult ek = RunEkSynth(
+        {method, "--formula=" + row.phi, "--part-file", part_file.path(),
+         "--known-input-transducer", tin_file.path(),
+         "--known-output-transducer", tout_file.path(), "--realizable"});
+    const Verdict ek_verdict = ParseEkSynthVerdict(ek);
+    EXPECT_EQ(IsRealizable(ek_verdict), row.realizable)
+        << method << ": ltlf-ek-synth verdict for phi=" << row.phi
+        << " does not match the PRD corpus "
+           "(docs/prd/ltlfsynt-oracle-known-output.md)";
+    ek_verdicts.emplace_back(method, ek_verdict);
+  }
 
   const std::string reduced = "(" + std::string(kMixedPsiIn) + ") -> ((" +
                                row.phi + ") & (" + row.psi_out + "))";
@@ -1177,8 +1196,9 @@ TEST_P(MixedOracleTest, MatchesLtlfsyntUnderComposedReduction) {
 
   // The oracle itself: ltlf-ek-synth (mixed known-input/known-output
   // problem) and ltlfsynt (the composed reduction) must agree.
-  EXPECT_EQ(IsRealizable(ek_verdict), IsRealizable(synt_verdict))
-      << "phi=" << row.phi << ", psi_out=" << row.psi_out;
+  for (const auto& [method, ek_verdict] : ek_verdicts)
+    EXPECT_EQ(IsRealizable(ek_verdict), IsRealizable(synt_verdict))
+        << method << ": phi=" << row.phi << ", psi_out=" << row.psi_out;
 
   if (row.verdict_flip) {
     // Verdict-flip guard: bare phi alone (drop BOTH psi_in and psi_out)
@@ -3672,15 +3692,6 @@ TEST(CoGeneratedCorpus, SameSeedYieldsSamePairs) {
     EXPECT_EQ(a[i].pair.psi_in, b[i].pair.psi_in);
   }
 }
-
-// Product back-ends the known-knowledge differential drives, as in
-// GeneratedCorpusDifferential (nfa only where mona is available).
-const std::vector<std::string> kKnownKnowledgeMethods = {
-    "--dfa-product", "--mtdfa-product", "--otf-mtdfa-product",
-#ifdef MONA_FOUND
-    "--nfa-product",
-#endif
-};
 
 // Bars from #29's split decision for the default 256-case corpus, which
 // reaches 12-14 verdict-flip cases with none skipped: a generator change
