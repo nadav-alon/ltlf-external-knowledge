@@ -114,7 +114,7 @@ def _largest_n(sweep, group):
 
 
 def rq2(sweep):
-    """Per family (slippery by arm) at its own largest N: knowledge vs no knowledge, and ltlfsynt.
+    """Per family (slippery by arm) at its own largest N: as transducer vs as formula, and ltlfsynt.
 
     Each side is the median stage sum with its min--max over the repetitions. ltlfsynt's full time
     carries its range; its `--verbose` stage sum is recorded as a median only, so it carries none.
@@ -156,16 +156,16 @@ def rq2(sweep):
                 internal += f" ({_fmt_ms(spread[0])}--{_fmt_ms(spread[1])})"
         k_pool, af_pool = _pool(sums[(g, n, SIMP)]), _pool(sums[(g, n, SIMP_AS_FORMULA)])
         knowledge = _fmt_range(k_pool)
-        no_knowledge = _fmt_range(af_pool)
+        as_formula = _fmt_range(af_pool)
         if p["ek_finished"] < p["cells"]:
             knowledge = p["ek_marker"] or "n/a"
             speedup = "n/a"
             # formula_ms covers only cells where knowledge finished, so it is never printed here.
-            no_knowledge = p["formula_marker"] or "n/a"
+            as_formula = p["formula_marker"] or "n/a"
         elif p["formula_marker"]:
             # Failed cells give no speedup and no bound: the speed-up is over the cells both sides
             # finished, plus the timed-out ones as a lower bound when there are any.
-            no_knowledge = p["formula_marker"]
+            as_formula = p["formula_marker"]
             speedup = _fmt_speedup(p["bound"], bound=True) if p["bound"] is not None \
                 else _fmt_speedup(p["speedup"])
             if p["unfinished"] == p["cells"]:
@@ -174,8 +174,8 @@ def rq2(sweep):
         else:
             # Every cell finished on both sides: the ratio of the two medians the cells print.
             speedup = _fmt_speedup(af_pool[1] / k_pool[1]) if af_pool else _fmt_speedup(p["speedup"])
-        rows.append([g, f"{n}", knowledge, no_knowledge, speedup, str(p["failed"]), full, internal])
-    head = ["family", "$N$", "knowledge (ms)", "no knowledge (ms)", "knowledge speed-up",
+        rows.append([g, f"{n}", knowledge, as_formula, speedup, str(p["failed"]), full, internal])
+    head = ["family", "$N$", "as transducer (ms)", "as formula (ms)", "transducer speed-up",
             "excluded", "\\tool{ltlfsynt} (ms)", "\\tool{ltlfsynt} stages (ms; min--max)"]
     return _tabular(head, rows)
 
