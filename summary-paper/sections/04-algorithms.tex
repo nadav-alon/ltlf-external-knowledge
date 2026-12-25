@@ -100,7 +100,8 @@ There is no determinization step, so we split $P$ into an arena and solve it exa
 
 \subsubsection{Complexity}
 \guide{Theorem, proof sketch.}
-The DFA $A$ has $2^{2^{O(|\varphi|)}}$ states in the worst case, so $P$ and the arena have at most $|A| \cdot |\Sin| \cdot |\Sout|$ states, and solving is linear in that.
+The DFA $A$ has $2^{2^{O(|\varphi|)}}$ states in the worst case~\cite{DeGiacomoVardi2013}, and there are $\LTLf$ formulas whose smallest DFA has $2^{2^{\Omega(\sqrt{|\varphi|})}}$ states~\cite{KupfermanVardi2001}; this lower bound is not tight against the upper one.
+Hence $P$ and the arena have at most $|A| \cdot |\Sin| \cdot |\Sout|$ states, and solving is linear in that.
 The worst case is the same as for Method~1.
 Still, Method~1 determinizes after the product, so the transducers prune the NFA before the subset construction, while Method~2 pays for the full DFA of $\varphi$ before any pruning.
 
