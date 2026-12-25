@@ -13,10 +13,10 @@ namespace ltlf_ek {
 // window letters; window_psi_in is the safety formula in the guarded
 // weak-X shape: pure safety, each clause "the window seen so far
 // -> weak X^i of the value f gives k", with the window cut short at the start
-// (ifree_{<0} = false) and no strong X, so a total strategy imposes safety
-// only (the delay member at d = 1 is (!k) & G(a -> X k) & G(!a -> X !k)).  The two denote the same language by
-// construction, so an external psi_in is declared as data, never inferred
-// from the transducer (comparability tier t1).
+// (s_{<0} = false) and no strong X, so a total strategy imposes safety
+// only (the delay member at d = 1 is (!k) & G(a -> X k) & G(!a -> X !k)).
+// The two denote the same language by construction, so an external psi_in is
+// declared as data, never inferred from the transducer (comparability tier t1).
 //
 // Window signals are a0, a1, ... for T_in (the one known input is k); the
 // T_out side (window_tout_file / window_psi_out) is the same shape over
