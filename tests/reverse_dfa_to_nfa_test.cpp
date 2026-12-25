@@ -201,7 +201,7 @@ TEST_F(ReverseDfaToNfaLastLetter, LanguageIsReverseOfDsLanguage) {
 TEST_F(ReverseDfaToNfaLastLetter, RejectsEmptyWord) {
   // Consequence of the language-reversal property above (0 not accepting in
   // D), stated as its own small assertion since the empty-word/non-empty-
-  // trace boundary is a load-bearing PRD edge case.
+  // trace boundary is an essential PRD edge case.
   EXPECT_FALSE(NfaAccepts(n_, {}));
 }
 
@@ -277,7 +277,7 @@ TEST_F(ReverseDfaToNfaAcceptingDeadEnd, AcceptsExactlyTheOneLetterAWord) {
 }
 
 TEST_F(ReverseDfaToNfaAcceptingDeadEnd, DeadEndAcceptingStateSurvivesPurge) {
-  // The load-bearing fact itself: exactly one accepting state (s_{D,0})
+  // The essential fact itself: exactly one accepting state (s_{D,0})
   // survives purge_unreachable_states/purge_dead_states, and it is NOT
   // dropped just because it has no real successor (only the defensive
   // bddfalse self-loop) -- confirming the header doc-comment's account of

@@ -96,7 +96,7 @@ void print_partition_file(std::ostream& out, const VariablePartition& p) {
 std::unique_ptr<Synthesis> make_synthesis_method(
     const std::string& method_flag, bool minimize_mtdfa, bool otf_solve,
     bool simplify_formula,
-    bool fix_dependent_outputs) {
+    bool project_dependent_outputs) {
   if (method_flag == "dfa-product") return std::make_unique<DfaProduct>();
   if (method_flag == "mtdfa-product")
     return std::make_unique<MtdfaProduct>(minimize_mtdfa);
@@ -104,7 +104,7 @@ std::unique_ptr<Synthesis> make_synthesis_method(
   if (method_flag == "mtnfa-product") return std::make_unique<MtnfaProduct>();
   if (method_flag == "otf-mtdfa-product")
     return std::make_unique<OtfMtdfaProduct>(otf_solve, simplify_formula,
-                                              fix_dependent_outputs);
+                                              project_dependent_outputs);
 
   static const std::set<std::string> kRecognisedNotWired = {
       "otf-dfa-product", "otf-agg-product", "otf-dyn-agg-product"};

@@ -38,7 +38,7 @@ namespace {
 // (src/mtnfa_product.cpp) uses, with the goal half of the key widened from a
 // state subset R to a row BDD.
 //
-// Keying on the bdd OBJECT (not a bare int id) is load-bearing twice over:
+// Keying on the bdd OBJECT (not a bare int id) is essential twice over:
 // it is the fuse of I7.3 (Spot's fuse_same_bdds, applied componentwise
 // here), and holding the handle is what stops BuDDy recycling the id ---
 // the docs/prd/mtnfa.md F4 hazard, and the same reason Spot's own
@@ -123,14 +123,14 @@ bdd Relabel(const bdd& node, ForwardProgression& fp,
   return result;
 }
 
-// --fix-dependent-outputs: leave the known outputs `dep` out of the game.
-// A row masked to `cons` (every Tout emits_region) fixes X_dep as lambda_Tout
-// of the state, so at any assignment of the other variables at most one
+// --project-dependent-outputs: leave the known outputs `dep` out of the game.
+// A row masked to `cons` (every Tout emits_region) determines X_dep as
+// lambda_Tout of the state, so at any assignment of the other variables at most one
 // X_dep valuation leads anywhere non-false.  Substituting X_dep := lambda is
 // then the existential quantification of `dep` over the MTBDD, merging two
 // cofactors by taking the one that is not bddfalse.  Two different non-false
-// leaves meeting means lambda does not fix X_dep (a non-functional Tout), and
-// the substitution is undefined: it throws rather than pick one.
+// leaves meeting means lambda does not determine X_dep (a non-functional
+// Tout), and the substitution is undefined: it throws rather than pick one.
 // Experimental, a negative result (no >=2x speedup over both NK and ltlfsynt
 // on the hard families).  TODO[#302]: a lemma that substituting
 // X_dep := lambda_Tout preserves realizability (def:outdep,
@@ -172,8 +172,8 @@ class DependentOutputs {
     bdd result;
     if (is_leaf(a) && is_leaf(b))
       throw std::runtime_error(
-          "--fix-dependent-outputs: a known output is not fixed by Tout's "
-          "lambda (two letters of one input agree with it)");
+          "--project-dependent-outputs: a known output is not determined by "
+          "Tout's lambda (two letters of one input agree with it)");
     const int la = is_leaf(a) ? bdd_varnum() : bdd_var2level(bdd_var(a));
     const int lb = is_leaf(b) ? bdd_varnum() : bdd_var2level(bdd_var(b));
     const int top = std::min(la, lb);
@@ -327,7 +327,7 @@ static ProductBuild BuildProduct(const spot::formula& phi,
                                  const VariablePartition& vars,
                                  const spot::bdd_dict_ptr& dict,
                                  bool solve_online,
-                                 bool fix_dependent_outputs) {
+                                 bool project_dependent_outputs) {
   // Reject before any work: Key holds at most kMaxTaus transducer states.
   if (taus.size() > kMaxTaus)
     throw std::invalid_argument("otf_product_to_mtdfa: at most " +
@@ -362,7 +362,7 @@ static ProductBuild BuildProduct(const spot::formula& phi,
   std::optional<OnlineGame> game;
   if (solve_online) game.emplace(vars, dict);
   std::optional<DependentOutputs> dependent;
-  if (fix_dependent_outputs) {
+  if (project_dependent_outputs) {
     std::unordered_set<int> dep;
     for (const std::string& name : vars.output_known)
       dep.insert(dict->varnum(spot::formula::ap(name)));
@@ -431,7 +431,7 @@ static ProductBuild BuildProduct(const spot::formula& phi,
           });
     }
 
-    // --fix-dependent-outputs: X_dep := lambda_Tout(state), so no row
+    // --project-dependent-outputs: X_dep := lambda_Tout(state), so no row
     // mentions a known output and the game never offers it as a choice.
     if (dependent) row_out = dependent->Substitute(row_out);
 
@@ -500,22 +500,22 @@ spot::mtdfa_ptr otf_product_to_mtdfa(const spot::formula& phi,
                                      const std::vector<const Transducer*>& taus,
                                      const VariablePartition& vars,
                                      const spot::bdd_dict_ptr& dict,
-                                     bool fix_dependent_outputs) {
+                                     bool project_dependent_outputs) {
   return BuildProduct(phi, taus, vars, dict, /*solve_online=*/false,
-                      fix_dependent_outputs)
+                      project_dependent_outputs)
       .product;
 }
 
 std::optional<Controller> otf_solve_fused(
     const spot::formula& phi, const std::vector<const Transducer*>& taus,
     const VariablePartition& vars, const spot::bdd_dict_ptr& dict,
-    std::size_t* states_expanded, bool fix_dependent_outputs) {
+    std::size_t* states_expanded, bool project_dependent_outputs) {
   require_turn_order_aps(vars, dict);
   ProductBuild build;
   {
     BenchTimer t(Stage::product_construction);
     build = BuildProduct(phi, taus, vars, dict, /*solve_online=*/true,
-                         fix_dependent_outputs);
+                         project_dependent_outputs);
   }
   if (states_expanded) *states_expanded = build.expanded;
   // Every expanded row has been fed, so every root and node vertex is frozen:
@@ -540,6 +540,7 @@ std::optional<Controller> OtfMtdfaProduct::synthesize(const spot::formula& phi,
                                                        const Transducer& t_out) {
   const std::vector<const Transducer*> taus{&t_in, &t_out};
   validate_product_inputs(phi, vars, taus);  // product.hpp preamble
+  require_total_knowledge(vars, t_in, t_out);
   const spot::bdd_dict_ptr dict = t_in.dict();
   require_turn_order_aps(vars, dict);  // BEFORE any automaton is built
   // The simplification the -simp subjects benefit from counts against them.
@@ -552,7 +553,7 @@ std::optional<Controller> OtfMtdfaProduct::synthesize(const spot::formula& phi,
   if (otf_solve_) {
     std::size_t expanded = 0;
     auto controller = otf_solve_fused(goal, taus, vars, dict, &expanded,
-                                      fix_dependent_outputs_);
+                                      project_dependent_outputs_);
     record_size_metric(kStatesExpandedMetric, expanded);
     return controller;
   }
@@ -561,7 +562,7 @@ std::optional<Controller> OtfMtdfaProduct::synthesize(const spot::formula& phi,
   {
     BenchTimer t(Stage::product_construction);
     product = otf_product_to_mtdfa(goal, taus, vars, dict,
-                                   fix_dependent_outputs_);
+                                   project_dependent_outputs_);
   }
   record_size_metric(kStatesExpandedMetric, product->num_roots());
   record_product_metrics(product, product->num_roots());

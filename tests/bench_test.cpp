@@ -568,7 +568,7 @@ TEST(BenchScopeIntegration, DfaProductEmitsCanonicalStagesOnceEachInOrder) {
 }
 
 // ---------------------------------------------------------------------------
-// Zero-perturbation oracle (PRD "Test oracles", load-bearing): over a set of
+// Zero-perturbation oracle (PRD "Test oracles", essential): over a set of
 // generated-corpus cases, the synthesized controller / realizability verdict
 // is byte-identical with vs without an active BenchScope. Ties into the
 // project's existing generated-corpus differential (docs/prd/generated-
@@ -816,7 +816,7 @@ TEST(BenchScopeZeroPerturbation, ActiveScopeNeverChangesGeneratedCorpusVerdictOr
                  static_cast<int>(realizable_cases));
 }
 
-// A handful of curated, load-bearing fixtures on top of the generated corpus
+// A handful of curated fixtures on top of the generated corpus
 // (skill guidance "push oracles past trivial inputs"): a Mealy-sensitive
 // formula the Moore monolithic baseline cannot cover, and the knowledge-flip
 // formula from tests/dfa_product_test.cpp's KnowledgeTurnsUnrealizableInto
@@ -827,7 +827,7 @@ struct ZpCuratedFixture {
   bool known_i;  // true => t_in = TinAlwaysI (requires "i" in vars.input_known).
 };
 
-TEST(BenchScopeZeroPerturbation, CuratedLoadBearingFixturesAgreeWithAndWithoutScope) {
+TEST(BenchScopeZeroPerturbation, CuratedFixturesAgreeWithAndWithoutScope) {
   const std::vector<ZpCuratedFixture> fixtures = {
       {"G(i -> o)", VariablePartition::split({"i"}, {"o"}, {}), false},
       {"o <-> i", VariablePartition::split({"i"}, {"o"}, {}), false},

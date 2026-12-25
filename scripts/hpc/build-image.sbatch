@@ -9,6 +9,9 @@
 # ~/ltlf-ek-build.log, written by build-image.sh. $HOME must be shared between the login node
 # and the compute nodes: ek-hpc.sh scp's the scripts to the former and this job runs them from the latter.
 #SBATCH --job-name=ek-image
+# One build at a time: a re-run after a dropped ssh session queues behind the first job
+# (same name, same user) instead of building the same image beside it.
+#SBATCH --dependency=singleton
 #SBATCH --partition=work
 #SBATCH --account=rg-fried
 #SBATCH --nodes=1

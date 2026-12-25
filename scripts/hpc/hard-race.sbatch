@@ -9,7 +9,7 @@
 # 120 s per cell, 8 GiB per process (its own ulimit -v). Each task times all arms of its instance itself, so a speedup never
 # crosses nodes. Placement, CPUs and memory are sweep.sbatch's: unpinned on gold6130, two
 # CPUs (one physical core), --mem=16G above the 8 GiB per-process cap. hard_race.py exits
-# 1 on a verdict mismatch or a fixed failure; the task still succeeds when its part is
+# 1 on a verdict mismatch or a projected failure; the task still succeeds when its part is
 # written, and the merge recomputes both over all parts.
 #
 # Environment:
@@ -65,8 +65,13 @@ if scontrol show node "${SLURMD_NODENAME:?run under sbatch}" | grep -qi 'Gres=.*
   exit 1
 fi
 mkdir -p "$out_dir"
-# The gold6130 tag is a label, not hardware proof: record what actually ran.
+# The gold6130 tag is a label, not hardware proof: record what actually ran, and how busy the
+# node was (other tasks share it), before and after the race.
 hostname
 lscpu
-"${cmd[@]}"
+echo "load before: $(cat /proc/loadavg)"
+rc=0
+"${cmd[@]}" || rc=$?
+echo "load after: $(cat /proc/loadavg)"
+(( rc == 0 )) || exit "$rc"
 echo "part: $out_dir/$part"

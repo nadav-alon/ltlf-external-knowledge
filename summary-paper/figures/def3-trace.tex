@@ -1,0 +1,48 @@
+\begin{figure}[htbp]
+\centering
+% Local to this figure: colours and styles (the group ends with the figure, so lbl does not clash with running-example).
+\definecolor{envc}{RGB}{176,70,30}
+\definecolor{tinc}{RGB}{176,112,10}
+\definecolor{tcc}{RGB}{30,84,170}
+\definecolor{toutc}{RGB}{30,120,84}
+\definecolor{envf}{RGB}{236,190,165}
+\definecolor{tinf}{RGB}{253,240,200}
+\definecolor{tcf}{RGB}{170,195,235}
+\definecolor{toutf}{RGB}{205,235,215}
+\tikzset{
+  wire/.style={-{Stealth[length=2mm]}, thick},
+  st/.style={-{Stealth[length=2mm]}, semithick, dashed},
+  bus/.style={line width=1.5pt, black!38},
+  lbl/.style={font=\small},
+}
+\begin{tikzpicture}[x=1mm,y=1mm]
+  \newcommand{\stepbox}[3]{% name, x, label: four bands in Fig. step's fills, in turn order
+    \foreach \c/\dx in {envf/-8.25, tinf/-2.75, tcf/2.75, toutf/8.25}
+      \node[minimum width=5.5mm, minimum height=11mm, inner sep=0pt, fill=\c] at (#2+\dx,0) {};
+    \node[draw, thick, minimum width=22mm, minimum height=11mm] (#1) at (#2,0) {};
+    \node[above=0.5mm of #1, lbl] {#3};
+  }
+  \stepbox{S0}{0}{step $0$}
+  \stepbox{S1}{38}{step $1$}
+  \node (dots) at (69,0) {$\cdots$};
+  \stepbox{Sn}{100}{step $n$}
+  \draw[st] (-25,0) -- node[lbl, above] {$s_0$} (S0);
+  \draw[st] (S0) -- node[lbl, above] {$s_1$} (S1);
+  \draw[st] (S1) -- node[lbl, above] {$s_2$} (dots);
+  \draw[st] (dots) -- node[lbl, above] {$s_n$} (Sn);
+  \draw[wire, tcc] (Sn.east) -- ++(8mm,0) node[right, lbl, black] {stop};
+  \foreach \s/\i in {S0/0, S1/1, Sn/n} {
+    \node[draw, minimum width=13mm, minimum height=6.5mm, below=8mm of \s, lbl] (L\i) {$\pi[\i]$};
+    \draw[wire] (\s) -- (L\i);
+  }
+  \node at (dots |- L0) {$\cdots$};
+  \node[fit=(L0)(Ln), draw=black!50, thin, inner sep=1.5mm] (tape) {};
+  \node[below=0.5mm of tape, lbl] {trace $\pi = \pi[0..n]$;\quad $T_C$ wins iff $\pi \models \varphi$};
+\end{tikzpicture}
+\caption{The whole trace.
+Each box is one step of \cref{fig:step}; its bands are the four moves, in that figure's colours and order.
+A dashed arrow carries $s_i = (s_{\mathit{Inp},i}, s_{C,i}, s_{\mathit{Out},i})$, the three states entering step $i$.
+Step $i$ appends the letter $\pi[i]$ to the trace.
+The trace ends at the step where $T_C$ stops.}
+\label{fig:trace}
+\end{figure}

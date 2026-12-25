@@ -133,7 +133,7 @@ TEST(LtlfEkSynth, RealizableFormulaPrintsAParsableHoaControllerOnStdout) {
 // --mtnfa-product shipped unreachable (docs/prd/mtnfa-product.md domain-review
 // finding D1); this test is the regression guard.  Kept as one loop so the next
 // wired flag is a one-line addition.
-// The MONA split is deliberate and load-bearing: only the NFA-route methods
+// The MONA split is deliberate and required: only the NFA-route methods
 // need mona (via ltlf_to_nfa), so gating the WHOLE loop on MONA_FOUND would
 // make a mona-less build skip the guard entirely --- including for the three
 // flags that need no mona, which is precisely when an unreachable-flag bug
@@ -184,25 +184,39 @@ TEST(LtlfEkSynth, SimplifyFormulaFlagKeepsTheVerdictsOfOtfMtdfaProduct) {
   EXPECT_EQ(no.stdout_text, "UNREALIZABLE\n");
 }
 
-// --fix-dependent-outputs reaches OtfMtdfaProduct; with no known output it
+// --project-dependent-outputs reaches OtfMtdfaProduct; with no known output it
 // changes nothing, so both verdicts stay.
-TEST(LtlfEkSynth, FixDependentOutputsFlagKeepsTheVerdictsWithoutKnownOutputs) {
+TEST(LtlfEkSynth,
+     ProjectDependentOutputsFlagKeepsTheVerdictsWithoutKnownOutputs) {
   const CliResult yes = RunCli({"--otf-mtdfa-product", "--otf-solve",
-                                "--fix-dependent-outputs",
+                                "--project-dependent-outputs",
                                 "--formula=G(i -> o)", "--inputs", "i",
                                 "--outputs", "o", "--realizable"});
   EXPECT_EQ(yes.exit_code, 0) << yes.stderr_text;
   EXPECT_EQ(yes.stdout_text, "REALIZABLE\n");
-  const CliResult no = RunCli({"--otf-mtdfa-product", "--fix-dependent-outputs",
+  const CliResult no = RunCli({"--otf-mtdfa-product",
+                               "--project-dependent-outputs",
                                "--formula=X[!] i", "--inputs", "i",
                                "--outputs", "o", "--realizable"});
   EXPECT_EQ(no.exit_code, 20) << no.stderr_text;
   EXPECT_EQ(no.stdout_text, "UNREALIZABLE\n");
 }
 
+// The flag's old name is removed with no alias, so it is an unknown flag.
+TEST(LtlfEkSynth, TheRemovedFixDependentOutputsFlagIsAnUnrecognisedFlag) {
+  const CliResult r = RunCli({"--otf-mtdfa-product", "--fix-dependent-outputs",
+                              "--formula=G(i -> o)", "--inputs", "i",
+                              "--outputs", "o", "--realizable"});
+  EXPECT_NE(r.exit_code, 0);
+  EXPECT_NE(r.stderr_text.find("unrecognised flag: --fix-dependent-outputs"),
+            std::string::npos)
+      << r.stderr_text;
+}
+
 // The path the race takes: a known output with a Tout, the flag, and the
 // controller verified against the formula.
-TEST(LtlfEkSynth, FixDependentOutputsWithAKnownOutputTransducerYieldsAVerifiedController) {
+TEST(LtlfEkSynth,
+     ProjectDependentOutputsWithAKnownOutputTransducerYieldsAVerifiedController) {
   const ScopedTempFile part_file(
       "input_free: i\n"
       "input_known:\n"
@@ -222,7 +236,7 @@ TEST(LtlfEkSynth, FixDependentOutputsWithAKnownOutputTransducerYieldsAVerifiedCo
       "%%LAMBDA\n"
       "state 0: o <-> i\n");
   const std::vector<std::string> base{
-      "--otf-mtdfa-product", "--otf-solve", "--fix-dependent-outputs",
+      "--otf-mtdfa-product", "--otf-solve", "--project-dependent-outputs",
       "--formula=G(o <-> i)", "--part-file", part_file.path(),
       "--known-output-transducer", tout_file.path()};
   std::vector<std::string> realizable = base;
@@ -380,6 +394,39 @@ TEST(LtlfEkSynthExitCodes, MalformedTransducerFileIsUsageError) {
                     transducer_file.path()})
                 .exit_code,
             2);
+}
+
+// A partial T_out file parses; the totality check rejects it at solve entry,
+// for a method and for --model-check alike, exit 2 naming the transducer.
+TEST(LtlfEkSynthExitCodes, PartialKnownTransducerFileIsRejectedAtSolveEntry) {
+  const ScopedTempFile part_file(
+      "input_free: i\n"
+      "input_known:\n"
+      "output_free:\n"
+      "output_known: o\n");
+  const ScopedTempFile tout_file(
+      "HOA: v1\n"
+      "States: 1\n"
+      "Start: 0\n"
+      "AP: 2 \"i\" \"o\"\n"
+      "acc-name: all\n"
+      "Acceptance: 0 t\n"
+      "--BODY--\n"
+      "State: 0\n"
+      "  [0] 0\n"
+      "--END--\n"
+      "%%LAMBDA\n"
+      "state 0: o <-> i\n");
+  for (const bool model_check : {false, true}) {
+    std::vector<std::string> args{"--dfa-product", "--formula=G(o <-> i)",
+                                  "--part-file", part_file.path(),
+                                  "--known-output-transducer", tout_file.path()};
+    if (model_check) args.push_back("--model-check");
+    const CliResult r = RunCli(args);
+    EXPECT_EQ(r.exit_code, 2) << r.stderr_text;
+    EXPECT_NE(r.stderr_text.find("T_out is partial"), std::string::npos)
+        << r.stderr_text;
+  }
 }
 
 // --- not-yet-implemented deferrals -> exit 1 --------------------------------

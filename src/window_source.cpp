@@ -1,7 +1,10 @@
 #include "ltlf_ek/window_source.hpp"
 
+#include <algorithm>
 #include <random>
+#include <set>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -37,6 +40,14 @@ std::string cube_text(const std::vector<std::string>& names, unsigned bits) {
   for (std::size_t i = 0; i < names.size(); ++i)
     text += std::string(" & ") + (((bits >> i) & 1u) ? "" : "!") + names[i];
   return "(" + text + ")";
+}
+
+// The names of the window signals of `src`, in bit order.
+std::vector<std::string> source_names(const WindowSource& src) {
+  if (!src.sources.empty()) return src.sources;
+  std::vector<std::string> names;
+  for (int v = 0; v < src.free_inputs; ++v) names.push_back(free_input_name(v));
+  return names;
 }
 
 }  // namespace
@@ -91,20 +102,19 @@ WindowSource draw_window_source(std::mt19937& rng) {
   return src;
 }
 
-// The table T_in of a window source: state = the last d free-input letters
-// (initially all false), edge on the current letter shifts it in, lambda(q)
-// sets k to f(current letter, q).
+// The table of a window source, over its `sources`: state = the last d
+// window letters (initially all false), edge on the current letter shifts it
+// in, lambda(q) sets `target` to f(current letter, q).
 std::string window_tin_file(const WindowSource& src) {
   const int m = src.free_inputs;
   const unsigned letters = 1u << m;
   const unsigned states = 1u << (m * src.depth);
-  std::vector<std::string> in_names;
-  for (int v = 0; v < m; ++v) in_names.push_back(free_input_name(v));
+  const std::vector<std::string> in_names = source_names(src);
 
   std::ostringstream os;
   os << "HOA: v1\nStates: " << states << "\nStart: 0\nAP: " << (m + 1);
   for (const std::string& n : in_names) os << " \"" << n << "\"";
-  os << " \"k\"\nacc-name: all\nAcceptance: 0 t\n--BODY--\n";
+  os << " \"" << src.target << "\"\nacc-name: all\nAcceptance: 0 t\n--BODY--\n";
   for (unsigned q = 0; q < states; ++q) {
     os << "State: " << q << "\n";
     for (unsigned c = 0; c < letters; ++c) {
@@ -122,20 +132,22 @@ std::string window_tin_file(const WindowSource& src) {
     for (unsigned c = 0; c < letters; ++c) {
       const bool k = src.table[c | (q << m)];
       os << (c ? " | " : "") << "(" << cube_text(in_names, c) << " & "
-         << (k ? "k" : "!k") << ")";
+         << (k ? "" : "!") << src.target << ")";
     }
     os << "\n";
   }
   return os.str();
 }
 
-// psi_in of a window source, in the guarded weak-X shape described in window_source.hpp.
-// `h` assigns the free inputs at positions 0..len-1 of a window starting at
-// the current position (bit i*m + v = input v at offset i); f at its last
-// position reads a_{last-j} from offset last-j, and false beyond the start.
+// The safety formula of a window source, in the guarded weak-X shape
+// described in window_source.hpp.
+// `h` assigns the window signals at positions 0..len-1 of a window starting at
+// the current position (bit i*m + v = signal v at offset i); f at its last
+// position reads s_{last-j} from offset last-j, and false beyond the start.
 std::string window_psi_in(const WindowSource& src) {
   const int m = src.free_inputs;
   const int d = src.depth;
+  const std::vector<std::string> names = source_names(src);
   auto clause = [&](int len) {
     const int last = len - 1;
     std::string conj = "1";
@@ -145,13 +157,13 @@ std::string window_psi_in(const WindowSource& src) {
         for (int v = 0; v < m; ++v)
           premise += std::string(" & ") +
                      (((h >> (i * m + v)) & 1u) ? "" : "!") +
-                     weak_next(i, free_input_name(v));
+                     weak_next(i, names[v]);
       unsigned idx = 0;
       for (int j = 0; j <= last; ++j)
         for (int v = 0; v < m; ++v)
           if ((h >> ((last - j) * m + v)) & 1u) idx |= 1u << (j * m + v);
       conj += " & ((" + premise + ") -> " +
-              weak_next(last, src.table[idx] ? "k" : "!k") + ")";
+              weak_next(last, (src.table[idx] ? "" : "!") + src.target) + ")";
     }
     return conj;
   };
@@ -159,6 +171,83 @@ std::string window_psi_in(const WindowSource& src) {
   for (int s = 0; s < d; ++s) psi += " & (" + clause(s + 1) + ")";
   psi += " & G(" + clause(d + 1) + ")";
   return psi;
+}
+
+WindowSource draw_output_window_source(
+    std::mt19937& rng, const std::vector<std::string>& readable) {
+  if (readable.empty())
+    throw std::invalid_argument(
+        "draw_output_window_source: readable must be non-empty");
+  if (std::set<std::string>(readable.begin(), readable.end()).size() !=
+      readable.size())
+    throw std::invalid_argument(
+        "draw_output_window_source: readable names must be distinct");
+  WindowSource src;
+  src.target = "x";
+  auto pick = [&]() {
+    return readable[std::uniform_int_distribution<std::size_t>(
+        0, readable.size() - 1)(rng)];
+  };
+  std::bernoulli_distribution coin(0.5);
+  switch (std::uniform_int_distribution<int>(0, 3)(rng)) {
+    case 0:  // const.
+      src.kind = WindowKind::kConst;
+      src.free_inputs = 1;
+      src.depth = 0;
+      src.sources = {pick()};
+      src.table = {false, false};
+      if (coin(rng)) src.table = {true, true};
+      break;
+    case 1:  // copy: x_t = s_t.
+      src.kind = WindowKind::kCopy;
+      src.free_inputs = 1;
+      src.depth = 0;
+      src.sources = {pick()};
+      src.table = {false, true};
+      break;
+    case 2:  // delay: x_t = s_{t-d}.
+      src = delay_window_source(
+          std::uniform_int_distribution<int>(1, kCoGenDepthMax)(rng));
+      src.target = "x";
+      src.sources = {pick()};
+      break;
+    default: {  // window: a random boolean function of the whole window.
+      src.kind = WindowKind::kWindow;
+      do {
+        src.free_inputs =
+            std::uniform_int_distribution<int>(1, kCoGenFreeInputsMax)(rng);
+        src.depth =
+            std::uniform_int_distribution<int>(0, kCoGenDepthMax)(rng);
+      } while (src.free_inputs * (src.depth + 1) > kCoGenWindowBitsMax);
+      // Distinct sources, as many as the readable list allows.
+      std::vector<std::string> pool = readable;
+      const int m = std::min<int>(src.free_inputs, (int)pool.size());
+      src.free_inputs = m;
+      for (int v = 0; v < m; ++v) {
+        const std::size_t at = std::uniform_int_distribution<std::size_t>(
+            0, pool.size() - 1)(rng);
+        src.sources.push_back(pool[at]);
+        pool.erase(pool.begin() + at);
+      }
+      src.table.assign(1u << (m * (src.depth + 1)), false);
+      for (unsigned idx = 0; idx < src.table.size(); ++idx)
+        src.table[idx] = coin(rng);
+      break;
+    }
+  }
+  return src;
+}
+
+// The table T_out of a window source: the same table as T_in's, over the
+// source signals and the target x; lambda(q) sets x to f(current letter, q),
+// where the current letter may carry an Ofree signal (the controller's
+// same-step choice).
+std::string window_tout_file(const WindowSource& src) {
+  return window_tin_file(src);
+}
+
+std::string window_psi_out(const WindowSource& src) {
+  return window_psi_in(src);
 }
 
 }  // namespace ltlf_ek

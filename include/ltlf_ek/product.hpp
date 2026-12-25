@@ -103,8 +103,9 @@ std::optional<ProductState> agreeing_successor(
 // DfaProduct ORs alphabet.letters()[idx] into a per-dst guard; the verifier
 // reads alphabet.ifree_index(idx) for the Ifree combo --- preserving the
 // verifier's bitmask bucketing with zero extra bdd ops.  Edge order follows
-// `alphabet.letters()`; at most one edge per Ifree combo holds by
-// lambda-determinism (build_product does not enforce it).
+// `alphabet.letters()`.  An Ifree combo may carry several edges: a
+// relational lambda_C leaves outputs open, and build_product keeps every
+// agreeing letter.
 struct ProductNode {
   bool acc;
   std::vector<std::pair<std::size_t, ProductState>> edges;
@@ -126,6 +127,17 @@ std::map<ProductState, ProductNode> build_product(
 void validate_product_inputs(const spot::formula& phi,
                              const VariablePartition& vars,
                              const std::vector<const Transducer*>& taus);
+
+// Totality check (docs/GLOSSARY.md "Totality check"): T_in and T_out must be
+// total --- delta defined on every full letter and lambda defined on every
+// Sigma0 valuation at every state reachable by delta.  A partial knowledge
+// transducer is an input error, not a model, so every method and
+// verify_controller call this once, on entry, before solving.  T_C is not
+// covered: a partial controller stays legal.  Throws std::invalid_argument
+// naming the transducer (T_in / T_out), the state and one uncovered letter
+// (delta) or valuation (lambda).
+void require_total_knowledge(const VariablePartition& vars,
+                             const Transducer& t_in, const Transducer& t_out);
 
 // Neutral per-dst guard map (docs/GLOSSARY.md "Product", symbolic pieces): for
 // each reachable ProductState, its Goal-acceptance flag and, per destination

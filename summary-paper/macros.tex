@@ -14,6 +14,22 @@
 \newcommand{\rev}[1]{#1^{\mathrm{R}}}   % reversal of a word / automaton / language
 \newcommand{\Xdep}{\mathcal{X}}         % dependent output set
 \newcommand{\Ydep}{\mathcal{Y}}         % set \Xdep is dependent on
+% LTLf operators, upright like Spot's spotltl.sty; one place to change them.
+\newcommand{\X}{\mathsf{X}}              % weak next
+\newcommand{\Xs}{\mathsf{X}[!]}          % strong next (Spot syntax X[!])
+\newcommand{\F}{\mathsf{F}}
+\newcommand{\G}{\mathsf{G}}
+\newcommand{\U}{\mathbin{\mathsf{U}}}
+\newcommand{\R}{\mathbin{\mathsf{R}}}
+\newcommand{\W}{\mathbin{\mathsf{W}}}
+\newcommand{\M}{\mathbin{\mathsf{M}}}
+\newcommand{\Y}{\mathsf{Y}}              % weak yesterday: true at position 0
+\newcommand{\Ys}{\mathsf{Y}[!]}          % strong yesterday: false at position 0
+\newcommand{\Once}{\mathsf{O}}
+\newcommand{\Hist}{\mathsf{H}}
+\newcommand{\Since}{\mathbin{\mathsf{S}}}
+\newcommand{\Lang}[1]{\mathcal{L}(#1)}
+\newcommand{\Traces}{(2^{\mathcal{V}})^{+}} % nonempty finite traces
 \newcommand{\LTLf}{\text{LTL}_f}
 \newcommand{\algname}[1]{\textbf{\textsc{#1}}}
 \newcommand{\tool}[1]{\texttt{#1}}

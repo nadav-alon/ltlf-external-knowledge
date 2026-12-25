@@ -253,7 +253,7 @@ Output (`docs/presentation/transcripts/unrealizable-same-formula.txt`):
 stdout empty, stderr `UNREALIZABLE`, exit code 20.
 
 This is the cleanest demonstration that the external knowledge is
-load-bearing: nothing about $\varphi$, $\mathcal{I}$, or $\mathcal{O}$
+essential: nothing about $\varphi$, $\mathcal{I}$, or $\mathcal{O}$
 changed — only which regular strategy the environment's known input is
 committed to.
 
