@@ -83,6 +83,10 @@ BoundedTraceResult bounded_trace_check(const spot::formula& phi,
                                        const Controller& controller,
                                        std::size_t budget);
 
+// How many times replay_witness unrolls a lasso (prefix plus one cycle) at most,
+// whatever its budget.
+inline constexpr std::size_t kReplayUnrollMultiple = 4;
+
 enum class ReplayOutcome { confirmed, refuted, inconclusive };
 
 // replay_witness --- replays verify_controller's lasso against the tables
@@ -103,8 +107,10 @@ enum class ReplayOutcome { confirmed, refuted, inconclusive };
 //   inconclusive  `budget` ran out before the lasso was unrolled once (prefix
 //                 plus one cycle) and nothing was refuted.
 //
-// phi is re-evaluated on each prefix of the unrolled trace, so the cost is
-// quadratic in min(budget, unrolled length).  Same rejections as
+// The replay claims only that no non-empty prefix of the unrolled trace
+// satisfies phi, not that none of the infinite trace does.  phi is
+// re-evaluated on each prefix of the unrolled trace, so the cost is quadratic
+// in the unrolled length, independent of a large `budget`.  Same rejections as
 // bounded_trace_check.
 ReplayOutcome replay_witness(const spot::formula& phi,
                              const VariablePartition& vars,
