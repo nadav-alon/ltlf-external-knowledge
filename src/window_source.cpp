@@ -139,10 +139,11 @@ std::string window_tin_file(const WindowSource& src) {
   return os.str();
 }
 
-// The safety formula of a window source, in the guarded weak-X shape described in window_source.hpp.
+// The safety formula of a window source, in the guarded weak-X shape
+// described in window_source.hpp.
 // `h` assigns the window signals at positions 0..len-1 of a window starting at
-// the current position (bit i*m + v = input v at offset i); f at its last
-// position reads a_{last-j} from offset last-j, and false beyond the start.
+// the current position (bit i*m + v = signal v at offset i); f at its last
+// position reads s_{last-j} from offset last-j, and false beyond the start.
 std::string window_psi_in(const WindowSource& src) {
   const int m = src.free_inputs;
   const int d = src.depth;

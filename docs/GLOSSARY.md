@@ -1630,15 +1630,32 @@ states](#minimized-product-states), the *minimized nk-product ratio*.
 - **`main.tex`:** none (implementation-only; the satisfaction relation $\models$ it
   evaluates is the paper's finite-trace semantics, §Background, stated there in prose
   only — `underspecified`).
-- **Definition:** deciding whether a given finite trace satisfies $\varphi$ without
-  any automaton: the semantic half is `holds_on_trace`, a recursive evaluator of
-  $\models$ that shares nothing with `ltlf_to_dfa`, Spot's translator, progression
-  or BDDs. Column "Bounded-checked" marks a result so checked.
-- **C++:** `bounded_trace_check` (header `ltlf_ek/bounded_trace_check.hpp`);
+- **Definition:** deciding whether finite traces satisfy $\varphi$ without any
+  automaton, and, on top of that, checking a controller against T_in / T_out by
+  enumerating its plays. The semantic half is `holds_on_trace`, a recursive evaluator
+  of $\models$ that shares nothing with `ltlf_to_dfa`, Spot's translator or
+  progression, and uses no BDDs; the controller check builds BDD letters only to
+  query the tables and the strategy, never to evaluate $\varphi$. Column
+  "Bounded-checked" marks a result so checked, by either half.
+- **C++:** `bounded_trace_check`, `replay_witness`, `BoundedTraceResult`,
+  `BoundedOutcome`, `ReplayOutcome` (header `ltlf_ek/bounded_trace_check.hpp`);
   `holds_on_trace(phi, trace)` with `trace[i]` the atom names true at position $i$,
   evaluated at position 0; an empty trace or an operator outside its list throws
   `std::invalid_argument`.
 - **Do not call it:** independent check, trace oracle, model check.
+- **Controller check:** `bounded_trace_check(phi, vars, t_in, t_out, controller, budget)`
+  enumerates the plays of a controller against T_in / T_out breadth-first, one layer
+  per step, and evaluates $\varphi$ on each with `holds_on_trace`; it shares no code
+  with `verify_controller` or the methods. It returns a `BoundedTraceResult`
+  (`outcome`, `depth`, `play`) whose `BoundedOutcome` is `pass` (no open play left),
+  `fail` (a play reaches a dead end: the controller has no move) or `inconclusive`
+  (more than `budget` steps explored). A T_in or T_out that is partial or
+  non-functional throws `std::invalid_argument`. Small instances only; no CLI flag.
+- **Witness replay:** `replay_witness(phi, vars, t_in, t_out, controller, witness, budget)`
+  unrolls a `Witness` from `verify_controller` against the tables and returns a
+  `ReplayOutcome`: `confirmed`, `refuted` (a letter the tables do not allow, a
+  non-empty prefix that satisfies $\varphi$, or a claimed dead end that is not one) or
+  `inconclusive` (budget below one unrolling).
 
 ### Produced-trace equivalence
 - **`main.tex`:** — (no symbol; library API, `docs/prd/engineered-domain-families.md`).
@@ -1748,7 +1765,7 @@ states](#minimized-product-states), the *minimized nk-product ratio*.
 - **`main.tex`:** none (implementation-only test/bench generator).
 - **Definition:** a bounded-memory source: the known atom `target` (`k` for $\Tin$, `x` for $\Tout$) is a total boolean function of a window of at most two `sources` signals over depth at most two (at most four window bits); the members are const / copy / delay / window. `draw_window_source` draws over the free inputs `a0…`; `draw_output_window_source` draws over a caller-passed readable list (Ifree ∪ Ofree, plus `k` in both-transducer mode, since $\Tout$ reads $\Sigma_0 = \mathcal{I}\cup\Ofree$).
 - **C++:** `WindowSource`, `draw_window_source`, `draw_output_window_source`, `window_tin_file`, `window_tout_file` (the tables), `window_psi_in`, `window_psi_out` (the guarded weak-X safety formulas; never `X[!]`).
-- **Do not call it:** generator (bare), load-bearing (say *verdict flip*).
+- **Do not call it:** generator (bare).
 
 ### Co-generated pair
 - **`main.tex`:** none.
