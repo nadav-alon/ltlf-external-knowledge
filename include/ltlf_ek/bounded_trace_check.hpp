@@ -93,8 +93,8 @@ enum class ReplayOutcome { confirmed, refuted, inconclusive };
 // directly; it shares no code with verify_controller or the synthesis methods,
 // as bounded_trace_check does (the Witness type is the only thing shared with
 // verify_controller).  The witness's
-// prefix, then its cycle repeated, is unrolled for up to `budget` letters;
-// each letter must be one the tables allow (T_in's and T_out's lambda agree on
+// prefix, then its cycle repeated, is unrolled for up to
+// min(budget, kReplayUnrollMultiple * (prefix + cycle)) letters; each letter must be one the tables allow (T_in's and T_out's lambda agree on
 // the known variables, the controller's strategy has an edge for it) and no
 // non-empty prefix of the unrolled trace may satisfy phi.  A dead-end witness
 // (empty cycle) must also leave, at the last state, some free-input valuation
@@ -108,7 +108,9 @@ enum class ReplayOutcome { confirmed, refuted, inconclusive };
 //                 plus one cycle) and nothing was refuted.
 //
 // The replay claims only that no non-empty prefix of the unrolled trace
-// satisfies phi, not that none of the infinite trace does.  phi is
+// satisfies phi, not that none of the infinite trace does.  So `confirmed` can
+// miss a satisfying prefix that comes later: a 1-letter cycle of `o` is
+// confirmed against X[!]X[!]X[!]X[!] o, first satisfied at length 5.  phi is
 // re-evaluated on each prefix of the unrolled trace, so the cost is quadratic
 // in the unrolled length, independent of a large `budget`.  Same rejections as
 // bounded_trace_check.
