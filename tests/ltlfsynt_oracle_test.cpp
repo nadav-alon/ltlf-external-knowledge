@@ -291,6 +291,15 @@ class LtlfsyntOracleTest : public ::testing::Test {
     return RunSubprocess(ltlfsynt_binary_, args, timeout_secs, timed_out);
   }
 
+  // RunLtlfsynt as a callable, for helpers that live outside the fixture.
+  std::function<CliResult(const std::vector<std::string>&, unsigned, bool*)>
+  ltlfsynt_runner() {
+    return [this](const std::vector<std::string>& args, unsigned timeout_secs,
+                  bool* timed_out) {
+      return RunLtlfsynt(args, timeout_secs, timed_out);
+    };
+  }
+
  private:
   std::string ltlfsynt_binary_;
 };
@@ -3728,13 +3737,31 @@ TEST_F(LtlfsyntOracleTest, GeneratedCorpusDifferential) {
 // ---------------------------------------------------------------------------
 
 constexpr int kCoGenOutputsMax = 2;          // |Ofree| in [1, this].
+constexpr int kCoGenInputsMax = 2;           // |Ifree| in [1, this], out mode.
 
-// One co-generated pair, with the text of both views.
+// Which transducers the co-generated case knows: T_in only ("in", the
+// original family), T_out only, or both at once.
+enum class CoGenMode { in, out, both };
+
+const char* CoGenModeName(CoGenMode mode) {
+  switch (mode) {
+    case CoGenMode::in: return "in";
+    case CoGenMode::out: return "out";
+    case CoGenMode::both: return "both";
+  }
+  return "?";
+}
+
+// One co-generated pair, with the text of both views.  `tin_file`/`psi_in`
+// are empty in out mode, `tout_file`/`psi_out` in in mode.
 struct CoGeneratedPair {
   VariablePartition partition;
   std::string tin_file;
   std::string psi_in;
-  std::string description;
+  std::string tout_file;
+  std::string psi_out;
+  std::string description;       // the T_in window, "" in out mode
+  std::string out_description;   // the T_out window, "" in in mode
 };
 
 struct CoGeneratedCase {
@@ -3742,33 +3769,68 @@ struct CoGeneratedCase {
   CoGeneratedPair pair;
 };
 
+std::string DescribeWindowSource(const WindowSource& src) {
+  std::string d = std::string(WindowKindName(src.kind)) +
+                  " m=" + std::to_string(src.free_inputs) +
+                  " d=" + std::to_string(src.depth) + " f=";
+  for (bool b : src.table) d += b ? '1' : '0';
+  return d;
+}
+
 CoGeneratedCase GenerateOneCoGeneratedCase(std::mt19937& rng,
-                                           const CorpusConfig& config) {
-  const WindowSource src = draw_window_source(rng);
+                                           const CorpusConfig& config,
+                                           CoGenMode mode = CoGenMode::in) {
+  const bool known_in = mode != CoGenMode::out;
+  const bool known_out = mode != CoGenMode::in;
+  WindowSource tin_src;
+  int free_inputs;
+  if (known_in) {
+    tin_src = draw_window_source(rng);
+    free_inputs = tin_src.free_inputs;
+  } else {
+    free_inputs = std::uniform_int_distribution<int>(1, kCoGenInputsMax)(rng);
+  }
   std::set<std::string> ifree, ofree;
-  for (int v = 0; v < src.free_inputs; ++v) ifree.insert(free_input_name(v));
+  for (int v = 0; v < free_inputs; ++v) ifree.insert(free_input_name(v));
   const int n_out =
       std::uniform_int_distribution<int>(1, kCoGenOutputsMax)(rng);
   for (int v = 0; v < n_out; ++v) ofree.insert("o" + std::to_string(v));
 
   VariablePartition partition;
   partition.input_free = ifree;
-  partition.input_known = {"k"};
+  if (known_in) partition.input_known = {"k"};
   partition.output_free = ofree;
+  if (known_out) partition.output_known = {"x"};
 
+  CoGeneratedPair pair;
+  if (known_out) {
+    // T_out reads Sigma0 = I u Ofree: the free inputs, k when T_in is known,
+    // and the free outputs.
+    std::vector<std::string> readable(ifree.begin(), ifree.end());
+    if (known_in) readable.push_back("k");
+    readable.insert(readable.end(), ofree.begin(), ofree.end());
+    const WindowSource tout_src = draw_output_window_source(rng, readable);
+    pair.tout_file = window_tout_file(tout_src);
+    pair.psi_out = window_psi_out(tout_src);
+    pair.out_description = DescribeWindowSource(tout_src);
+  }
   spot::formula phi = strengthen_next(
       generate_random_formula(partition, rng, config), rng);
-  std::string description = std::string(WindowKindName(src.kind)) + " m=" + std::to_string(src.free_inputs) +
-                            " d=" + std::to_string(src.depth) + " f=";
-  for (bool b : src.table) description += b ? '1' : '0';
-  return {phi,
-          {std::move(partition), window_tin_file(src), window_psi_in(src),
-           std::move(description)}};
+  if (known_in) {
+    pair.tin_file = window_tin_file(tin_src);
+    pair.psi_in = window_psi_in(tin_src);
+    pair.description = DescribeWindowSource(tin_src);
+  }
+  pair.partition = std::move(partition);
+  return {phi, std::move(pair)};
 }
 
 std::vector<CoGeneratedCase> BuildCoGeneratedCorpus(
-    const CorpusConfig& config) {
-  return BuildCorpus<CoGeneratedCase>(config, GenerateOneCoGeneratedCase);
+    const CorpusConfig& config, CoGenMode mode = CoGenMode::in) {
+  return BuildCorpus<CoGeneratedCase>(
+      config, [mode](std::mt19937& rng, const CorpusConfig& c) {
+        return GenerateOneCoGeneratedCase(rng, c, mode);
+      });
 }
 
 TEST(CoGeneratedCorpus, EveryPairPassesTheFaithfulnessGuard) {
@@ -3850,87 +3912,216 @@ TEST(CoGeneratedCorpus, SameSeedYieldsSamePairs) {
   }
 }
 
-// Bars from #29's split decision for the default 256-case corpus, which
-// reaches 12-14 verdict-flip cases with none skipped: a generator change
+// Bars from #29's split decision for the default 256-case in-mode corpus,
+// which reaches 12-14 verdict-flip cases with none skipped: a generator change
 // that makes most psi_in vacuous, or a corpus that mostly times out, must
 // fail rather than pass quietly.
 constexpr std::size_t kCoGenVerdictFlipFloor = 10;
 constexpr std::size_t kCoGenSkippedCeiling = 8;
+// Out mode, seed 510001, 256 cases: 19 T_out flips measured, none skipped;
+// the floor is 75 %.
+constexpr std::size_t kCoGenOutTOutFlipFloor = 14;
+// Both mode, seed 510002, 512 cases: 40 T_out flips and 20 T_in flips
+// measured, none skipped; each floor is 75 %.
+constexpr std::size_t kCoGenBothTOutFlipFloor = 30;
+constexpr std::size_t kCoGenBothTInFlipFloor = 15;
 
-// Known-knowledge differential: ltlf-ek-synth under the co-generated T_in
-// against ltlfsynt on `psi_in -> phi`.  Covers the wrongly-unrealizable
-// direction the metamorphic round-trip cannot see.  A case is a verdict flip
-// when dropping psi_in flips the ltlfsynt verdict, i.e. the knowledge
-// changed the outcome; the corpus must contain some, else the differential
-// would pass vacuously.
-TEST_F(LtlfsyntOracleTest, CoGeneratedKnownKnowledgeDifferential) {
-  const CorpusConfig base = corpus_config_from_env();
-  const std::vector<CoGeneratedCase> corpus = BuildCoGeneratedCorpus(base);
-  std::size_t verdict_flips = 0, skipped = 0;
+// The corpus config of one mode: the env overrides of corpus_config_from_env,
+// under the mode's own fixed seed and default size.  in keeps kCorpusSeed and
+// 256 cases; out and both draw from their own seeds.
+CorpusConfig CoGenConfig(CoGenMode mode) {
+  CorpusConfig config = corpus_config_from_env();
+  const bool seed_set = std::getenv("LTLF_EK_CORPUS_SEED") != nullptr;
+  const bool cases_set = std::getenv("LTLF_EK_CORPUS_CASES") != nullptr;
+  if (!seed_set && mode == CoGenMode::out) config.seed = 510001;
+  if (!seed_set && mode == CoGenMode::both) config.seed = 510002;
+  if (!cases_set && mode == CoGenMode::both) config.case_count = 512;
+  return config;
+}
+
+// The default corpus size of `mode`: the floors apply from there up.
+std::size_t CoGenDefaultCaseCount(CoGenMode mode) {
+  return mode == CoGenMode::both ? 512 : kCorpusCaseCount;
+}
+
+struct CoGenDifferentialResult {
+  std::size_t verdict_flips = 0;  // in: T_in flips; out: T_out flips
+  std::size_t t_out_flips = 0;    // both only
+  std::size_t t_in_flips = 0;     // both only
+  std::size_t skipped = 0;
+  std::size_t cases = 0;
+};
+
+// Known-knowledge differential: ltlf-ek-synth under the co-generated
+// transducers against ltlfsynt on
+//   in:   psi_in -> phi
+//   out:  phi & psi_out
+//   both: psi_in -> (phi & psi_out)
+// with --ins = I and --outs = Ofree u Oknown (x is controlled, never an
+// adversarial input).  A case is a verdict flip when dropping a knowledge
+// half changes the ltlfsynt verdict; the corpus must contain some, else the
+// differential would pass vacuously.  Both mode counts the halves apart: a
+// T_out flip is `psi_in -> phi` differing from the full formula, a T_in flip
+// is `phi & psi_out` differing from it.
+CoGenDifferentialResult RunCoGeneratedDifferential(
+    CoGenMode mode,
+    const std::function<CliResult(const std::vector<std::string>&, unsigned,
+                                  bool*)>& run_ltlfsynt) {
+  const CorpusConfig base = CoGenConfig(mode);
+  const std::vector<CoGeneratedCase> corpus =
+      BuildCoGeneratedCorpus(base, mode);
+  CoGenDifferentialResult result;
+  result.cases = corpus.size();
+  const bool known_in = mode != CoGenMode::out;
+  const bool known_out = mode != CoGenMode::in;
   for (std::size_t i = 0; i < corpus.size(); ++i) {
     const CoGeneratedCase& c = corpus[i];
     const VariablePartition& part = c.pair.partition;
     std::ostringstream phi_os;
     phi_os << c.phi;
     const std::string phi = phi_os.str();
-    SCOPED_TRACE("case " + std::to_string(i) + ": phi=" + phi + ", " +
-                 c.pair.description + ", psi_in=" + c.pair.psi_in);
+    const std::string trace =
+        "mode " + std::string(CoGenModeName(mode)) + ", case " +
+        std::to_string(i) + " (seed " + std::to_string(base.seed) +
+        "): phi=" + phi + ", T_in window: " +
+        (known_in ? c.pair.description : "-") + ", T_out window: " +
+        (known_out ? c.pair.out_description : "-") +
+        ", psi_in=" + (known_in ? c.pair.psi_in : "-") +
+        ", psi_out=" + (known_out ? c.pair.psi_out : "-");
+    SCOPED_TRACE(trace);
 
     const ScopedTempFile part_file(
         "input_free: " + JoinCsv(part.input_free, " ") +
         "\ninput_known: " + JoinCsv(part.input_known, " ") +
         "\noutput_free: " + JoinCsv(part.output_free, " ") +
-        "\noutput_known:\n");
+        "\noutput_known: " + JoinCsv(part.output_known, " ") + "\n");
     const ScopedTempFile tin_file(c.pair.tin_file);
+    const ScopedTempFile tout_file(c.pair.tout_file);
     std::set<std::string> all_inputs = part.input_free;
     all_inputs.insert(part.input_known.begin(), part.input_known.end());
+    std::set<std::string> all_outputs = part.output_free;
+    all_outputs.insert(part.output_known.begin(), part.output_known.end());
     const std::string ins = JoinCsv(all_inputs);
-    const std::string outs = JoinCsv(part.output_free);
+    const std::string outs = JoinCsv(all_outputs);
 
     bool ek_timed_out = false;
     std::vector<std::pair<std::string, bool>> ek_verdicts;
     for (const std::string& method : kKnownKnowledgeMethods) {
+      std::vector<std::string> args = {method, "--formula=" + phi,
+                                       "--part-file", part_file.path()};
+      if (known_in) {
+        args.push_back("--known-input-transducer");
+        args.push_back(tin_file.path());
+      }
+      if (known_out) {
+        args.push_back("--known-output-transducer");
+        args.push_back(tout_file.path());
+      }
+      args.push_back("--realizable");
       bool timed_out = false;
-      const CliResult ek = RunEkSynth(
-          {method, "--formula=" + phi, "--part-file", part_file.path(),
-           "--known-input-transducer", tin_file.path(), "--realizable"},
-          base.subprocess_timeout_secs, &timed_out);
+      const CliResult ek =
+          RunEkSynth(args, base.subprocess_timeout_secs, &timed_out);
       if (timed_out) {
         ek_timed_out = true;
         break;
       }
       ek_verdicts.emplace_back(method, IsRealizable(ParseEkSynthVerdict(ek)));
     }
-    bool synt_timed_out = false;
-    const CliResult synt = RunLtlfsynt(
-        {"--ins=" + ins, "--outs=" + outs, "--semantics=Mealy",
-         "--realizability", "-f", "(" + c.pair.psi_in + ") -> (" + phi + ")"},
-        base.subprocess_timeout_secs, &synt_timed_out);
-    bool bare_timed_out = false;
-    const CliResult bare = RunLtlfsynt(
-        {"--ins=" + ins, "--outs=" + outs, "--semantics=Mealy",
-         "--realizability", "-f", phi},
-        base.subprocess_timeout_secs, &bare_timed_out);
-    if (ek_timed_out || synt_timed_out || bare_timed_out) {
-      ++skipped;
+
+    bool any_timed_out = ek_timed_out;
+    // ltlfsynt's verdict on `formula`; a timeout marks the case skipped.
+    const auto synt_verdict = [&](const std::string& formula) {
+      bool timed_out = false;
+      const CliResult r = run_ltlfsynt(
+          {"--ins=" + ins, "--outs=" + outs, "--semantics=Mealy",
+           "--realizability", "-f", formula},
+          base.subprocess_timeout_secs, &timed_out);
+      if (timed_out) {
+        any_timed_out = true;
+        return false;
+      }
+      return IsRealizable(ParseLtlfsyntVerdict(r));
+    };
+    const std::string psi_in = "(" + c.pair.psi_in + ")";
+    const std::string psi_out = "(" + c.pair.psi_out + ")";
+    std::string full;
+    switch (mode) {
+      case CoGenMode::in: full = psi_in + " -> (" + phi + ")"; break;
+      case CoGenMode::out: full = "(" + phi + ") & " + psi_out; break;
+      case CoGenMode::both:
+        full = psi_in + " -> ((" + phi + ") & " + psi_out + ")";
+        break;
+    }
+    const bool full_verdict = synt_verdict(full);
+    // The formula with psi_out dropped (T_out flip) / psi_in dropped (T_in).
+    const bool without_out = known_out ? synt_verdict(
+        known_in ? psi_in + " -> (" + phi + ")" : phi) : full_verdict;
+    const bool without_in = mode == CoGenMode::both
+        ? synt_verdict("(" + phi + ") & " + psi_out) : full_verdict;
+    const bool bare = mode == CoGenMode::in ? synt_verdict(phi) : full_verdict;
+    if (any_timed_out) {
+      ++result.skipped;
       continue;
     }
 
-    const bool synt_realizable = IsRealizable(ParseLtlfsyntVerdict(synt));
     for (const auto& [method, ek_realizable] : ek_verdicts)
-      EXPECT_EQ(ek_realizable, synt_realizable)
-          << method << ": co-generated known-knowledge differential "
-                       "disagreement";
-    if (IsRealizable(ParseLtlfsyntVerdict(bare)) != synt_realizable)
-      ++verdict_flips;
+      EXPECT_EQ(ek_realizable, full_verdict)
+          << "mode " << CoGenModeName(mode) << ", method " << method
+          << ": co-generated known-knowledge differential disagreement";
+    switch (mode) {
+      case CoGenMode::in:
+        if (bare != full_verdict) ++result.verdict_flips;
+        break;
+      case CoGenMode::out:
+        if (without_out != full_verdict) ++result.verdict_flips;
+        break;
+      case CoGenMode::both:
+        if (without_out != full_verdict) ++result.t_out_flips;
+        if (without_in != full_verdict) ++result.t_in_flips;
+        break;
+    }
   }
-  RecordProperty("verdict_flips", static_cast<int>(verdict_flips));
-  RecordProperty("differential_skipped", static_cast<int>(skipped));
-  if (corpus.size() >= kCorpusCaseCount) {
-    EXPECT_GE(verdict_flips, kCoGenVerdictFlipFloor)
+  ::testing::Test::RecordProperty("differential_skipped",
+                                  static_cast<int>(result.skipped));
+  return result;
+}
+
+TEST_F(LtlfsyntOracleTest, CoGeneratedKnownKnowledgeDifferential) {
+  const CoGenDifferentialResult r = RunCoGeneratedDifferential(CoGenMode::in, ltlfsynt_runner());
+  RecordProperty("verdict_flips", static_cast<int>(r.verdict_flips));
+  if (r.cases >= CoGenDefaultCaseCount(CoGenMode::in)) {
+    EXPECT_GE(r.verdict_flips, kCoGenVerdictFlipFloor)
         << "too few verdict-flip co-generated cases: the differential is "
            "close to vacuous";
-    EXPECT_LE(skipped, kCoGenSkippedCeiling)
+    EXPECT_LE(r.skipped, kCoGenSkippedCeiling)
+        << "too many co-generated cases timed out: the differential is "
+           "mostly unchecked";
+  }
+}
+
+TEST_F(LtlfsyntOracleTest, CoGeneratedOutputKnowledgeDifferential) {
+  const CoGenDifferentialResult r = RunCoGeneratedDifferential(CoGenMode::out, ltlfsynt_runner());
+  RecordProperty("t_out_flips", static_cast<int>(r.verdict_flips));
+  if (r.cases >= CoGenDefaultCaseCount(CoGenMode::out)) {
+    EXPECT_GE(r.verdict_flips, kCoGenOutTOutFlipFloor)
+        << "too few T_out flips: the output knowledge rarely matters";
+    EXPECT_LE(r.skipped, kCoGenSkippedCeiling)
+        << "too many co-generated cases timed out: the differential is "
+           "mostly unchecked";
+  }
+}
+
+TEST_F(LtlfsyntOracleTest, CoGeneratedBothTransducerDifferential) {
+  const CoGenDifferentialResult r =
+      RunCoGeneratedDifferential(CoGenMode::both, ltlfsynt_runner());
+  RecordProperty("t_out_flips", static_cast<int>(r.t_out_flips));
+  RecordProperty("t_in_flips", static_cast<int>(r.t_in_flips));
+  if (r.cases >= CoGenDefaultCaseCount(CoGenMode::both)) {
+    EXPECT_GE(r.t_out_flips, kCoGenBothTOutFlipFloor)
+        << "too few T_out flips in both mode";
+    EXPECT_GE(r.t_in_flips, kCoGenBothTInFlipFloor)
+        << "too few T_in flips in both mode";
+    EXPECT_LE(r.skipped, kCoGenSkippedCeiling)
         << "too many co-generated cases timed out: the differential is "
            "mostly unchecked";
   }
