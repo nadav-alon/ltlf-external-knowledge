@@ -22,10 +22,10 @@ Method~1 is the only method that goes through MONA, and it does so in both the e
 \subsection{Method 1: NFA Product}\label{sec:nfa}
 \subsubsection{From \texorpdfstring{$\LTLf$}{LTLf} to a Small NFA}
 \guide{Formula mirror, reversal; size theorem.}
-We build the NFA for $\varphi$ in three steps.
+We build the NFA for $\varphi$ in three steps, following the pipeline of~\cite{ZhuPuVardi2019}: mirror, translate to a DFA, reverse.
 \begin{enumerate}
-\item We take the \emph{mirror} $\mirror{\varphi}$, the past-$\LTLf$ formula obtained by replacing each operator of $\varphi$ with its past counterpart, so that $w \models \varphi$ if and only if $\rev{w}$ satisfies $\mirror{\varphi}$ at its last position.
-\item We translate $\mirror{\varphi}$ to a DFA $D$ with MONA (\cref{sec:translators}), which accepts the reverse language $\{\rev{w} : w \models \varphi\}$.
+\item We take the \emph{mirror} $\mirror{\varphi}$, the past-$\LTLf$ formula obtained by replacing each future operator of $\varphi$ with its past dual in both strengths, $\X \mapsto \Y$ and $\Xs \mapsto \Ys$ (and $\U \mapsto \Since$, $\F \mapsto \Once$, $\G \mapsto \Hist$), as in the swap of~\cite[Lemma~1]{DeGiacomoDiStasioFuggittiRubin2020}, so that $w \models \varphi$ if and only if $\rev{w}$ satisfies $\mirror{\varphi}$ at its last position.
+\item We translate $\mirror{\varphi}$ to a DFA $D$ with \tool{MONA}~\cite{Henriksen1995} (\cref{sec:translators}), which accepts the reverse language $\{\rev{w} : w \models \varphi\}$.
 \item We reverse every edge of $D$, starting from $D$'s accepting states and accepting only in $D$'s initial state, which yields an NFA $N$ with $L(N) = L(\varphi)$.
 \end{enumerate}
 
