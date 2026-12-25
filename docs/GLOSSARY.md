@@ -885,17 +885,22 @@ the existing term or update this file via `/glossary` — do not let drift happe
 - **`main.tex`:** Method 3.2 / 3.3 — key states on $[\psi]$ alone, collapsing
   transducer states.
 - **Definition:** merge product states sharing a formula part; bounds size by
-  the original DFA but **may lose knowledge**. Alg 3.2's merge as written (the first
-  pair to reach $[\psi]$ represents it) can be wrong in **both** directions; a union
-  merge can only lose a "realizable". The rule is the **first-rep merge**, with an
-  **exactness certificate** that checks each merged transition's successor pair is
-  *Knowledge-equivalent* to the representative of its $[\psi]$. With no certificate
-  conflict it loses nothing. After a conflict the **gate** runs: `verify_controller`
-  plus the bounded trace check against the real T_in/T_out. If the gate fails, or the
-  merged game is unrealizable, **union-reach** is solved: the union merge over the
-  pairs reachable in T_in alone × T_out alone, with `I_known`/`O_known` as environment
-  moves. An unrealizable result there is "unknown".
-- **C++:** `aggregate(...)`.
+  the original DFA but **loses knowledge**. The rule is Alg 3.2's **first-rep merge**:
+  the first transducer-state pair to reach $[\psi]$, in Method 3.1's breadth-first
+  order, is its **representative**, and the representative's `cons` filters the letters
+  for every history that ends at $[\psi]$. The merged game can therefore be wrong in
+  **both** directions, so its controller counts only after the **gate**:
+  `verify_controller` against the real T_in/T_out. The outcome is *realizable* (the
+  gate passed) or **unknown** (the gate failed, or the merged game has no winning
+  strategy), never "unrealizable".
+- **C++:** `otf_agg_product_to_mtdfa(phi, taus, vars, dict)` → `spot::mtdfa_ptr` (the
+  merged product); `otf_agg_solve(phi, vars, t_in, t_out)` → `OtfAggResult`
+  (`std::optional<Controller> controller`, set iff realizable;
+  `std::optional<OtfAggUnknownReason> unknown_reason`, set iff unknown);
+  `enum class OtfAggUnknownReason { gate_failed, merged_game_lost }`;
+  `UnknownVerdict`, the exception `OtfMtdfaAggProduct::synthesize` throws on unknown,
+  because its `std::nullopt` means unrealizable. All in
+  `include/ltlf_ek/otf_mtdfa_agg_product.hpp` (not built yet).
 - **Do not call it:** minimization, dedup, quotient.
 
 ### T_in Moore quotient
@@ -1196,7 +1201,7 @@ adapted from *On Dependent Variables in Reactive Synthesis* (arXiv:2401.11290, t
 | NFA product | Method 1 (§nfa) | `NfaProduct` | `MtnfaProduct` |
 | DFA product | Method 2 (§fulldfa) | `DfaProduct` | `MtdfaProduct` |
 | On-the-fly DFA product | Method 3.1 (§otfdfa) | `OtfDfaProduct` (unbuilt) | `OtfMtdfaProduct` |
-| On-the-fly aggregated | Method 3.2 (§otfagg) | `OtfAggProduct` | — |
+| On-the-fly aggregated | Method 3.2 (§otfagg) | `OtfAggProduct` (unbuilt) | `OtfMtdfaAggProduct` (not built yet) |
 | Dynamic aggregation | Method 3.3 (§dynamicagg) | `OtfDynAggProduct` | — |
 
 Common interface: `Synthesis::synthesize(phi, vars, t_in, t_out)`.
@@ -1231,6 +1236,8 @@ keeps the reserved-not-wired `--otf-dfa-product` (`src/cli.cpp`'s
 `kRecognisedNotWired`). The six-flag scenario is **not** discharged — it returns at
 3.2/3.3, which would want `--otf-mtdfa-agg-product` and
 `--otf-mtdfa-dyn-agg-product`. Re-decide there, not here.
+**Re-decided 2026-12-25** for Method 3.2 (#499): `--otf-mtdfa-agg-product` → `OtfMtdfaAggProduct`,
+on the same test. The unbuilt explicit cell keeps the reserved `--otf-agg-product`.
 
 ### Representation
 - **`main.tex`:** — (no symbol; the `\na` at `main.tex:350` gestures at MTDFA for
@@ -1266,7 +1273,9 @@ keeps the reserved-not-wired `--otf-dfa-product` (`src/cli.cpp`'s
   construction*, or the future NFA build), `product_construction` (*Product*),
   `game_solving` (*Game solving / SolveDfa*), `aggregation` (*Aggregation*,
   Methods 3.2/3.3 only), `simplification` (Spot's LTLf formula simplifier run
-  on $\varphi$, `simplify_ltlf_formula`; only the subjects that simplify emit it). Two methods' same-named canonical stages are comparable
+  on $\varphi$, `simplify_ltlf_formula`; only the subjects that simplify emit it),
+  `verification` (`verify_controller` run as part of the method itself, Method 3.2's gate
+  only; never the `--model-check` run or a test's check). Two methods' same-named canonical stages are comparable
   **only when they charge the same work to it**; a stage only *some* methods emit
   is fine (comparability means "when both emit it, they compare").
   **One live exception, and it is not a bug** (`docs/prd/otf-mtdfa-product.md`,
@@ -1283,7 +1292,7 @@ keeps the reserved-not-wired `--otf-dfa-product` (`src/cli.cpp`'s
   counterpart is the **free-form sub-span** — an arbitrary-string nested span
   needing no registry change (the "a new phase needs no infra" tier).
 - **C++:** `enum class Stage { automaton_construction, product_construction,
-  game_solving, aggregation, simplification }` with `stage_name(Stage)` → `std::string_view`
+  game_solving, aggregation, simplification, verification }` with `stage_name(Stage)` → `std::string_view`
   (`include/ltlf_ek/bench.hpp`). The recording / emission plumbing (`BenchScope`,
   `BenchTimer`, `BenchSpan`, `BenchReport`) is **infra, not a domain concept**, so
   — like the `cli.hpp` CLI plumbing — it gets **no** glossary entry.
