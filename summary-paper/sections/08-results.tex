@@ -45,7 +45,7 @@ SYNTCOMP publishes Moore verdicts, which differ from Mealy on $11$ instances, so
 
 \subsection{RQ2: Impact of Knowledge on Solve Time}\label{sec:rq2}
 
-Knowledge pays off when folding it into the formula makes the formula expensive to translate: on \texttt{co-generated} the no-knowledge run times out at $n = 6$, so knowledge is at least $10821\times$ faster.
+Knowledge pays off when folding it into the formula makes the formula expensive to translate: on \texttt{co-generated} the as-formula run times out at $n = 6$, so knowledge is at least $10821\times$ faster.
 On \texttt{slippery-*} it buys nothing measurable, $0.57$--$1.27\times$ across its three arms at $n = 6$.
 Where the folded formula stays small, as on \texttt{cons-prunes}, knowledge gives no real speedup ($1.15\times$ at $n = 12$).
 All timings are of \tool{otf-solve-simp}, our on-the-fly DFA product (\cref{sec:otf}) with on-the-fly game solving and Spot's $\LTLf$ formula simplifier, from the race run of 2026-12-19 (\texttt{docs/runs/2026-12-19-race.json}: three interleaved repetitions per cell, 20\,s timeout, Intel Xeon Gold 6130); each time is a stage sum, the in-process sum of the canonical stages a subject runs; product sizes are of the DFA product (\cref{sec:dfa}).
@@ -55,7 +55,7 @@ All timings are of \tool{otf-solve-simp}, our on-the-fly DFA product (\cref{sec:
 \centering
 \scriptsize
 \resizebox{\linewidth}{!}{\input{tables/rq1}}
-\caption{Median stage sum in ms, with its min--max over the three repetitions in parentheses (over the family's variants), at each family's largest $n$ (the $N$ column); each cell is \emph{with knowledge} / \emph{without knowledge} (\tool{-nk}). A subject's stage sum adds the canonical stages it runs: goal automaton construction, product construction and game solving, and for the \tool{-simp} subjects (\tool{otf-solve-simp}, \tool{nk-otfsolve-simp}) also \texttt{simplification}, Spot's formula simplifier; formula parsing and the no-knowledge case setup are not timed. \tool{t/o} timed out (20\,s), \tool{mem} ran out of memory, \tool{fail} crashed in some cell of the family (a median is only ever over every cell; where cells differ, the worst of \tool{fail}, \tool{mem}, \tool{t/o} is shown), and \tool{n/a} where the family has no knowledge. \tool{otf-solve-simp} and \tool{nk-otfsolve-simp} abbreviate the sweep subjects \tool{otf-mtdfa-product-otfsolve-simp} and \tool{otf-mtdfa-product-nk-otfsolve-simp}. The last column counts \tool{ltlfsynt} verdicts that differ from the family's declared verdict, over every $n$.}\label{tab:times}
+\caption{Median stage sum in ms, with its min--max over the three repetitions in parentheses (over the family's variants), at each family's largest $n$ (the $N$ column); each cell is \emph{as transducer} / \emph{as formula} (\tool{-as-formula}). A subject's stage sum adds the canonical stages it runs: goal automaton construction, product construction and game solving, and for the \tool{-simp} subjects (\tool{otf-solve-simp}, \tool{as-formula-otfsolve-simp}) also \texttt{simplification}, Spot's formula simplifier; formula parsing and the as-formula case setup are not timed. \tool{t/o} timed out (20\,s), \tool{mem} ran out of memory, \tool{fail} crashed in some cell of the family (a median is only ever over every cell; where cells differ, the worst of \tool{fail}, \tool{mem}, \tool{t/o} is shown), and \tool{n/a} where the family has no knowledge. \tool{otf-solve-simp} and \tool{as-formula-otfsolve-simp} abbreviate the sweep subjects \tool{otf-mtdfa-product-otfsolve-simp} and \tool{otf-mtdfa-product-as-formula-otfsolve-simp}. The last column counts \tool{ltlfsynt} verdicts that differ from the family's declared verdict, over every $n$.}\label{tab:times}
 \end{table}
 
 \subsubsection{Product Size}
@@ -64,7 +64,7 @@ Knowledge shrinks the product when it fixes an input the goal depends on (\cref{
 At $n = 6$ the product is $13\%$ of the unpruned one on \texttt{cons-prunes} and $22\%$ on \texttt{knowledge-chain}, and the ratio keeps falling with $n$.
 On \texttt{co-generated} the knowledge adds states instead, because $\Tin$ itself has $2^n$ states.
 \texttt{slippery-*} is left out: its goal $\F(\text{cell})$ has only two states, so the ratio only measures $|\Tin|$.
-\tool{otf-solve-simp} explores only part of the product, and there knowledge prunes less (\cref{fig:prune-otf}): at $n = 6$ it explores $62.5\%$ of the no-knowledge roots on \texttt{cons-prunes}, and $51\%$ on \texttt{co-generated} at $n = 5$.
+\tool{otf-solve-simp} explores only part of the product, and there knowledge prunes less (\cref{fig:prune-otf}): at $n = 6$ it explores $62.5\%$ of the as-formula roots on \texttt{cons-prunes}, and $51\%$ on \texttt{co-generated} at $n = 5$.
 
 \begin{figure}[H]
 \centering
@@ -73,7 +73,7 @@ On \texttt{co-generated} the knowledge adds states instead, because $\Tin$ itsel
 \input{tables/prune-ratio}
 \end{axis}
 \end{tikzpicture}
-\caption{Explored product roots of \tool{otf-solve-simp} over \tool{nk-otfsolve-simp} (with knowledge over without), median per family.}\label{fig:prune-otf}
+\caption{Explored product roots of \tool{otf-solve-simp} over \tool{as-formula-otfsolve-simp} (as transducer over as formula), median per family.}\label{fig:prune-otf}
 \end{figure}
 
 \begin{figure}[H]
@@ -92,15 +92,15 @@ On \texttt{co-generated} the knowledge adds states instead, because $\Tin$ itsel
 \legend{\texttt{cons-prunes}, \texttt{knowledge-chain}, \texttt{co-generated}}
 \end{axis}
 \end{tikzpicture}
-\caption{Reachable product states with knowledge over without (median over both variants).
+\caption{Reachable product states as transducer over as formula (median over both variants).
 Below the dashed line, knowledge prunes.}\label{fig:prune}
 \end{figure}
 
-\subsubsection{Against the No-Knowledge Product}
+\subsubsection{Against the Knowledge-as-Formula Product}
 
-The no-knowledge baseline, \tool{nk-otfsolve-simp}, runs the same method on $\psiin\rightarrow\varphi$ with trivial transducers.
+The knowledge-as-formula baseline, \tool{as-formula-otfsolve-simp}, runs the same method on $\psiin\rightarrow\varphi$ with trivial transducers.
 On \texttt{slippery-*} the folded formula is no slower under the simplifier: at $n = 6$ knowledge is at $0.57\times$, $0.60\times$ and $1.27\times$ on the three arms, so the $100\times$ of the 2026-10-16 run does not survive.
-On \texttt{co-generated} the no-knowledge run times out at $n = 6$ while ours takes about 2\,ms, so knowledge is at least $10821\times$ faster; on \texttt{cons-prunes} knowledge is slightly faster at $n = 12$ ($1.15\times$), and on \texttt{hidden-counter} both sides time out at $n = 12$.
+On \texttt{co-generated} the as-formula run times out at $n = 6$ while ours takes about 2\,ms, so knowledge is at least $10821\times$ faster; on \texttt{cons-prunes} knowledge is slightly faster at $n = 12$ ($1.15\times$), and on \texttt{hidden-counter} both sides time out at $n = 12$.
 
 \subsubsection{Against \tool{ltlfsynt}}
 
@@ -122,7 +122,7 @@ On \texttt{co-generated} \tool{ltlfsynt} times out at $n = 6$, and the other fam
 \begin{table}[H]
 \centering
 \input{tables/rq2}
-\caption{Knowledge against no knowledge (\tool{otf-solve-simp} against \tool{nk-otfsolve-simp}) at the largest $n$, one row per slippery arm. A side with any cell that did not finish reads \tool{t/o} timed out (20\,s), \tool{mem} ran out of memory, \tool{fail} crashed (the worst of them, \tool{fail} over \tool{mem} over \tool{t/o}); the \tool{ltlfsynt} columns show only \tool{t/o}. Where the no-knowledge side timed out the speed-up is a lower bound ($\ge$). A no-knowledge cell that read \tool{mem} or \tool{fail} gives neither a speed-up nor a bound; the \emph{excluded} column counts these cells, whether or not the knowledge side finished. Each time is the median stage sum, with its min--max over the three repetitions in parentheses. \tool{ltlfsynt} is full synthesis (with its range); its stages column is the median of the sum of its internal stage times, which carries no range because the race records only the median.}\label{tab:rq2}
+\caption{As transducer against as formula (\tool{otf-solve-simp} against \tool{as-formula-otfsolve-simp}) at the largest $n$, one row per slippery arm. A side with any cell that did not finish reads \tool{t/o} timed out (20\,s), \tool{mem} ran out of memory, \tool{fail} crashed (the worst of them, \tool{fail} over \tool{mem} over \tool{t/o}); the \tool{ltlfsynt} columns show only \tool{t/o}. Where the as-formula side timed out the speed-up is a lower bound ($\ge$). An as-formula cell that read \tool{mem} or \tool{fail} gives neither a speed-up nor a bound; the \emph{excluded} column counts these cells, whether or not the knowledge side finished. Each time is the median stage sum, with its min--max over the three repetitions in parentheses. \tool{ltlfsynt} is full synthesis (with its range); its stages column is the median of the sum of its internal stage times, which carries no range because the race records only the median.}\label{tab:rq2}
 \end{table}
 
 \texttt{knowledge-chain} has no baseline, since its $\Tin$ is not given as a formula; it is still solved at every $n$ in about 2\,ms.
@@ -134,7 +134,7 @@ The families are LTL specifications; we read them as $\LTLf$ formulas.
 
 We compare six arms:
 \begin{itemize}
-\item the no-knowledge product
+\item the knowledge-as-formula product
 \item \tool{ltlfsynt}
 \item our method with a $\Tout$ extracted by \tool{ltlf-ek-deps} (\emph{extracted});
 \item our method with a hand-written one-state $\Tout$, for \texttt{mux} at $n \in \{16, 32, 64\}$ and for \texttt{shift} at every $n$ (\emph{hand-written});
@@ -153,7 +153,7 @@ One repetition on shared nodes.}\label{tab:outdep-results}
 \toprule
 & & & \multicolumn{2}{c}{$\Xdep$ in the game} & \multicolumn{2}{c}{$\Xdep$ projected out} \\
 \cmidrule(lr){4-5} \cmidrule(lr){6-7}
-Instance & no-knowledge & \tool{ltlfsynt} & extracted & hand-written & extracted & hand-written \\
+Instance & as formula & \tool{ltlfsynt} & extracted & hand-written & extracted & hand-written \\
 \midrule
 \texttt{mux}-16 & 2.69 & 0.02 & 3.74 & 3.82 & 0.68 & 0.33 \\
 \texttt{mux}-32, -64 & timeout & $\le 0.04$ & timeout & timeout & timeout & timeout \\
@@ -165,10 +165,10 @@ Instance & no-knowledge & \tool{ltlfsynt} & extracted & hand-written & extracted
 \end{tabular}
 \end{table}
 
-\subsubsection{Against the No-Knowledge Product}
+\subsubsection{Against the Knowledge-as-Formula Product}
 
-$\Tout$ on its own makes our method slower: \emph{extracted} and \emph{hand-written} both lose to the no-knowledge product.
-Only the projected arms are faster: \emph{hand-written, projected} is $8\times$ faster on \texttt{mux}-16, and faster than NK on \texttt{shift}-20 but under the $2\times$ bar.
+$\Tout$ on its own makes our method slower: \emph{extracted} and \emph{hand-written} both lose to the knowledge-as-formula product.
+Only the projected arms are faster: \emph{hand-written, projected} is $8\times$ faster on \texttt{mux}-16, and faster than the knowledge-as-formula product on \texttt{shift}-20 but under the $2\times$ bar.
 Both are one repetition on shared nodes.
 
 \subsubsection{Against \tool{ltlfsynt}}
@@ -179,12 +179,12 @@ On every instance where \tool{ltlfsynt} finishes, it is faster than our method, 
 
 A smaller product does not mean a faster solve.
 On \texttt{cons-prunes} the product shrinks to $13\%$, yet knowledge speeds the solve up by only $1.15\times$ at $n = 12$, because the folded formula there is cheap to translate.
-On \texttt{co-generated} it is the other way around: the knowledge makes the product larger, yet the no-knowledge run times out, because the folded formula is expensive.
+On \texttt{co-generated} it is the other way around: the knowledge makes the product larger, yet the as-formula run times out, because the folded formula is expensive.
 
 \textbf{Output-dependency knowledge misses its speed-up bar on the hard families.}
-The bar, set before the run, was a speed-up of at least $2\times$ over both the no-knowledge run (NK) and \tool{ltlfsynt} on at least one hard family (here mux and shift, each raced at growing sizes), with no verdict mismatch; the full hard-instance race, which times every arm on every size, does not meet it.
+The bar, set before the run, was a speed-up of at least $2\times$ over both the knowledge-as-formula product and \tool{ltlfsynt} on at least one hard family (here mux and shift, each raced at growing sizes), with no verdict mismatch; the full hard-instance race, which times every arm on every size, does not meet it.
 On mux, \tool{ltlfsynt} solves every size from 16 to 64 in at most $0.04$\,s, so no knowledge arm can win.
-On shift, the best checked speed-up over NK is that of the \tool{--project-dependent-outputs} arm (\emph{hand-written, projected}) at shift-20, where \tool{ltlfsynt} times out.
+On shift, the best checked speed-up over the knowledge-as-formula product is that of the \tool{--project-dependent-outputs} arm (\emph{hand-written, projected}) at shift-20, where \tool{ltlfsynt} times out.
 It stays under the $2\times$ bar, from one repetition on shared nodes.
 The \emph{hand-written, projected} arm times out from shift-22 up, and every other arm finishes at most shift-20.
 There are $0$ verdict mismatches.
