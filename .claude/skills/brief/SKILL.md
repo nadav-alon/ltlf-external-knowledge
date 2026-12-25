@@ -11,7 +11,8 @@ the work itself. The brief succeeds when they can say in their own words what ch
 
 It is a conversation: one point per message, then wait. They steer. A point is one thing they could
 answer or object to. A surprise, a recommendation and a list of ticket edits are three messages, and
-this holds to the end of the brief, where messages tend to grow.
+this holds to the end of the brief, where messages tend to grow. Before sending, count: a message
+carries one new idea or one table of numbers, and the rest waits for its own turn.
 
 ## Prepare
 
@@ -52,7 +53,8 @@ a one-line mention.
    was built and say plainly where the two differ: either of you may be the one who is wrong. For a
    one-line update, offer the sentence yourself and let them confirm it. When the plan changes after
    the say-back, ask for a second one, a single sentence on the final version. An "OK" to a summary
-   is not a say-back.
+   is not a say-back. The last say-back covers the claim as well as the work: what they would tell a
+   colleague it shows. Ask for it before offering yours.
 6. **Mentions**: the remaining tickets, one line each, any of which they can open.
 
 Before a decision, the brief covers only what the choice depends on. The options come after the
@@ -71,7 +73,8 @@ In this order, one step per message, stopping as soon as it lands:
    project, what each costs to run, the numbers if they exist, and your recommendation.
 
 Use plain words first. A name from the glossary or the code arrives after the picture it names. When
-an explanation fails, change the example instead of rewording it.
+an explanation fails, ask what they expected to happen, then answer that difference with a smaller
+example.
 
 When the developer objects or calls something overly complex, stop and find out what they know that
 you don't, before going on. The aim may already be settled on their side.
