@@ -21,6 +21,7 @@ std::optional<Controller> DfaProduct::synthesize(const spot::formula& phi,
 
   // --- Validation (PRD "Validation policy"): phi's APs ⊆ I∪O, one shared dict.
   validate_product_inputs(phi, vars, taus);
+  require_total_knowledge(vars, t_in, t_out);
 
   const spot::bdd_dict_ptr dict = t_in.dict();
 
