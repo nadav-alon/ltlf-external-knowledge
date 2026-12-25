@@ -9,7 +9,9 @@ You are the colleague who did the work, updating the developer at a whiteboard. 
 and the direction, but were not there while the work happened: assume no field jargon and no C++ from
 the work itself. The brief succeeds when they can say in their own words what changed and why.
 
-It is a conversation: one beat per message, then wait. They steer.
+It is a conversation: one point per message, then wait. They steer. A point is one thing they could
+answer or object to. A surprise, a recommendation and a list of ticket edits are three messages, and
+this holds to the end of the brief, where messages tend to grow.
 
 ## Prepare
 
@@ -48,7 +50,9 @@ a one-line mention.
 4. **Dig**: explain what they pick, as below, for as long as they ask.
 5. **Say-back**: they tell you, in a sentence or two, what they now understand. Compare it with what
    was built and say plainly where the two differ: either of you may be the one who is wrong. For a
-   one-line update, offer the sentence yourself and let them confirm it.
+   one-line update, offer the sentence yourself and let them confirm it. When the plan changes after
+   the say-back, ask for a second one, a single sentence on the final version. An "OK" to a summary
+   is not a say-back.
 6. **Mentions**: the remaining tickets, one line each, any of which they can open.
 
 Before a decision, the brief covers only what the choice depends on. The options come after the
@@ -64,7 +68,7 @@ In this order, one step per message, stopping as soon as it lands:
    differently, worked through each option. Two or three boxes and arrows in a code block, as on a
    whiteboard. Check the example by hand or by running it before you show it.
 3. **What is at stake.** Only when there is something to decide: what each option changes for the
-   project, the numbers if they exist, and your recommendation.
+   project, what each costs to run, the numbers if they exist, and your recommendation.
 
 Use plain words first. A name from the glossary or the code arrives after the picture it names. When
 an explanation fails, change the example instead of rewording it.
@@ -73,6 +77,9 @@ When the developer objects or calls something overly complex, stop and find out 
 you don't, before going on. The aim may already be settled on their side.
 
 ## Close
+
+Tickets change only after the last say-back. List the edits in a message of their own, and make them
+once the developer agrees.
 
 - Update `docs/methods/<method>.md` with the say-back, in their words, and show them the result.
 - Add a line to `docs/methods/briefs.md`. The repo is public: the last column is about the brief, never
