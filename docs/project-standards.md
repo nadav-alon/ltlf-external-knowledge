@@ -53,8 +53,9 @@ invariants that have been got wrong before:
 - Method 2 sends `¬cons` to the self-looping ⊥ sink. The on-the-fly methods skip an inconsistent or
   undefined letter; they route it nowhere.
 - A state is final by the progression bit.
-- Aggregation is keyed on `[psi]` alone, and loses knowledge: it may report unrealizable where a
-  non-aggregating method reports realizable, never the reverse.
+- Aggregation is keyed on `[psi]` alone, and loses knowledge: the merged game can be wrong in both
+  directions. A returned controller has always passed `verify_controller`; anything else is
+  "unknown", never "unrealizable".
 
 The review checks every semantic diff against the paper and gives each mismatch one verdict:
 
@@ -82,7 +83,7 @@ method is covered by each layer that applies:
    output, one test per function with a contract. A test name reads as a sentence about one behavior.
 2. **Cross-method equivalence** — for one `(phi, vars, t_in, t_out)`, the methods agree on
    realizability, and the non-aggregating ones yield strategy-equivalent controllers. For an
-   aggregating method assert the implication of **Theory fidelity**, not equality.
+   aggregating method assert that a returned controller implies realizable, not equality.
 3. **Controller verifier** — every synthesized controller, in whichever test produced it, passes
    `verify_controller`.
 4. **Monolithic baseline** — a coarse cross-check against `ltlfsynt` on small instances. A mismatch
