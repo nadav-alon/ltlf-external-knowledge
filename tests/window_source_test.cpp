@@ -76,9 +76,8 @@ TEST(WindowSource, KindNamesAreTheLowercaseMemberNames) {
   EXPECT_EQ(free_input_name(3), "a3");
 }
 
-// Golden text captured from draw_window_source(mt19937(6)) on 6c774e2, the
-// commit before the sources/target fields: four draws, each "=== kind m d",
-// the T_in file, "---", then psi_in; then the next raw rng output.
+// Golden text captured from draw_window_source(mt19937(6)): four draws, each
+// "=== kind m d", the T_in file, "---", then psi_in; then the next raw rng output.
 const char* const kTinGolden = R"GOLD(=== window m=2 d=0
 HOA: v1
 States: 1

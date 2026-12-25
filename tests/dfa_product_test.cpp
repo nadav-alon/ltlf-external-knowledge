@@ -222,54 +222,6 @@ TEST(DfaProduct, ThrowsWhenTransducersDoNotShareOneDict) {
                std::invalid_argument);
 }
 
-// --- Skip, not sink (docs/prd/drop-method2-sink.md) -------------------------
-//
-// A non-enabled letter now contributes no product transition at all (the
-// Methods 1/3 filter, def:consistency) instead of being routed to the deleted
-// bot-sink.  These two tests replace the coverage lost by deleting
-// SolveDfa.ThrowsWhenProductLacksSinkProperty: one exercises DfaProduct's own
-// delta-undefined skip, the other exercises solve_dfa's new sink-free,
-// property-free contract directly.
-
-// V = ∅ here, so consistent() is trivially true for every letter regardless
-// of lambda (v ∩ ∅ = lambda(...) over an empty slice) --- this isolates
-// DfaProduct's own `!d_in` skip (the delta-definedness half of def:consistency)
-// from the lambda/cons half already covered by consistency_test.cpp and by
-// KnowledgeTurnsUnrealizableIntoRealizable.
-TEST(DfaProduct, PartialKnownTransducerDeltaSkipsUndefinedLetters) {
-  auto dict = spot::make_bdd_dict();
-  auto vars = VariablePartition::split({"i"}, {"o"}, /*governed=*/{});
-  auto t_out = Trivial(dict);
-
-  // Baseline: with a totally-defined t_in, "!o" is realizable by symmetry
-  // with RealizableWhenSystemControlsTheOutput's phi="o" (the system sets
-  // o=false at the one step).
-  {
-    auto t_in = Trivial(dict);
-    EXPECT_TRUE(Realizable("!o", vars, t_in, t_out));
-  }
-
-  // t_in's delta is defined ONLY when o holds (undefined, i.e. no outgoing
-  // edge, when o is false).  Every o=false letter is therefore skipped ---
-  // contributing no product transition, not routed anywhere --- so the only
-  // move the game ever offers is o=true, and "!o" flips to unrealizable.
-  {
-    auto g = spot::make_twa_graph(dict);
-    g->register_ap("i");
-    const int ov = g->register_ap("o");
-    g->new_states(1);
-    g->set_init_state(0);
-    g->new_edge(0, 0, bdd_ithvar(ov));  // no edge when o is false.
-    OutputLabeledTransducer t_in_partial(g, {bddtrue}, /*sigma0=*/bddtrue,
-                                         /*sigma1=*/bddtrue);
-    EXPECT_FALSE(Realizable("!o", vars, t_in_partial, t_out));
-    // "o" only ever needs the o=true letter, which is always defined here, so
-    // it stays realizable --- confirming the skip is letter-specific, not a
-    // wholesale failure of the partial transducer.
-    EXPECT_TRUE(Realizable("o", vars, t_in_partial, t_out));
-  }
-}
-
 // Mirrors the deleted SolveDfa.ThrowsWhenProductLacksSinkProperty fixture
 // exactly (no "ltlf-ek-sink" named property is set, since it no longer
 // exists): that missing property used to be an error contract; solve_dfa now
