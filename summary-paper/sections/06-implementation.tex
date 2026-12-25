@@ -22,15 +22,18 @@ It sweeps the chosen families, methods and parameter range, runs each case in a 
 Both input formats are plain text.
 A part file has one line per set, such as \texttt{input\_known: c}.
 A transducer file is an automaton in the HOA (Hanoi Omega-Automata) format, which Spot reads, for the transition function $\delta$, followed by a \texttt{\%\%LAMBDA} block that gives the output function $\lambda$ as one Boolean formula per state.
-Both $\delta$ and $\lambda$ may be partial, and the acceptance condition of the HOA automaton is ignored, since a transducer has none.
+Both $\delta$ and $\lambda$ must be total, and the tool rejects a partial $\Tin$ or $\Tout$ before solving.
+The acceptance condition of the HOA automaton is ignored, since a transducer has none.
 
 \subsection{Controller Verification}\label{sec:verification}
 \guide{The \texttt{--model-check} flag: what it checks and how.}
 
 The \texttt{--model-check} flag checks a controller $T_C$ against \cref{def:problem}, taking it either from the selected method or from a file given with \texttt{--controller}.
 It builds the product of the DFA of $\varphi$ with $\Tin$, $\Tout$ and $T_C$.
-Since $T_C$ fixes every free output, only the environment has moves left, so the check is a one-player game.
-The environment wins from a non-accepting state if it can stay in non-accepting states forever, or reach a state where some free input has no letter consistent with the transducers.
+$T_C$ may leave some free outputs open, and the verifier counts each way of fixing them as an environment move, so the check is still a one-player game and \texttt{SAFE} means every controller obtained by fixing the open outputs is correct.
+$\Tin$ and $\Tout$ must be functional, that is, fix every variable they produce from the state and the visible input, and the verifier rejects any that is not.
+The environment wins from a non-accepting state if it can stay in non-accepting states forever, or reach a state where $T_C$ has no move.
+Since $\Tin$ and $\Tout$ are total, only $T_C$ can leave a free input without a consistent letter.
 The verifier computes this set as a greatest fixpoint and reports \texttt{SAFE} if the initial state is outside it, and \texttt{UNSAFE} with a counterexample play otherwise.
 
 

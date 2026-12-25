@@ -39,8 +39,8 @@
 
 // Phase 1 of docs/prd/engineered-domain-families.md ("Registry additions",
 // "Test oracles" T2-T5 + T7, "Edge cases"): the two enumerated families
-// (`slippery-binary`, `slippery-onehot`, D1-D4) and the five no-knowledge
-// subjects (`<method>-nk`, D7), reached ONLY by registry name lookup on the
+// (`slippery-binary`, `slippery-onehot`, D1-D4) and the five knowledge-as-formula
+// subjects (`<method>-as-formula`, D7), reached ONLY by registry name lookup on the
 // frozen include/ltlf_ek/bench_suite.hpp contract -- concrete class names
 // (e.g. a hypothetical SlipperyBinaryFamily) are not part of that contract
 // and this file never names one.
@@ -76,10 +76,10 @@ using ltlf_ek::VerifyResult;
 const std::vector<std::string> kPhase1Families = {"slippery-binary",
                                                    "slippery-onehot"};
 
-// D7's five no-knowledge subjects, named exactly as the PRD spells them.
-const std::vector<std::string> kNkSubjects = {
-    "dfa-product-nk", "nfa-product-nk", "mtdfa-product-nk",
-    "mtnfa-product-nk", "otf-mtdfa-product-nk"};
+// D7's five knowledge-as-formula subjects, named exactly as the PRD spells them.
+const std::vector<std::string> kAsFormulaSubjects = {
+    "dfa-product-as-formula", "nfa-product-as-formula", "mtdfa-product-as-formula",
+    "mtnfa-product-as-formula", "otf-mtdfa-product-as-formula"};
 
 // The five knowledge-aware methods T2 races against each other (PRD "Test
 // oracles" T2) -- the landed Phase 2 subject names, tests/bench_suite_test.cpp's
@@ -94,7 +94,7 @@ const std::vector<std::string> kFiveMethods = {
 // worker thread, which is exactly the thing a test binary must not do).
 //
 // `NfaProduct` does not finish on `slippery-onehot` at n = 3 -- measured
-// 2026-08-20 on both goals, EK and `-nk` columns alike: > 90 s against
+// 2026-08-20 on both goals, EK and `-as-formula` columns alike: > 90 s against
 // < 1 s for all 19 other (method, arm, n) cells at n = 2, 3, and still
 // unfinished at 5.6 min. One-hot at n = 3 carries 2*2^3 = 16 position APs
 // and MONA is the only method whose cost tracks the alphabet that way;
@@ -108,7 +108,7 @@ const std::vector<std::string> kFiveMethods = {
 // in docs/runs/2026-08-20-edf-phase1.md, never silently absorbed.
 bool MethodInfeasibleHere(const std::string& method,
                           const std::string& family_name, std::int64_t n) {
-  return (method == "nfa-product" || method == "nfa-product-nk") &&
+  return (method == "nfa-product" || method == "nfa-product-as-formula") &&
          family_name == "slippery-onehot" && n >= 3;
 }
 
@@ -194,7 +194,7 @@ TEST(SlipperyWorldNFloor, BothFamiliesRejectNBelowTwoRatherThanInstantiating) {
 }
 
 // ---------------------------------------------------------------------------
-// Unit (D7 / "Edge cases"): a BenchCase without psi_in makes every -nk
+// Unit (D7 / "Edge cases"): a BenchCase without psi_in makes every -as-formula
 // subject skip cleanly -- recording NOTHING, not a zero row -- so the five
 // landed T1 families (and any t2/t3 family) are unaffected. Reuses an
 // EXISTING landed family with no psi_in (tier t2: "knowledge-chain-inert",
@@ -203,36 +203,36 @@ TEST(SlipperyWorldNFloor, BothFamiliesRejectNBelowTwoRatherThanInstantiating) {
 // BenchCase shape is already exercised by the landed registry.
 // ---------------------------------------------------------------------------
 
-TEST(SlipperyWorldNkSubjects, SkipCleanlyRecordingNothingWhenPsiInIsAbsent) {
+TEST(SlipperyWorldAsFormulaSubjects, SkipCleanlyRecordingNothingWhenPsiInIsAbsent) {
   const BenchCase c =
       FamilyNamed("knowledge-chain-inert").instantiate(Params(2, true));
   ASSERT_FALSE(c.psi_in.has_value())
       << "sanity: knowledge-chain-inert is tier t2 and declares no psi_in "
         "(tests/bench_suite_test.cpp TierDeclaration)";
-  for (const std::string& subject_name : kNkSubjects) {
+  for (const std::string& subject_name : kAsFormulaSubjects) {
     SCOPED_TRACE("subject=" + subject_name);
     const std::vector<BenchRow> rows =
         run_bench_case(c, SubjectNamed(subject_name));
     EXPECT_TRUE(rows.empty())
-        << "a BenchCase with no psi_in must make a -nk subject skip "
+        << "a BenchCase with no psi_in must make a -as-formula subject skip "
           "cleanly (D7), recording nothing -- got " << rows.size()
         << " row(s)";
   }
 }
 
 // ---------------------------------------------------------------------------
-// Unit (D7): the -nk partition really has Iknown = Oknown = empty. Not
+// Unit (D7): the -as-formula partition really has Iknown = Oknown = empty. Not
 // observable directly (the demoted VariablePartition is internal to the
 // subject), so this is the black-box proof D7 itself names: "Order matters
 // ... enforced by a throw, not by convention" -- trivial_transducer throws
 // std::invalid_argument whenever the role's produced slice (Iknown for t_in)
 // is non-empty (include/ltlf_ek/output_labeled_transducer.hpp). Both Phase 1
-// families have non-empty domain Iknown (the position APs, D1), so a -nk
+// families have non-empty domain Iknown (the position APs, D1), so a -as-formula
 // subject that did NOT demote Iknown before building its trivial transducer
 // would throw here. It must not.
 // ---------------------------------------------------------------------------
 
-TEST(SlipperyWorldNkSubjects, DemotesKnownVariablesBeforeBuildingTheTrivialTransducer) {
+TEST(SlipperyWorldAsFormulaSubjects, DemotesKnownVariablesBeforeBuildingTheTrivialTransducer) {
   for (const std::string& family_name : kPhase1Families) {
     for (std::int64_t n : {2, 3}) {
       for (bool realizable : {true, false}) {
@@ -244,7 +244,7 @@ TEST(SlipperyWorldNkSubjects, DemotesKnownVariablesBeforeBuildingTheTrivialTrans
             << "sanity: the domain partition must have non-empty Iknown "
               "(D1: the position APs) for this to be a meaningful demotion "
               "check";
-        for (const std::string& subject_name : kNkSubjects) {
+        for (const std::string& subject_name : kAsFormulaSubjects) {
           if (MethodInfeasibleHere(subject_name, family_name, n)) continue;
           SCOPED_TRACE("subject=" + subject_name);
           EXPECT_NO_THROW({
@@ -252,7 +252,7 @@ TEST(SlipperyWorldNkSubjects, DemotesKnownVariablesBeforeBuildingTheTrivialTrans
                 run_bench_case(c, SubjectNamed(subject_name));
             (void)rows;
           }) << "trivial_transducer throws when Iknown is non-empty (D7); a "
-               "throw here means the -nk subject built its transducer "
+               "throw here means the -as-formula subject built its transducer "
                "against the DOMAIN partition instead of the demoted one";
         }
       }

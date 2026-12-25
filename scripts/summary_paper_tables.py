@@ -4,8 +4,8 @@
     python3 scripts/summary_paper_tables.py SWEEP.json OUT_DIR
 
 Writes OUT_DIR/rq1.tex, rq2.tex (tabular bodies for tab:rq1, tab:rq2) and prune-ratio.tex,
-speedup.tex (pgfplots series for fig:prune, fig:speedup). The knowledge / no-knowledge pair is
-`otf-mtdfa-product-otfsolve-simp` against `otf-mtdfa-product-nk-otfsolve-simp`; ltlfsynt is full
+speedup.tex (pgfplots series for fig:prune, fig:speedup). The knowledge / knowledge-as-formula pair is
+`otf-mtdfa-product-otfsolve-simp` against `otf-mtdfa-product-as-formula-otfsolve-simp`; ltlfsynt is full
 synthesis, with the summed stage times it prints as its internal time: the stages column is their
 median, followed by (min--max) over every repetition when the sweep recorded them and they differ.
 """
@@ -22,14 +22,14 @@ import sweep_report  # noqa: E402
 from sweep_report import family_group  # noqa: E402
 
 SIMP = "otf-mtdfa-product-otfsolve-simp"
-SIMP_NK = "otf-mtdfa-product-nk-otfsolve-simp"
-# RQ1 alone also lists the explicit and MTDFA variants; each is a (knowledge, no-knowledge) pair.
+SIMP_AS_FORMULA = "otf-mtdfa-product-as-formula-otfsolve-simp"
+# RQ1 alone also lists the explicit and MTDFA variants; each is a (knowledge, knowledge-as-formula) pair.
 RQ1_VARIANTS = [
-    ("dfa", "dfa-product", "dfa-product-nk"),
-    ("nfa", "nfa-product", "nfa-product-nk"),
-    ("mtdfa", "mtdfa-product", "mtdfa-product-nk"),
-    ("mtnfa", "mtnfa-product", "mtnfa-product-nk"),
-    ("otf-solve-simp", SIMP, SIMP_NK),
+    ("dfa", "dfa-product", "dfa-product-as-formula"),
+    ("nfa", "nfa-product", "nfa-product-as-formula"),
+    ("mtdfa", "mtdfa-product", "mtdfa-product-as-formula"),
+    ("mtnfa", "mtnfa-product", "mtnfa-product-as-formula"),
+    ("otf-solve-simp", SIMP, SIMP_AS_FORMULA),
 ]
 
 
@@ -39,6 +39,34 @@ def _med(xs):
 
 def _fmt_ms(ms):
     return "n/a" if ms is None else f"{ms:.2f}"
+
+
+def _fmt_range(r):
+    """`median (min--max)` of a (min, median, max) in ms, or `n/a` for none."""
+    return "n/a" if r is None else f"{r[1]:.2f} ({r[0]:.2f}--{r[2]:.2f})"
+
+
+def _pool(ranges):
+    """One (min, median, max) over several cells' (min, median, max): the median of the cells' medians
+    between the lowest minimum and the highest maximum. None when there are no cells."""
+    ranges = list(ranges)
+    if not ranges:
+        return None
+    return (min(r[0] for r in ranges), statistics.median(r[1] for r in ranges), max(r[2] for r in ranges))
+
+
+def stage_sums(timings):
+    """(family, n, realizable, subject) -> (min, median, max) in ms of the cell's stage sum over its
+    repetitions, for the cells whose every repeat finished. The stage sum is the `wall_total` row, which
+    sums the canonical stages (`simplification` included for the `-simp` subjects)."""
+    markers = sweep_report.cell_markers(timings)
+    out = {}
+    for r in timings:
+        key = (r["family"], r["n"], r["realizable"], r["subject"])
+        if r["stage"] == "wall_total" and r.get("median_ns") is not None and r.get("repetition_ns") \
+                and key not in markers:
+            out[key] = (min(r["repetition_ns"]) / 1e6, r["median_ns"] / 1e6, max(r["repetition_ns"]) / 1e6)
+    return out
 
 
 def _fmt_speedup(x, bound=False):
@@ -88,17 +116,30 @@ def _largest_n(sweep, group):
 def rq2(sweep):
     """Per family (slippery by arm) at its own largest N: knowledge vs no knowledge, and ltlfsynt.
 
+    Each side is the median stage sum with its min--max over the repetitions. ltlfsynt's full time
+    carries its range; its `--verbose` stage sum is recorded as a median only, so it carries none.
+
     A column reads `t/o`, `mem` or `fail` (the worst, `fail` > `mem` > `t/o`) when any of the
     family's cells did not finish on that side, never a median over the cells that did. With the
-    no-knowledge side timed out the speed-up becomes the lower bound sweep_pairs counts at timeout
-    over the knowledge median; with the knowledge side unfinished it is `n/a`. The ltlfsynt stages
-    column is the median stage sum, with (min--max) of every repetition when all the cells recorded
-    them and the two differ. A no-knowledge cell
+    as-formula side timed out the speed-up becomes the lower bound sweep_pairs counts at timeout
+    over the knowledge median; with the knowledge side unfinished it is `n/a`. Where every cell
+    finished, the speed-up is the ratio of the two printed medians, so a row recomputes from itself.
+    The ltlfsynt stages column is the median stage sum, with (min--max) of every repetition when all
+    the cells recorded them and the two differ. An as-formula cell
     that ran out of memory or crashed gives neither a speed-up nor a bound; `excluded` counts them.
     """
     largest = _largest_n(sweep, lambda family: family)
-    pairs = sweep_pairs.build_rows(sweep, SIMP, SIMP_NK, arms=True)
+    timeout_ms = sweep["provenance"]["timeout_seconds"] * 1e3
+    pairs = sweep_pairs.build_rows(sweep, SIMP, SIMP_AS_FORMULA, arms=True)
     ltlfsynt_ms = _ltlfsynt_ns(sweep, group=lambda family: family)
+    sums = defaultdict(list)
+    for (fam, cell_n, _, subject), rng in stage_sums(sweep["timings"]).items():
+        sums[(fam, cell_n, subject)].append(rng)
+    lt_full = defaultdict(list)
+    for r in sweep["ltlfsynt"]:
+        if r["status"] == "ok" and r.get("ltlfsynt_repetition_ns"):
+            reps = [x / 1e6 for x in r["ltlfsynt_repetition_ns"]]
+            lt_full[(r["family"], r["n"])].append((min(reps), r["ltlfsynt_median_ns"] / 1e6, max(reps)))
     lt_timed_out = {(r["family"], r["n"]) for r in sweep["ltlfsynt"] if sweep_report.ltlfsynt_timed_out(r)}
     rows = []
     for g in sorted({g for g, _ in pairs}):
@@ -106,15 +147,16 @@ def rq2(sweep):
         p = pairs.get((g, n))
         if p is None:
             continue
-        full, internal, spread = ltlfsynt_ms.get((g, n), (None, None, None))
+        internal, spread = ltlfsynt_ms.get((g, n), (None, None, None))[1:]
         if (g, n) in lt_timed_out:
             full = internal = "t/o"
         else:
-            full, internal = _fmt_ms(full), _fmt_ms(internal)
+            full, internal = _fmt_range(_pool(lt_full[(g, n)])), _fmt_ms(internal)
             if spread is not None and spread[0] != spread[1]:
                 internal += f" ({_fmt_ms(spread[0])}--{_fmt_ms(spread[1])})"
-        knowledge = _fmt_ms(p["ek_ms"])
-        no_knowledge = _fmt_ms(p["formula_ms"])
+        k_pool, af_pool = _pool(sums[(g, n, SIMP)]), _pool(sums[(g, n, SIMP_AS_FORMULA)])
+        knowledge = _fmt_range(k_pool)
+        no_knowledge = _fmt_range(af_pool)
         if p["ek_finished"] < p["cells"]:
             knowledge = p["ek_marker"] or "n/a"
             speedup = "n/a"
@@ -126,8 +168,12 @@ def rq2(sweep):
             no_knowledge = p["formula_marker"]
             speedup = _fmt_speedup(p["bound"], bound=True) if p["bound"] is not None \
                 else _fmt_speedup(p["speedup"])
+            if p["unfinished"] == p["cells"]:
+                # Every cell timed out: the bound is the timeout over the knowledge median printed.
+                speedup = _fmt_speedup(timeout_ms / k_pool[1], bound=True)
         else:
-            speedup = _fmt_speedup(p["speedup"])
+            # Every cell finished on both sides: the ratio of the two medians the cells print.
+            speedup = _fmt_speedup(af_pool[1] / k_pool[1]) if af_pool else _fmt_speedup(p["speedup"])
         rows.append([g, f"{n}", knowledge, no_knowledge, speedup, str(p["failed"]), full, internal])
     head = ["family", "$N$", "knowledge (ms)", "no knowledge (ms)", "knowledge speed-up",
             "excluded", "\\tool{ltlfsynt} (ms)", "\\tool{ltlfsynt} stages (ms; min--max)"]
@@ -156,11 +202,12 @@ def cross_method_disagreements(sweep):
 
 
 def rq1(sweep):
-    """Per family at its own largest N: each variant's median wall time with / without knowledge.
+    """Per family at its own largest N: each variant's median stage sum (min--max over the repetitions)
+    with / without knowledge.
 
     A variant reads `t/o`, `mem` or `fail` (the worst of its cells) when any of the family's cells
     has an unfinished repeat, so a median is always over every cell the family ran. A variant the
-    family never ran (no psi_in, so no -nk subject), or with an unfinished cell that has no marker,
+    family never ran (no psi_in, so no -as-formula subject), or with an unfinished cell that has no marker,
     reads `n/a`.
     The last column counts the family's ltlfsynt verdicts that differ from its declared verdict, over every N.
     """
@@ -170,11 +217,11 @@ def rq1(sweep):
     def at_largest(fam, n):
         return n == largest[family_group(fam)]
 
-    wall = sweep_report.finished_wall(sweep["timings"])
+    sums = stage_sums(sweep["timings"])
     meds = defaultdict(list)
-    for (fam, cell_n, _, subject), (_, med) in wall.items():
+    for (fam, cell_n, _, subject), rng in sums.items():
         if at_largest(fam, cell_n):
-            meds[(family_group(fam), subject)].append(med / 1e6)
+            meds[(family_group(fam), subject)].append(rng)
     markers = sweep_report.cell_markers(sweep["timings"])
     cell_marker = defaultdict(list)
     for (fam, cell_n, _, subject), m in markers.items():
@@ -193,11 +240,11 @@ def rq1(sweep):
             return "n/a"
         if len(meds[(g, subject)]) < cells_ran[(g, subject)]:
             return sweep_report.worst_marker(cell_marker[(g, subject)]) or "n/a"
-        return _fmt_ms(_med(meds[(g, subject)]))
+        return _fmt_range(_pool(meds[(g, subject)]))
 
-    rows = [[g] + [f"{cell(g, k)} / {cell(g, nk)}" for _, k, nk in RQ1_VARIANTS] + [str(mismatches[g])]
+    rows = [[g, f"{largest[g]}"] + [f"{cell(g, k)} / {cell(g, af)}" for _, k, af in RQ1_VARIANTS] + [str(mismatches[g])]
             for g in groups]
-    head = ["family"] + [name for name, _, _ in RQ1_VARIANTS] + ["\\tool{ltlfsynt} vs declared"]
+    head = ["family", "$N$"] + [name for name, _, _ in RQ1_VARIANTS] + ["\\tool{ltlfsynt} vs declared"]
     return _tabular(head, rows)
 
 
@@ -215,21 +262,49 @@ def _plot(rows, field):
 def prune_ratio(sweep):
     """fig:prune: explored product roots of the otf-solve-simp pair, with knowledge over without."""
     rows = defaultdict(dict)
-    for (g, n), r in sweep_pairs.build_rows(sweep, SIMP, SIMP_NK).items():
+    for (g, n), r in sweep_pairs.build_rows(sweep, SIMP, SIMP_AS_FORMULA).items():
         rows[g][n] = r
     return _plot(rows, "roots")
 
 
-def speedup(sweep):
-    """fig:speedup: ltlfsynt full synthesis over the knowledge subject, per family.
+SPEEDUP_FLOOR_MS = 100.0
 
-    A point is plotted only where every cell of the family at that N finished on both sides, so no
-    point is a median over a subset; an N with a timed-out or failed cell has no point.
+
+def speedup(sweep):
+    """fig:speedup: ltlfsynt over the knowledge subject, per family, over every N it ran.
+
+    The ratio is of median stage sums: ltlfsynt's summed `--verbose` stages over the knowledge
+    subject's stage sum. The error bar is that ratio at the knowledge side's max and min over the
+    repetitions; ltlfsynt's stage sum is recorded as a median only, so it adds no spread.
+    A point is drawn only where every cell of the family at that N finished on both sides and the
+    faster side's median is at least SPEEDUP_FLOOR_MS.
     """
-    rows = sweep_report.build_rows(sweep, SIMP)
-    complete = {g: {n: dict(r, speedup_med=r["speedup_med"] if r["both"] == r["total"] else None)
-                    for n, r in by_n.items()} for g, by_n in rows.items()}
-    return _plot(complete, "speedup_med")
+    ek = defaultdict(list)
+    for (fam, n, real, subject), rng in stage_sums(sweep["timings"]).items():
+        if subject == SIMP:
+            ek[(family_group(fam), n)].append(((fam, n, real), rng))
+    cells = defaultdict(int)
+    for fam, n, real in {(r["family"], r["n"], r["realizable"]) for r in sweep["timings"]
+                         if r["subject"] == SIMP}:
+        cells[(family_group(fam), n)] += 1
+    lt = {(r["family"], r["n"], r["realizable"]): r["ltlfsynt_internal_ns"] / 1e6
+          for r in sweep["ltlfsynt"] if r["status"] == "ok" and r.get("ltlfsynt_internal_ns")}
+    lines = []
+    for g in sorted({g for g, _ in ek}):
+        points = []
+        for (grp, n), found in sorted(ek.items()):
+            if grp != g or len(found) < cells[(g, n)] or any(key not in lt for key, _ in found):
+                continue
+            lo, med, hi = _pool(rng for _, rng in found)
+            lt_med = statistics.median(lt[key] for key, _ in found)
+            if min(lt_med, med) < SPEEDUP_FLOOR_MS:
+                continue
+            ratio = lt_med / med
+            points.append(f"({n},{ratio:.4g}) += (0,{lt_med / lo - ratio:.4g}) -= (0,{ratio - lt_med / hi:.4g})")
+        if points:
+            lines.append("\\addplot+[error bars/.cd, y dir=both, y explicit] coordinates {"
+                         + " ".join(points) + "};\n\\addlegendentry{" + g + "}")
+    return "\n".join(lines) + "\n"
 
 
 def render(sweep):

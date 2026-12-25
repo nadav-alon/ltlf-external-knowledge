@@ -17,12 +17,12 @@ def structural(family, n, real, subject, value, metric="product_states"):
             "metric": metric, "value": value}
 
 
-# One cell: raw nk-product ratio 7/2, minimized 3/2.
+# One cell: raw as-formula product ratio 7/2, minimized 3/2.
 _RAW_AND_MINIMIZED = [
     structural("fam", 2, True, sr.EK_PRODUCT, 7),
-    structural("fam", 2, True, sr.EK_NK, 2),
+    structural("fam", 2, True, sr.EK_AS_FORMULA, 2),
     structural("fam", 2, True, sr.EK_PRODUCT, 3, sr.PRODUCT_STATES_MIN),
-    structural("fam", 2, True, sr.EK_NK, 2, sr.PRODUCT_STATES_MIN)]
+    structural("fam", 2, True, sr.EK_AS_FORMULA, 2, sr.PRODUCT_STATES_MIN)]
 
 
 def lt(family, n, real, ns, med, status="ok"):
@@ -150,29 +150,29 @@ class SweepReport(unittest.TestCase):
             timings=[timing("cons-prunes", 3, True, EK, 1, 1)],
             structural_rows=[structural("cons-prunes", 3, True, sr.EK_PRODUCT, 5),
                              structural("cons-prunes", 3, True, sr.EK_UNPRUNED, 10),
-                             structural("cons-prunes", 3, True, sr.EK_NK, 4)]))
+                             structural("cons-prunes", 3, True, sr.EK_AS_FORMULA, 4)]))
         self.assertEqual(rows["cons-prunes"][3]["prune"], 0.5)
-        self.assertEqual(rows["cons-prunes"][3]["prune_nk"], 1.25)
+        self.assertEqual(rows["cons-prunes"][3]["prune_as_formula"], 1.25)
 
-    def test_minimized_nk_ratio_is_the_nk_ratio_over_the_minimized_counts(self):
+    def test_minimized_as_formula_ratio_is_the_as_formula_ratio_over_the_minimized_counts(self):
         rows = sr.build_rows(sweep(
             timings=[timing("fam", 2, True, EK, 1, 1)],
             structural_rows=_RAW_AND_MINIMIZED))
-        self.assertEqual(rows["fam"][2]["prune_nk"], 3.5)
-        self.assertEqual(rows["fam"][2]["nk_ratio_min"], 1.5)
+        self.assertEqual(rows["fam"][2]["prune_as_formula"], 3.5)
+        self.assertEqual(rows["fam"][2]["as_formula_ratio_min"], 1.5)
 
     def test_minimized_ratio_is_n_a_without_the_minimized_counts(self):
         rows = sr.build_rows(sweep(
             timings=[timing("fam", 2, True, EK, 1, 1)],
             structural_rows=[structural("fam", 2, True, sr.EK_PRODUCT, 7),
-                             structural("fam", 2, True, sr.EK_NK, 2)]))
-        self.assertIsNone(rows["fam"][2].get("nk_ratio_min"))
+                             structural("fam", 2, True, sr.EK_AS_FORMULA, 2)]))
+        self.assertIsNone(rows["fam"][2].get("as_formula_ratio_min"))
 
     def test_the_table_prints_the_minimized_ratio_beside_the_raw_one(self):
         out = sr.render(sweep(
             timings=[timing("fam", 2, True, EK, 1, 1)],
             structural_rows=_RAW_AND_MINIMIZED))
-        self.assertIn("| nk-product ratio | minimized nk-product ratio |", out)
+        self.assertIn("| as-formula product ratio | minimized as-formula product ratio |", out)
         self.assertIn("| 3.500 | 1.500 |", out)
 
     def test_the_header_says_ltlfsynt_runs_as_full_synthesis(self):
@@ -181,7 +181,7 @@ class SweepReport(unittest.TestCase):
 
     def test_the_header_defines_the_minimized_ratio_and_its_sink_treatment(self):
         header = sr.render(sweep()).split("## ")[0]
-        self.assertIn("minimized nk-product ratio", header)
+        self.assertIn("minimized as-formula product ratio", header)
         self.assertIn("completion sink is counted on neither side", header)
 
     def test_a_timed_out_ek_cell_is_not_a_finished_cell(self):
@@ -294,79 +294,79 @@ class SweepReport(unittest.TestCase):
         self.assertIn("No speedup over ltlfsynt: no cell finished on both sides.", out)
         self.assertNotIn("psi_in, so", out)
 
-    def test_a_partially_timed_out_nk_cell_enters_the_in_process_lower_bound(self):
+    def test_a_partially_timed_out_as_formula_cell_enters_the_in_process_lower_bound(self):
         rows = sr.build_rows(sweep(timings=[
             timing("f", 2, True, EK, 1, 1e9),
-            timing("f", 2, True, sr.OTF_NK, 0, None, stage="PARTIAL_TIMEOUT_3_of_5")]))
-        self.assertEqual(rows["f"][2]["nk_bounded"], 1)
+            timing("f", 2, True, sr.OTF_AS_FORMULA, 0, None, stage="PARTIAL_TIMEOUT_3_of_5")]))
+        self.assertEqual(rows["f"][2]["as_formula_bounded"], 1)
 
-    def test_in_process_speedup_is_the_nk_median_over_the_ek_median(self):
+    def test_in_process_speedup_is_the_as_formula_median_over_the_ek_median(self):
         rows = sr.build_rows(sweep(timings=[
-            timing("f", 2, True, EK, 1, 4), timing("f", 2, True, sr.OTF_NK, 1, 10)]))
+            timing("f", 2, True, EK, 1, 4), timing("f", 2, True, sr.OTF_AS_FORMULA, 1, 10)]))
         self.assertEqual(rows["f"][2]["inproc_speedup"], 10 / 4)
 
     def test_in_process_speedup_and_roots_ratio_ignore_the_subject_flag(self):
         s = sweep(
-            timings=[timing("f", 2, True, EK, 1, 4), timing("f", 2, True, sr.OTF_NK, 1, 10),
+            timings=[timing("f", 2, True, EK, 1, 4), timing("f", 2, True, sr.OTF_AS_FORMULA, 1, 10),
                      timing("f", 2, True, "mtdfa-product", 1, 99)],
             structural_rows=[structural("f", 2, True, EK, 9, sr.PRODUCT_MTDFA_ROOTS),
-                             structural("f", 2, True, sr.OTF_NK, 4, sr.PRODUCT_MTDFA_ROOTS),
+                             structural("f", 2, True, sr.OTF_AS_FORMULA, 4, sr.PRODUCT_MTDFA_ROOTS),
                              structural("f", 2, True, "mtdfa-product", 7, sr.PRODUCT_MTDFA_ROOTS)])
         self.assertEqual(sr.build_rows(s, "mtdfa-product")["f"][2]["inproc_speedup"], 10 / 4)
         self.assertEqual(sr.build_rows(s, "mtdfa-product")["f"][2]["roots_ratio"], 9 / 4)
 
-    def test_in_process_speedup_is_n_a_without_the_nk_subject(self):
+    def test_in_process_speedup_is_n_a_without_the_as_formula_subject(self):
         s = sweep(timings=[timing("f", 2, True, EK, 1, 4)])
         self.assertIsNone(sr.build_rows(s)["f"][2].get("inproc_speedup"))
         row = [l for l in sr.render(s).splitlines() if l.startswith("| 2 |")][0]
         self.assertTrue(row.endswith("| n/a | n/a |"), row)
 
-    def test_a_timed_out_nk_cell_has_no_in_process_speedup(self):
+    def test_a_timed_out_as_formula_cell_has_no_in_process_speedup(self):
         for stage in ("TIMEOUT", "PARTIAL_TIMEOUT_wall_total", "FAILED_x"):
             rows = sr.build_rows(sweep(timings=[
                 timing("f", 2, True, EK, 1, 4),
-                timing("f", 2, True, sr.OTF_NK, 1, 10, stage=stage)]))
+                timing("f", 2, True, sr.OTF_AS_FORMULA, 1, 10, stage=stage)]))
             self.assertIsNone(rows["f"][2].get("inproc_speedup"), stage)
 
-    def test_a_timed_out_nk_cell_where_ek_finished_gives_a_lower_bound_note(self):
+    def test_a_timed_out_as_formula_cell_where_ek_finished_gives_a_lower_bound_note(self):
         out = sr.render(sweep(timings=[
-            timing("f", 2, True, EK, 1, 4), timing("f", 2, True, sr.OTF_NK, 0, None, stage="TIMEOUT"),
-            timing("f", 2, False, EK, 1, 4), timing("f", 2, False, sr.OTF_NK, 1, 10)]))
-        self.assertIn("otf-mtdfa-product-nk timed out (20 s) at N=2 in 1 of 2 cells where "
+            timing("f", 2, True, EK, 1, 4), timing("f", 2, True, sr.OTF_AS_FORMULA, 0, None, stage="TIMEOUT"),
+            timing("f", 2, False, EK, 1, 4), timing("f", 2, False, sr.OTF_AS_FORMULA, 1, 10)]))
+        self.assertIn("otf-mtdfa-product-as-formula timed out (20 s) at N=2 in 1 of 2 cells where "
                       "otf-mtdfa-product finished: in-process speedup at least ", out)
 
-    def test_no_lower_bound_note_when_the_nk_cell_finished(self):
+    def test_no_lower_bound_note_when_the_as_formula_cell_finished(self):
         out = sr.render(sweep(timings=[
-            timing("f", 2, True, EK, 1, 4), timing("f", 2, True, sr.OTF_NK, 1, 10)]))
+            timing("f", 2, True, EK, 1, 4), timing("f", 2, True, sr.OTF_AS_FORMULA, 1, 10)]))
         self.assertNotIn("in-process speedup at least", out)
 
     def test_a_timed_out_ek_cell_has_no_in_process_speedup(self):
         rows = sr.build_rows(sweep(timings=[
             timing("f", 2, True, EK, 1, 4, stage="TIMEOUT"),
-            timing("f", 2, True, sr.OTF_NK, 1, 10)]))
+            timing("f", 2, True, sr.OTF_AS_FORMULA, 1, 10)]))
         self.assertIsNone(rows["f"][2].get("inproc_speedup"))
 
-    def test_explored_roots_ratio_is_ek_roots_over_nk_roots(self):
+    def test_explored_roots_ratio_is_ek_roots_over_as_formula_roots(self):
         rows = sr.build_rows(sweep(
-            timings=[timing("f", 2, True, EK, 1, 1), timing("f", 2, True, sr.OTF_NK, 1, 1)],
+            timings=[timing("f", 2, True, EK, 1, 1), timing("f", 2, True, sr.OTF_AS_FORMULA, 1, 1)],
             structural_rows=[
                 structural("f", 2, True, EK, 9, sr.PRODUCT_MTDFA_ROOTS),
-                structural("f", 2, True, sr.OTF_NK, 4, sr.PRODUCT_MTDFA_ROOTS)]))
+                structural("f", 2, True, sr.OTF_AS_FORMULA, 4, sr.PRODUCT_MTDFA_ROOTS)]))
         self.assertEqual(rows["f"][2]["roots_ratio"], 9 / 4)
 
     def test_explored_roots_ratio_leaves_out_a_cell_that_did_not_finish(self):
-        for ek_stage, nk_stage in (("TIMEOUT", "wall_total"), ("wall_total", "TIMEOUT")):
+        for ek_stage, as_formula_stage in (("TIMEOUT", "wall_total"), ("wall_total", "TIMEOUT")):
             rows = sr.build_rows(sweep(
                 timings=[timing("f", 2, True, EK, 1, 1, stage=ek_stage),
-                         timing("f", 2, True, sr.OTF_NK, 1, 1, stage=nk_stage)],
+                         timing("f", 2, True, sr.OTF_AS_FORMULA, 1, 1, stage=as_formula_stage)],
                 structural_rows=[
                     structural("f", 2, True, EK, 9, sr.PRODUCT_MTDFA_ROOTS),
-                    structural("f", 2, True, sr.OTF_NK, 4, sr.PRODUCT_MTDFA_ROOTS)]))
-            self.assertIsNone(rows["f"][2].get("roots_ratio"), (ek_stage, nk_stage))
+                    structural("f", 2, True, sr.OTF_AS_FORMULA, 4, sr.PRODUCT_MTDFA_ROOTS)]))
+            self.assertIsNone(rows["f"][2].get("roots_ratio"), (ek_stage, as_formula_stage))
 
-    def test_explored_roots_ratio_is_n_a_without_the_nk_roots(self):
+    def test_explored_roots_ratio_is_n_a_without_the_as_formula_roots(self):
         rows = sr.build_rows(sweep(
-            timings=[timing("f", 2, True, EK, 1, 1), timing("f", 2, True, sr.OTF_NK, 1, 1)],
+            timings=[timing("f", 2, True, EK, 1, 1), timing("f", 2, True, sr.OTF_AS_FORMULA, 1, 1)],
             structural_rows=[structural("f", 2, True, EK, 9, sr.PRODUCT_MTDFA_ROOTS)]))
         self.assertIsNone(rows["f"][2].get("roots_ratio"))
 

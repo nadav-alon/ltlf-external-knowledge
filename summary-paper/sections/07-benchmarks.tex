@@ -34,7 +34,7 @@ Every family also comes in a realizable and an unrealizable variant.
 \guide{cons-prunes, cons-inert, mirror-small, mirror-degenerate, parity-t3, knowledge-chain(-inert),
 co-generated, \ldots}
 
-\textbf{\texttt{cons-prunes}}: $\varphi_n = F(k \wedge X[!]^n k)$, where $k$ is a known input that $\Tin$ sets to true at every step.
+\textbf{\texttt{cons-prunes}}: $\varphi_n = \F(k \wedge \Xs^n k)$, where $k$ is a known input that $\Tin$ sets to true at every step.
 The DFA of $\varphi_n$ has exponentially many states, but with $k$ always true only $n+1$ of them are reachable, so this is the best case for pruning.
 
 \textbf{\texttt{cons-inert}}: the same $\varphi_n$, but $k$ is a free output and the knowledge is trivial, so nothing is pruned and the family measures only the cost of the product.
@@ -81,17 +81,17 @@ They are not timed; we only check that the methods agree with \tool{ltlfsynt} an
 \toprule
 Family & $\varphi_n$ & $\Tin$ & Purpose \\
 \midrule
-\texttt{cons-prunes} & $F(k \wedge X[!]^n k)$ & 1 state, $G\,k$ & best-case pruning \\
-\texttt{cons-inert} & $F(k \wedge X[!]^n k)$, $k \in \Ofree$ & trivial & cost of the product alone \\
-\texttt{mirror-small} & $F(v \wedge X[!]^n \neg X[!]\top)$ & trivial & NFA much smaller than DFA \\
-\texttt{mirror-degenerate} & $F(v \wedge X[!]^n v)$ & trivial & NFA as large as DFA \\
-\texttt{knowledge-chain} & $F(k \wedge X[!]^n k)$ & $n$-state chain & large $\Tin$, pruning \\
-\texttt{knowledge-chain-inert} & $F(v \wedge X[!]^n v)$ & $n$-state counter & large $\Tin$, no pruning \\
-\texttt{parity-t3} & $F(k \wedge X[!]^n k)$ & 2-state parity & $\Tin$ with no $\psiin$ \\
-\texttt{co-generated} & $G(a_0 \rightarrow X^n k \wedge \ldots)$ & $2^n$-state delay & realizable only with knowledge \\
+\texttt{cons-prunes} & $\F(k \wedge \Xs^n k)$ & 1 state, $\G\,k$ & best-case pruning \\
+\texttt{cons-inert} & $\F(k \wedge \Xs^n k)$, $k \in \Ofree$ & trivial & cost of the product alone \\
+\texttt{mirror-small} & $\F(v \wedge \Xs^n \neg \Xs\top)$ & trivial & NFA much smaller than DFA \\
+\texttt{mirror-degenerate} & $\F(v \wedge \Xs^n v)$ & trivial & NFA as large as DFA \\
+\texttt{knowledge-chain} & $\F(k \wedge \Xs^n k)$ & $n$-state chain & large $\Tin$, pruning \\
+\texttt{knowledge-chain-inert} & $\F(v \wedge \Xs^n v)$ & $n$-state counter & large $\Tin$, no pruning \\
+\texttt{parity-t3} & $\F(k \wedge \Xs^n k)$ & 2-state parity & $\Tin$ with no $\psiin$ \\
+\texttt{co-generated} & $\G(a_0 \rightarrow \X^n k \wedge \ldots)$ & $2^n$-state delay & realizable only with knowledge \\
 \midrule
-\texttt{slippery-*} & $F(\text{cell})$ & grid position & cost of the folded formula \\
-\texttt{hidden-counter} & $o \leftrightarrow X[!]\,k$ & $2^n$-state counter & large $\Tin$, one-step prediction \\
+\texttt{slippery-*} & $\F(\text{cell})$ & grid position & cost of the folded formula \\
+\texttt{hidden-counter} & $o \leftrightarrow \Xs\,k$ & $2^n$-state counter & large $\Tin$, one-step prediction \\
 \midrule
 SYNTCOMP \texttt{tlsf-fin} & 1717 instances & extracted & real specifications \\
 Generated corpus & random & random & cross-checks (RQ1) \\
@@ -102,9 +102,9 @@ Generated corpus & random & random & cross-checks (RQ1) \\
 \subsection{Experimental Setup}
 \guide{Machine, build type, Spot version, commit, repeats, timeout, budget.}
 
-All timings come from one sweep on a computing cluster (HPC), on nodes \texttt{cn01} and \texttt{cn16}, both Intel Xeon Gold 6130 at 2.10\,GHz.
-Each case runs the Release build at commit \texttt{4e3beec} with Spot 2.15.1 in its own process, with a 20\,s timeout, for $n$ up to 6; the reported time is the median of five repeats.
-The committed run is \texttt{docs/runs/2026-11-14-summary-paper-sweep.json}.
+All timings come from one sweep on a computing cluster (HPC), on nodes \texttt{cn01}, \texttt{cn23}, \texttt{cn29} and \texttt{cn30}, both Intel Xeon Gold 6130 at 2.10\,GHz.
+Each case runs the Release build at commit \texttt{6c774e2} with Spot 2.15.1 in its own process, with a 20\,s timeout, for $n$ up to 12; the reported time is the median of three interleaved repeats.
+The committed run is \texttt{docs/runs/2026-12-19-race.json}.
 The timing sweep covers every parametric family except \texttt{parity-t3}, which has no \tool{ltlfsynt} baseline to time against, plus the three \texttt{slippery-*} variants and \texttt{hidden-counter}.
 The RQ1 correctness checks ran on the developer's desktop, not on the HPC, and are machine-independent.
 The SYNTCOMP verdict cross-checks come from the 2026-08-18 SYNTCOMP-fin sweep (\texttt{docs/runs/2026-08-18-syntcomp-fin-sweep.json}), run on the desktop with tools built at commit \texttt{40c5d72} and Spot 2.15.1.

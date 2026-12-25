@@ -15,8 +15,8 @@ from collections import defaultdict
 EK_SUBJECT = "otf-mtdfa-product"
 EK_UNPRUNED = "dfa-product-unpruned"
 EK_PRODUCT = "dfa-product"
-EK_NK = "dfa-product-nk"
-OTF_NK = "otf-mtdfa-product-nk"
+EK_AS_FORMULA = "dfa-product-as-formula"
+OTF_AS_FORMULA = "otf-mtdfa-product-as-formula"
 PRODUCT_STATES_MIN = "product_states_min"
 PRODUCT_MTDFA_ROOTS = "product_mtdfa_roots"
 
@@ -96,20 +96,20 @@ def ltlfsynt_timed_out(row):
 
 
 def build_rows(sweep, subject=EK_SUBJECT):
-    """{group: {n: {'cells', 'both', 'total', 'lt_timeouts', 'lt_bounded', 'lt_errors', 'prune', 'prune_nk', 'nk_ratio_min', 'inproc_speedup', 'roots_ratio', 'internal_speedup', 'internal_missing', 'inproc_bound', 'nk_bounded', 'ek_med', 'ek_min', 'lt_med', 'lt_min',
+    """{group: {n: {'cells', 'both', 'total', 'lt_timeouts', 'lt_bounded', 'lt_errors', 'prune', 'prune_as_formula', 'as_formula_ratio_min', 'inproc_speedup', 'roots_ratio', 'internal_speedup', 'internal_missing', 'inproc_bound', 'as_formula_bounded', 'ek_med', 'ek_min', 'lt_med', 'lt_min',
     'speedup_med', 'speedup_min', 'bound'}}}; a figure is None when no cell has it."""
     wall = finished_wall(sweep["timings"])
     with_k = _metric_by_cell(sweep["structural"], EK_PRODUCT)
     without_k = _metric_by_cell(sweep["structural"], EK_UNPRUNED)
-    nk_k = _metric_by_cell(sweep["structural"], EK_NK)
+    as_formula_k = _metric_by_cell(sweep["structural"], EK_AS_FORMULA)
     with_k_min = _metric_by_cell(sweep["structural"], EK_PRODUCT, PRODUCT_STATES_MIN)
-    nk_k_min = _metric_by_cell(sweep["structural"], EK_NK, PRODUCT_STATES_MIN)
+    as_formula_k_min = _metric_by_cell(sweep["structural"], EK_AS_FORMULA, PRODUCT_STATES_MIN)
     roots = _metric_by_cell(sweep["structural"], EK_SUBJECT, PRODUCT_MTDFA_ROOTS)
-    roots_nk = _metric_by_cell(sweep["structural"], OTF_NK, PRODUCT_MTDFA_ROOTS)
-    nk_timeout = {
+    roots_as_formula = _metric_by_cell(sweep["structural"], OTF_AS_FORMULA, PRODUCT_MTDFA_ROOTS)
+    as_formula_timeout = {
         (r["family"], r["n"], r["realizable"])
         for r in sweep["timings"]
-        if r["subject"] == OTF_NK
+        if r["subject"] == OTF_AS_FORMULA
         and (r["stage"] == "TIMEOUT" or r["stage"].startswith("PARTIAL_TIMEOUT_"))
     }
     lt = {
@@ -144,16 +144,16 @@ def build_rows(sweep, subject=EK_SUBJECT):
         c = cells[family_group(fam)][n]
         c["total"].append(1)
         _ratio(c, "prune", with_k, without_k, key)
-        _ratio(c, "prune_nk", with_k, nk_k, key)
-        _ratio(c, "nk_ratio_min", with_k_min, nk_k_min, key)
+        _ratio(c, "prune_as_formula", with_k, as_formula_k, key)
+        _ratio(c, "as_formula_ratio_min", with_k_min, as_formula_k_min, key)
         ek = wall.get(key + (subject,))
         row = lt.get(key)
-        otf_nk = wall.get(key + (OTF_NK,))
+        otf_as_formula = wall.get(key + (OTF_AS_FORMULA,))
         otf = wall.get(key + (EK_SUBJECT,))
-        if otf and otf_nk:
-            c["inproc_speedup"].append(otf_nk[1] / otf[1])
-            _ratio(c, "roots_ratio", roots, roots_nk, key)
-        if otf and key in nk_timeout:
+        if otf and otf_as_formula:
+            c["inproc_speedup"].append(otf_as_formula[1] / otf[1])
+            _ratio(c, "roots_ratio", roots, roots_as_formula, key)
+        if otf and key in as_formula_timeout:
             c["inproc_bound"].append(sweep["provenance"]["timeout_seconds"] * 1e9 / otf[1])
         if ek:
             c["ek_min"].append(ek[0])
@@ -187,7 +187,7 @@ def build_rows(sweep, subject=EK_SUBJECT):
                | {"cells": len(by_n[n]["ek_med"]), "both": len(by_n[n]["speedup_med"]),
                   "total": len(by_n[n]["total"]), "lt_timeouts": len(by_n[n]["lt_timeout"]),
                   "lt_bounded": len(by_n[n]["bound"]),
-                  "nk_bounded": len(by_n[n]["inproc_bound"]),
+                  "as_formula_bounded": len(by_n[n]["inproc_bound"]),
                   "lt_errors": len(by_n[n]["lt_error"]),
                   "lt_na": len(by_n[n]["lt_na"]),
                   "ek_unfinished": _unfinished_note({m: len(by_n[n]["ek_marker_" + m]) for m in _SEVERITY}),
@@ -265,9 +265,9 @@ def _headline(by_n, timeout_s):
             lines += ["", f"ltlfsynt timed out ({timeout_s} s) at N={n} in "
                           f"{r['lt_bounded']} of {r['total']} cells where EK finished: "
                           f"speedup at least {r['bound']:.2f}x (median lower bound)."]
-        if r["nk_bounded"]:
-            lines += ["", f"{OTF_NK} timed out ({timeout_s} s) at N={n} in "
-                          f"{r['nk_bounded']} of {r['total']} cells where {EK_SUBJECT} finished: "
+        if r["as_formula_bounded"]:
+            lines += ["", f"{OTF_AS_FORMULA} timed out ({timeout_s} s) at N={n} in "
+                          f"{r['as_formula_bounded']} of {r['total']} cells where {EK_SUBJECT} finished: "
                           f"in-process speedup at least {r['inproc_bound']:.2f}x "
                           "(median lower bound; the figure in the table leaves those cells out)."]
         if r["internal_missing"]:
@@ -318,16 +318,16 @@ def render(sweep, subject=EK_SUBJECT):
         "(it builds a strategy, not `--realizability`)",
         "- prune ratio: reachable product states with knowledge over without "
         "(`dfa-product` / `dfa-product-unpruned`)",
-        "- nk-product ratio: `dfa-product` over `dfa-product-nk` (psi_in folded into "
+        "- as-formula product ratio: `dfa-product` over `dfa-product-as-formula` (psi_in folded into "
         "the Goal; the same decision problem ltlfsynt is given)",
-        "- minimized nk-product ratio: the nk-product ratio with both products "
+        "- minimized as-formula product ratio: the as-formula product ratio with both products "
         "Moore-minimized before their states are counted (`product_states_min`); "
         "the completion sink is counted on neither side (a state with no path to "
         "acceptance adds nothing)",
-        f"- in-process speedup: `{OTF_NK}` median over `{EK_SUBJECT}` median, both timed "
+        f"- in-process speedup: `{OTF_AS_FORMULA}` median over `{EK_SUBJECT}` median, both timed "
         "in process, whatever --subject says; n/a for a family without a psi_in",
         f"- explored-roots ratio: `{PRODUCT_MTDFA_ROOTS}` of `{EK_SUBJECT}` over that of "
-        f"`{OTF_NK}`, whatever --subject says; n/a for a family without a psi_in",
+        f"`{OTF_AS_FORMULA}`, whatever --subject says; n/a for a family without a psi_in",
         "- a family's figure at N is the median over its cells (arm x realizable); "
         "all slippery-* arms are one family",
         f"- markers: `t/o` timed out ({prov['timeout_seconds']} s), `mem` ran out of memory, `fail` crashed; "
@@ -350,14 +350,14 @@ def render(sweep, subject=EK_SUBJECT):
                     "and the largest N rows are partial.**", ""]
     for group in sorted(rows):
         out += [f"## {group}", ""]
-        out += ["| N | cells | raced | prune ratio | nk-product ratio | minimized nk-product ratio | EK unfinished | EK med (ms) | EK min (ms) | "
+        out += ["| N | cells | raced | prune ratio | as-formula product ratio | minimized as-formula product ratio | EK unfinished | EK med (ms) | EK min (ms) | "
                 "ltlfsynt med (ms) | speedup (med) | speedup (min) | in-process speedup | explored-roots ratio | ltlfsynt internal speedup |",
                 "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
         for n, r in rows[group].items():
             out.append(
                 f"| {n} | {r['cells']} | {r['both']} | {_fmt(r.get('prune'), '{:.3f}')} "
-                f"| {_fmt(r.get('prune_nk'), '{:.3f}')} "
-                f"| {_fmt(r.get('nk_ratio_min'), '{:.3f}')} "
+                f"| {_fmt(r.get('prune_as_formula'), '{:.3f}')} "
+                f"| {_fmt(r.get('as_formula_ratio_min'), '{:.3f}')} "
                 f"| {r['ek_unfinished']} "
                 f"| {_fmt(r.get('ek_med') and r['ek_med'] / 1e6, '{:.2f}')} "
                 f"| {_fmt(r.get('ek_min') and r['ek_min'] / 1e6, '{:.2f}')} "

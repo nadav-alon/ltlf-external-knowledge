@@ -796,18 +796,18 @@ the existing term or update this file via `/glossary` — do not let drift happe
   LTLf formula simplifier (`spot::ltlf_simplifier`, what `ltlfsynt --simplify-formula`
   runs) before progression; the result is LTLf-equivalent to $\varphi$, so it is sound
   with any transducer. main.tex: none (implementation-only). The bench subjects
-  `otf-mtdfa-product-otfsolve-simp` and `otf-mtdfa-product-nk-otfsolve-simp` are the
+  `otf-mtdfa-product-otfsolve-simp` and `otf-mtdfa-product-as-formula-otfsolve-simp` are the
   `--otf-solve` subjects with the knob on.
   **`project_dependent_outputs`** (`--project-dependent-outputs`,
   `OtfMtdfaProduct(…, project_dependent_outputs=true)`) is experimental and a negative result: it gave no
-  ≥2× speedup over both NK and `ltlfsynt` on the hard families (#243,
+  ≥2× speedup over both the `as-formula` arm and `ltlfsynt` on the hard families (#243,
   `docs/runs/2026-11-14-full-hard-race.md`),
   and is kept so the race's projected arms can be rerun. The known
   outputs leave the controller's choice, each product row substituting
   $X_{dep} := \lambda_{T_{out}}(q)$ so the game is solved over $O_{free}$ only
   (the TACAS'24 mechanism). main.tex: `underspecified` — `def:outdep` has no
   soundness lemma yet, so the theory section does not claim it; §8 of the
-  summary paper reports these arms, and the race checks every verdict against NK
+  summary paper reports these arms, and the race checks every verdict against the `as-formula` arm
   and `ltlfsynt`. Not the *Projected live-letter region*, a different notion.
   Not `fix_dependent_outputs`, `--fix-dependent-outputs` or "fixed" (that word is
   reserved against *known* outputs; the paper's word is "project … out").
@@ -885,17 +885,22 @@ the existing term or update this file via `/glossary` — do not let drift happe
 - **`main.tex`:** Method 3.2 / 3.3 — key states on $[\psi]$ alone, collapsing
   transducer states.
 - **Definition:** merge product states sharing a formula part; bounds size by
-  the original DFA but **may lose knowledge**. Alg 3.2's merge as written (the first
-  pair to reach $[\psi]$ represents it) can be wrong in **both** directions; a union
-  merge can only lose a "realizable". The rule is the **first-rep merge**, with an
-  **exactness certificate** that checks each merged transition's successor pair is
-  *Knowledge-equivalent* to the representative of its $[\psi]$. With no certificate
-  conflict it loses nothing. After a conflict the **gate** runs: `verify_controller`
-  plus the bounded trace check against the real T_in/T_out. If the gate fails, or the
-  merged game is unrealizable, **union-reach** is solved: the union merge over the
-  pairs reachable in T_in alone × T_out alone, with `I_known`/`O_known` as environment
-  moves. An unrealizable result there is "unknown".
-- **C++:** `aggregate(...)`.
+  the original DFA but **loses knowledge**. The rule is Alg 3.2's **first-rep merge**:
+  the first transducer-state pair to reach $[\psi]$, in Method 3.1's breadth-first
+  order, is its **representative**, and the representative's `cons` filters the letters
+  for every history that ends at $[\psi]$. The merged game can therefore be wrong in
+  **both** directions, so its controller counts only after the **gate**:
+  `verify_controller` against the real T_in/T_out. The outcome is *realizable* (the
+  gate passed) or **unknown** (the gate failed, or the merged game has no winning
+  strategy), never "unrealizable".
+- **C++:** `otf_agg_product_to_mtdfa(phi, taus, vars, dict)` → `spot::mtdfa_ptr` (the
+  merged product); `otf_agg_solve(phi, vars, t_in, t_out)` → `OtfAggResult`
+  (`std::optional<Controller> controller`, set iff realizable;
+  `std::optional<OtfAggUnknownReason> unknown_reason`, set iff unknown);
+  `enum class OtfAggUnknownReason { gate_failed, merged_game_lost }`;
+  `UnknownVerdict`, the exception `OtfMtdfaAggProduct::synthesize` throws on unknown,
+  because its `std::nullopt` means unrealizable. All in
+  `include/ltlf_ek/otf_mtdfa_agg_product.hpp` (not built yet).
 - **Do not call it:** minimization, dedup, quotient.
 
 ### T_in Moore quotient
@@ -1196,7 +1201,7 @@ adapted from *On Dependent Variables in Reactive Synthesis* (arXiv:2401.11290, t
 | NFA product | Method 1 (§nfa) | `NfaProduct` | `MtnfaProduct` |
 | DFA product | Method 2 (§fulldfa) | `DfaProduct` | `MtdfaProduct` |
 | On-the-fly DFA product | Method 3.1 (§otfdfa) | `OtfDfaProduct` (unbuilt) | `OtfMtdfaProduct` |
-| On-the-fly aggregated | Method 3.2 (§otfagg) | `OtfAggProduct` | — |
+| On-the-fly aggregated | Method 3.2 (§otfagg) | `OtfAggProduct` (unbuilt) | `OtfMtdfaAggProduct` (not built yet) |
 | Dynamic aggregation | Method 3.3 (§dynamicagg) | `OtfDynAggProduct` | — |
 
 Common interface: `Synthesis::synthesize(phi, vars, t_in, t_out)`.
@@ -1231,6 +1236,8 @@ keeps the reserved-not-wired `--otf-dfa-product` (`src/cli.cpp`'s
 `kRecognisedNotWired`). The six-flag scenario is **not** discharged — it returns at
 3.2/3.3, which would want `--otf-mtdfa-agg-product` and
 `--otf-mtdfa-dyn-agg-product`. Re-decide there, not here.
+**Re-decided 2026-12-25** for Method 3.2 (#499): `--otf-mtdfa-agg-product` → `OtfMtdfaAggProduct`,
+on the same test. The unbuilt explicit cell keeps the reserved `--otf-agg-product`.
 
 ### Representation
 - **`main.tex`:** — (no symbol; the `\na` at `main.tex:350` gestures at MTDFA for
@@ -1266,7 +1273,9 @@ keeps the reserved-not-wired `--otf-dfa-product` (`src/cli.cpp`'s
   construction*, or the future NFA build), `product_construction` (*Product*),
   `game_solving` (*Game solving / SolveDfa*), `aggregation` (*Aggregation*,
   Methods 3.2/3.3 only), `simplification` (Spot's LTLf formula simplifier run
-  on $\varphi$, `simplify_ltlf_formula`; only the subjects that simplify emit it). Two methods' same-named canonical stages are comparable
+  on $\varphi$, `simplify_ltlf_formula`; only the subjects that simplify emit it),
+  `verification` (`verify_controller` run as part of the method itself, Method 3.2's gate
+  only; never the `--model-check` run or a test's check). Two methods' same-named canonical stages are comparable
   **only when they charge the same work to it**; a stage only *some* methods emit
   is fine (comparability means "when both emit it, they compare").
   **One live exception, and it is not a bug** (`docs/prd/otf-mtdfa-product.md`,
@@ -1283,7 +1292,7 @@ keeps the reserved-not-wired `--otf-dfa-product` (`src/cli.cpp`'s
   counterpart is the **free-form sub-span** — an arbitrary-string nested span
   needing no registry change (the "a new phase needs no infra" tier).
 - **C++:** `enum class Stage { automaton_construction, product_construction,
-  game_solving, aggregation, simplification }` with `stage_name(Stage)` → `std::string_view`
+  game_solving, aggregation, simplification, verification }` with `stage_name(Stage)` → `std::string_view`
   (`include/ltlf_ek/bench.hpp`). The recording / emission plumbing (`BenchScope`,
   `BenchTimer`, `BenchSpan`, `BenchReport`) is **infra, not a domain concept**, so
   — like the `cli.hpp` CLI plumbing — it gets **no** glossary entry.
@@ -1399,9 +1408,9 @@ keeps the reserved-not-wired `--otf-dfa-product` (`src/cli.cpp`'s
   Goal entails it (see [verdict flip](#verdict-flip)).
 - **C++:** the `dfa-product-unpruned` bench subject (`src/bench_suite.cpp`); the
   ratio itself is computed by `scripts/sweep_report.py`, not stored. The report
-  prints beside it the [nk-product ratio](#nk-product-ratio).
+  prints beside it the [as-formula product ratio](#as-formula-product-ratio).
 - **Do not call it:** pruning factor, reduction ratio, compression; and not the
-  nk-product ratio, which has its own name.
+  as-formula product ratio, which has its own name.
 
 ### Verdict flip
 - **`main.tex`:** none (implementation-only: a benchmark selection criterion).
@@ -1422,36 +1431,49 @@ keeps the reserved-not-wired `--otf-dfa-product` (`src/cli.cpp`'s
   `scripts/fond_encode.py`; the flip itself is read off the two verdicts of a case.
 - **Do not call it:** a prune-ratio member, load-bearing.
 
-### Nk-product ratio
+### Knowledge-as-formula product
+- **`main.tex`:** none (implementation-only baseline).
+- **Definition:** our method run on the folded formula $\psiin \to \varphi$ with both
+  transducers trivial and $I_{known}$, $O_{known}$ demoted to free: the knowledge enters as
+  a formula instead of cutting the product, so it poses the same decision problem as the
+  knowledge product. It needs a $\psiin$; a case without one skips the subject. It is the
+  baseline of the [as-formula product ratio](#as-formula-product-ratio).
+- **C++:** the `<method>-as-formula` bench subjects (`dfa-product-as-formula`,
+  `nfa-product-as-formula`, `mtdfa-product-as-formula`, `mtnfa-product-as-formula`,
+  `otf-mtdfa-product-as-formula`, `otf-mtdfa-product-as-formula-otfsolve`,
+  `otf-mtdfa-product-as-formula-otfsolve-simp`) in `src/bench_suite.cpp`.
+- **Do not call it:** no-knowledge product, NK, knowledge-free.
+
+### As-formula product ratio
 - **`main.tex`:** none (implementation-only: a benchmark report column).
 - **Definition:** for one case, `product_states` of `dfa-product` over
-  `product_states` of `dfa-product-nk`: the knowledge product against the product
-  of the `-nk` instance, which folds $\psiin$ into the Goal and so poses the same
+  `product_states` of `dfa-product-as-formula`: the knowledge product against the product
+  of the `-as-formula` instance, which folds $\psiin$ into the Goal and so poses the same
   decision problem. It needs a $\psiin$, which the T2 families lack (the report
   prints n/a). It differs from the [prune ratio](#prune-ratio) wherever the world
   model lives in $\Tin$.
 - **C++:** computed by `scripts/sweep_report.py`, not stored.
-- **Do not call it:** prune ratio, the `-nk` ratio.
+- **Do not call it:** prune ratio, the `-as-formula` ratio.
 
 The report prints beside it the same ratio over [minimized product
-states](#minimized-product-states), the *minimized nk-product ratio*.
+states](#minimized-product-states), the *minimized as-formula product ratio*.
 
-### Minimized nk-product ratio
+### Minimized as-formula product ratio
 - **`main.tex`:** none (implementation-only: a benchmark report column).
 - **Definition:** for one case, `product_states_min` of `dfa-product` over
-  `product_states_min` of `dfa-product-nk`: the [nk-product
-  ratio](#nk-product-ratio) with both products Moore-minimized before their
+  `product_states_min` of `dfa-product-as-formula`: the [as-formula product
+  ratio](#as-formula-product-ratio) with both products Moore-minimized before their
   states are counted, the completion sink counted on neither side (see
   [minimized product states](#minimized-product-states)).
-- **C++:** computed by `scripts/sweep_report.py` (`nk_ratio_min`), not stored.
+- **C++:** computed by `scripts/sweep_report.py` (`as_formula_ratio_min`), not stored.
 - **Do not call it:** prune ratio, minimized prune ratio.
 
 ### In-process speedup
 - **`main.tex`:** none (implementation-only: a benchmark report column).
-- **Definition:** for one family at one N, the median over cells of `otf-mtdfa-product-nk`
+- **Definition:** for one family at one N, the median over cells of `otf-mtdfa-product-as-formula`
   wall-clock median over `otf-mtdfa-product` wall-clock median, both timed in process, so
   no subprocess startup floor enters either side. Both run the same on-the-fly solver, the
-  `-nk` one on $\psiin \to \varphi$. A cell where the `-nk` subject timed out is left out of
+  `-as-formula` one on $\psiin \to \varphi$. A cell where the `-as-formula` subject timed out is left out of
   the figure and reported as a lower bound in a note. It is n/a for a family without a
   $\psiin$.
 - **Do not call it:** the speedup, which is over ltlfsynt and timed around a subprocess.
@@ -1459,10 +1481,10 @@ states](#minimized-product-states), the *minimized nk-product ratio*.
 ### Explored-roots ratio
 - **`main.tex`:** none (implementation-only: a benchmark report column).
 - **Definition:** for one family at one N, the median over finished cells of
-  `product_mtdfa_roots` of `otf-mtdfa-product` over that of `otf-mtdfa-product-nk`: how much of
+  `product_mtdfa_roots` of `otf-mtdfa-product` over that of `otf-mtdfa-product-as-formula`: how much of
   the arena the on-the-fly solver explores with the knowledge against with $\psiin$ folded
   into the Goal. It is n/a for a family without a $\psiin$.
-- **Do not call it:** the nk-product ratio, which counts reachable `product_states` of the
+- **Do not call it:** the as-formula product ratio, which counts reachable `product_states` of the
   full products, not the roots an on-the-fly solve explored.
 
 ### Failed cell (`FAILED_mem`, `FAILED_fail`)
@@ -1524,14 +1546,25 @@ states](#minimized-product-states), the *minimized nk-product ratio*.
   `repetition_disagreement_count`.
 - **Do not call it:** [ltlfsynt verdict](#ltlfsynt-verdict), which is ltlfsynt's alone. Nor
   `verdict_mismatch_count`, which counts only ltlfsynt's disagreements with the declared verdict;
-  `declared_verdict_mismatch_count` counts the EK and NK subjects'.
+  `declared_verdict_mismatch_count` counts the EK and as-formula subjects'.
+
+### Stage sum
+- **`main.tex`:** none (implementation-only: a benchmark figure).
+- **Definition:** the in-process sum of the canonical stages a subject runs (goal automaton,
+  product construction, game solving, and `simplification` for the `-simp` subjects), as the
+  `wall_total` row of a sweep; formula parsing and process startup are not in it. Reported as a
+  median with its min--max over the repetitions.
+- **C++:** `stage_sums` in `scripts/summary_paper_tables.py`.
+- **Do not call it:** the wall-clock time, which includes startup.
 
 ### ltlfsynt internal speedup
 - **`main.tex`:** none (implementation-only: a benchmark report column).
 - **Definition:** for one family at one N, the median over cells of [ltlfsynt internal
-  time](#ltlfsynt-internal-time) over the EK subject's wall-clock median. A cell without an
-  internal time is left out.
-- **C++:** computed by `scripts/sweep_report.py` (`internal_speedup`), not stored.
+  time](#ltlfsynt-internal-time) over the EK subject's [stage sum](#stage-sum) median (the paper's
+  fig:speedup, `scripts/summary_paper_tables.py` `speedup`). `scripts/sweep_report.py`
+  (`internal_speedup`) still computes it over the wall-clock median. A cell without an internal
+  time is left out.
+- **C++:** computed by the scripts above, not stored.
 - **Do not call it:** the speedup, which is over ltlfsynt's wall-clock and includes its startup floor.
 
 ### Minimized product states
@@ -1542,13 +1575,28 @@ states](#minimized-product-states), the *minimized nk-product ratio*.
   class, on the union of their guards. The **completion sink is counted on neither
   side**: a state with no path to acceptance, and a letter with no edge, are the
   same implicit rejecting class and add nothing. It exists because the raw
-  `product_states` of `dfa-product-nk` has Spot merge equivalent formula states
+  `product_states` of `dfa-product-as-formula` has Spot merge equivalent formula states
   while `dfa-product` keeps every reachable tuple, which biases the
-  [nk-product ratio](#nk-product-ratio) against the knowledge product.
+  [as-formula product ratio](#as-formula-product-ratio) against the knowledge product.
 - **C++:** `minimized_state_count(const spot::twa_graph_ptr&)`
   (`include/ltlf_ek/product.hpp`), charged by `DfaProduct` to the size metric
   `product_states_min`.
 - **Do not call it:** reduced states, DFA size, product size.
+
+### Hard-race output-dependency arm ids
+- **`main.tex`:** none (implementation-only: a benchmark arm label).
+- **Definition:** the four `scripts/hard_race.py` arms that race the output-dependency
+  $T_{out}$, named by where $T_{out}$ comes from (extracted by `ltlf-ek-deps`, or
+  hand-written) and `-projected` when the dependent outputs leave the controller's choice
+  (`--project-dependent-outputs`) instead of staying in the game.
+  - `ek-extracted` — $T_{out}$ extracted by `ltlf-ek-deps`, dependent outputs in the game.
+  - `ek-handwritten` — hand-written $T_{out}$, dependent outputs in the game.
+  - `ek-extracted-projected` — extracted $T_{out}$, dependent outputs projected.
+  - `ek-handwritten-projected` — hand-written $T_{out}$, dependent outputs projected.
+- **C++:** none (`ARMS` in `scripts/hard_race.py`; the report fields `projected_failures`
+  and `projected_unfinished`).
+- **Do not call it:** `ek-derived`, `ek-compact`, `ek-derived-fixed`, `ek-compact-fixed`,
+  "fixed arm", `fixed_failures`, `fixed_unfinished`. `docs/runs/2026-11-14-*` keep the old ids (history).
 
 ## Testing & oracles
 
@@ -1627,9 +1675,10 @@ states](#minimized-product-states), the *minimized nk-product ratio*.
   $\psi$ it is).
 
 ### Bounded trace check
-- **`main.tex`:** none (implementation-only; the satisfaction relation $\models$ it
-  evaluates is the paper's finite-trace semantics, §Background, stated there in prose
-  only — `underspecified`).
+- **`main.tex`:** none (implementation-only); the satisfaction relation $\models$ it
+  evaluates is defined in the summary paper, `sec:background`, which also defines
+  $\vee,\to,\leftrightarrow,\oplus,\mathsf{R},\mathsf{W},\mathsf{M}$ as abbreviations
+  matching `holds_on_trace` clause for clause.
 - **Definition:** deciding whether finite traces satisfy $\varphi$ without any
   automaton, and, on top of that, checking a controller against T_in / T_out by
   enumerating its plays. The semantic half is `holds_on_trace`, a recursive evaluator

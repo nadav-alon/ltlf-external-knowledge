@@ -42,7 +42,7 @@ Setting $\Iknown = \Xdep$ makes $\Ydep = \Ifree$, which is exactly what $\Tin$ i
 
 To extract a transducer, we build a DFA for $\lnot\varphi$ and use it as $\Tin$: at each state, the forced value of $\Xdep$ is read off the letters from which the environment can still violate $\varphi$, and an arbitrary value is used where no such letter exists.
 The extracted $\Tin$ only ever sets $\Xdep$ to a value the environment would have picked anyway to keep $\varphi$ violated, so the resulting problem is realizable if and only if $\varphi$ is realizable without knowledge.
-For example, for $\varphi = F(a \oplus b)$ with $a, b \in \mathcal{I}$, the environment can only keep $\varphi$ unsatisfied by setting $b$ equal to $a$ at every step, and that forced answer is the extracted $\Tin$.
+For example, for $\varphi = \F(a \oplus b)$ with $a, b \in \mathcal{I}$, the environment can only keep $\varphi$ unsatisfied by setting $b$ equal to $a$ at every step, and that forced answer is the extracted $\Tin$.
 
 \subsection{Discussion}
 \guide{How much knowledge these extractors find in practice; limitations; the ``tentative''
