@@ -154,9 +154,9 @@ def rq2(sweep):
             full, internal = _fmt_range(_pool(lt_full[(g, n)])), _fmt_ms(internal)
             if spread is not None and spread[0] != spread[1]:
                 internal += f" ({_fmt_ms(spread[0])}--{_fmt_ms(spread[1])})"
-        k_pool, nk_pool = _pool(sums[(g, n, SIMP)]), _pool(sums[(g, n, SIMP_NK)])
+        k_pool, af_pool = _pool(sums[(g, n, SIMP)]), _pool(sums[(g, n, SIMP_AS_FORMULA)])
         knowledge = _fmt_range(k_pool)
-        no_knowledge = _fmt_range(nk_pool)
+        no_knowledge = _fmt_range(af_pool)
         if p["ek_finished"] < p["cells"]:
             knowledge = p["ek_marker"] or "n/a"
             speedup = "n/a"
@@ -173,7 +173,7 @@ def rq2(sweep):
                 speedup = _fmt_speedup(timeout_ms / k_pool[1], bound=True)
         else:
             # Every cell finished on both sides: the ratio of the two medians the cells print.
-            speedup = _fmt_speedup(nk_pool[1] / k_pool[1]) if nk_pool else _fmt_speedup(p["speedup"])
+            speedup = _fmt_speedup(af_pool[1] / k_pool[1]) if af_pool else _fmt_speedup(p["speedup"])
         rows.append([g, f"{n}", knowledge, no_knowledge, speedup, str(p["failed"]), full, internal])
     head = ["family", "$N$", "knowledge (ms)", "no knowledge (ms)", "knowledge speed-up",
             "excluded", "\\tool{ltlfsynt} (ms)", "\\tool{ltlfsynt} stages (ms; min--max)"]
