@@ -139,7 +139,7 @@ We compare six arms:
 \item the no-knowledge product
 \item \tool{ltlfsynt}
 \item our method with a $\Tout$ extracted by \tool{ltlf-ek-deps} (\emph{extracted});
-\item our method with a hand-written one-state $\Tout$, for \texttt{mux} at $n \in \{16, 32, 64\}$ and for \texttt{shift} at every $n$ (\emph{hand-written});
+\item our method with a hand-written one-state $\Tout$, for \texttt{mux} and \texttt{shift} at every raced $n$ (\emph{hand-written});
 \item each of these with $\Xdep$ \emph{projected} out of the controller's choice, $\Xdep := \lambda$, so the controller no longer chooses the dependent outputs (\emph{extracted, projected}, \emph{hand-written, projected}), as in the TACAS'24 divide and conquer approach.
 \end{itemize}
 No lemma yet shows that projecting out the dependent outputs preserves realizability; its correctness here is only empirical.
@@ -147,31 +147,34 @@ All arms agree on every verdict where they finish, and every controller we could
 
 \begin{table}[H]
 \centering
-\small
-\caption{Output dependencies: wall time in seconds, at the sizes that have a knowledge arm.
-``timeout'' means over 120\,s; --- means the arm does not exist at that size; $^\dagger$ means the controller could not be verified (the verifier ran out of memory).
-One repetition on shared nodes.}\label{tab:outdep-results}
+\scriptsize
+\caption{Output dependencies: median wall time in seconds over three interleaved repetitions, with the min--max in parentheses.
+\texttt{mux} is shown only at $n \in \{16, 32, 64\}$, the sizes where every arm exists; the run file has the other sizes.
+``timeout'' means all three repetitions exceeded 120\,s; --- means the arm does not exist at that size; $^\dagger$ means the controller could not be verified (the verifier exceeded its 120\,s limit).
+The run is the HPC race at commit \texttt{3018eba} on Intel Xeon Gold 6130 nodes (2.10\,GHz, shared), three repetitions interleaved, 120\,s per cell; the committed run is \texttt{docs/runs/2026-12-19-hard-race-repeated.json}.}\label{tab:outdep-results}
+\setlength{\tabcolsep}{3pt}
+\resizebox{\linewidth}{!}{%
 \begin{tabular}{lcccccc}
 \toprule
 & & & \multicolumn{2}{c}{$\Xdep$ in the game} & \multicolumn{2}{c}{$\Xdep$ projected out} \\
 \cmidrule(lr){4-5} \cmidrule(lr){6-7}
 Instance & no-knowledge & \tool{ltlfsynt} & extracted & hand-written & extracted & hand-written \\
 \midrule
-\texttt{mux}-16 & 2.69 & 0.02 & 3.74 & 3.82 & 0.68 & 0.33 \\
-\texttt{mux}-32, -64 & timeout & $\le 0.04$ & timeout & timeout & timeout & timeout \\
-\texttt{shift}-20 & 48.93 & timeout & timeout & 72.31 & timeout & 28.06$^\dagger$ \\
-\texttt{shift}-21 & timeout & timeout & timeout & timeout & --- & 67.66$^\dagger$ \\
+\texttt{mux}-16 & 2.44 (2.30--2.62) & 0.014 (0.014--0.022) & 3.55 (3.53--3.64) & 3.44 (3.31--3.70) & 0.54 (0.52--0.57) & 0.29 (0.29--0.31) \\
+\texttt{mux}-32, -64 & timeout & $\le 0.022$ (0.02--0.04) & timeout & timeout & timeout & timeout \\
+\texttt{shift}-20 & 51.8 (51.0--52.4) & timeout & timeout & 83.6 (81.1--83.6) & timeout & 32.4$^\dagger$ (32.1--33.0) \\
+\texttt{shift}-21 & timeout & timeout & timeout & timeout & --- & 73.4$^\dagger$ (71.8--77.3) \\
 \texttt{shift}-22..40 & timeout & timeout & timeout & timeout & --- & timeout \\
-\texttt{TwoCountersDisButAC} & 1.31 & 0.03 & 53.48 & --- & 53.41 & --- \\
+\texttt{TwoCountersDisButAC} & 1.29 (1.27--1.34) & 0.016 (0.016--0.021) & 55.2 (53.8--59.3) & --- & 54.8 (53.3--58.7) & --- \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{table}
 
 \subsubsection{Against the No-Knowledge Product}
 
 $\Tout$ on its own makes our method slower: \emph{extracted} and \emph{hand-written} both lose to the no-knowledge product.
-Only the projected arms are faster: \emph{hand-written, projected} is $8\times$ faster on \texttt{mux}-16, and faster than NK on \texttt{shift}-20 but under the $2\times$ bar.
-Both are one repetition on shared nodes.
+Only the projected arms are faster: \emph{hand-written, projected} is $8.5\times$ ($7.9$--$8.5\times$) faster on \texttt{mux}-16, and $1.60\times$ ($1.57$--$1.61\times$) faster than NK on \texttt{shift}-20, under the $2\times$ bar.
+Each speed-up is a ratio of medians over three interleaved repetitions on shared nodes, with the range from the projected arm's slowest and fastest repetition against the baseline's median; a speed-up is printed only where the faster side's median is at least $100$\,ms.
 
 \subsubsection{Against \tool{ltlfsynt}}
 On every instance where \tool{ltlfsynt} finishes, it is faster than our method, even with projected outputs.
@@ -185,10 +188,10 @@ On \texttt{co-generated} it is the other way around: the knowledge makes the pro
 
 \textbf{Output-dependency knowledge misses its speed-up bar on the hard families.}
 The bar, set before the run, was a speed-up of at least $2\times$ over both the no-knowledge run (NK) and \tool{ltlfsynt} on at least one hard family (here mux and shift, each raced at growing sizes), with no verdict mismatch; the full hard-instance race, which times every arm on every size, does not meet it.
-On mux, \tool{ltlfsynt} solves every size from 16 to 64 in at most $0.04$\,s, so no knowledge arm can win.
+On mux, \tool{ltlfsynt} solves every size from 16 to 64 with a median of at most $0.022$\,s, so no knowledge arm can win.
 On shift, the best checked speed-up over NK is that of the \tool{--project-dependent-outputs} arm (\emph{hand-written, projected}) at shift-20, where \tool{ltlfsynt} times out.
-It stays under the $2\times$ bar, from one repetition on shared nodes.
-The \emph{hand-written, projected} arm times out from shift-22 up, and every other arm finishes at most shift-20.
+It is $1.60\times$ ($1.57$--$1.61\times$) faster than NK, a ratio of medians over three repetitions on shared nodes, and so the bar is not met.
+The \emph{hand-written, projected} arm finishes shift-21 (median $73.4$\,s), where both baselines time out, and times out from shift-22 up; every other arm finishes at most shift-20.
 There are $0$ verdict mismatches.
-This race is a separate run from the main sweep of \cref{sec:benchmarks}: it ran on the HPC on 2026-11-14 (ten nodes, \texttt{cn01}, \texttt{cn02}, \texttt{cn11} and \texttt{cn13}--\texttt{cn19}, Intel Xeon Gold 6130 at 2.10\,GHz), from a Release build at commit \texttt{021a915}, with Spot 2.15.1, one repetition and a 120\,s timeout per cell; the committed run is \texttt{docs/runs/2026-11-14-full-hard-race.json}.
+This race is a separate run from the main sweep of \cref{sec:benchmarks}: it ran on the HPC on 2026-12-19 (nine nodes, \texttt{cn01}, \texttt{cn03}--\texttt{cn07}, \texttt{cn09}, \texttt{cn10} and \texttt{cn13}, Intel Xeon Gold 6130 at 2.10\,GHz), at commit \texttt{3018eba}, with Spot 2.15.1, three interleaved repetitions and a 120\,s timeout per cell; the committed run is \texttt{docs/runs/2026-12-19-hard-race-repeated.json}.
 
