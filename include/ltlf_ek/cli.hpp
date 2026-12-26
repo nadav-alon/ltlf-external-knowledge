@@ -45,7 +45,7 @@ void print_partition_file(std::ostream& out, const VariablePartition& p);
 
 // Construct the Synthesis method named by a CLI method flag with its leading
 // `--` stripped, e.g. "dfa-product" (docs/GLOSSARY.md "The five methods").
-// Eight flags over five methods: a flag names a method x Representation CELL,
+// Nine flags over five methods: a flag names a method x Representation CELL,
 // never a method.  "mtdfa-product" and "mtnfa-product" are SECOND
 // implementations of Methods 2 and 1 (the mtdfa Representation,
 // docs/prd/mtdfa-product.md / docs/prd/mtnfa-product.md), not sixth/seventh

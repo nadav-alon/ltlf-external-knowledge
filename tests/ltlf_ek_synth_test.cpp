@@ -473,10 +473,23 @@ TEST(LtlfEkSynth, OtfMtdfaAggProductFlagIsAcceptedEndToEnd) {
   ExpectMethodFlagReachesItsMethod("--otf-mtdfa-agg-product");
 }
 
+// The echo T_in makes k at step 2 equal a at step 0, so a free input a forces
+// k and the goal "a -> !k at step 2" is lost only through the knowledge.
+const char kEchoKnowledgeUnrealizablePhi[] = "a -> X[!]X[!]!k";
+
 TEST(LtlfEkSynth, OtfMtdfaAggProductUnrealizableExitsTwenty) {
-  const CliResult r = RunEchoAgg("a & !a", /*realizable=*/true);
+  const CliResult r =
+      RunEchoAgg(kEchoKnowledgeUnrealizablePhi, /*realizable=*/true);
   EXPECT_EQ(r.exit_code, 20) << r.stderr_text;
   EXPECT_EQ(r.stdout_text, "UNREALIZABLE\n");
+}
+
+TEST(LtlfEkSynth, OtfMtdfaAggProductModelCheckOfAnUnrealizableGoalExitsTwenty) {
+  const CliResult r = RunEchoAgg(kEchoKnowledgeUnrealizablePhi,
+                                 /*realizable=*/false, /*model_check=*/true);
+  EXPECT_EQ(r.exit_code, 20) << r.stderr_text;
+  EXPECT_EQ(r.stdout_text, "");
+  EXPECT_NE(r.stderr_text.find("UNREALIZABLE"), std::string::npos);
 }
 
 TEST(LtlfEkSynth, OtfMtdfaAggProductUnknownExitsThirtyWithTheReasonOnStderr) {
@@ -493,14 +506,16 @@ TEST(LtlfEkSynth, OtfMtdfaAggProductUnknownExitsThirtyWithTheReasonOnStderr) {
 }
 
 TEST(LtlfEkSynth, OtfMtdfaAggProductModelCheckOfARealizableGoalIsSafe) {
-  const CliResult r = RunEchoAgg("a -> X[!] true", false, /*model_check=*/true);
+  const CliResult r = RunEchoAgg("a -> X[!] true", /*realizable=*/false, /*model_check=*/true);
   EXPECT_EQ(r.exit_code, 0) << r.stderr_text;
   EXPECT_NE(r.stdout_text.find("SAFE"), std::string::npos);
 }
 
 TEST(LtlfEkSynth, OtfMtdfaAggProductModelCheckOfAnUnknownGoalExitsThirty) {
-  const CliResult r = RunEchoAgg(kEchoUnknownPhi, false, /*model_check=*/true);
+  const CliResult r = RunEchoAgg(kEchoUnknownPhi, /*realizable=*/false,
+                                  /*model_check=*/true);
   EXPECT_EQ(r.exit_code, 30) << r.stderr_text;
+  EXPECT_EQ(r.stdout_text, "");
   EXPECT_NE(r.stderr_text.find("UNKNOWN"), std::string::npos);
 }
 

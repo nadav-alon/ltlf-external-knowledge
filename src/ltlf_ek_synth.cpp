@@ -53,8 +53,9 @@ using ltlf_ek::Witness;
 // (docs/prd/mtdfa-product.md / docs/prd/mtnfa-product.md), plus
 // "otf-mtdfa-product", which is Method 3.1's ONLY implementation --- its
 // explicit cell OtfDfaProduct is unbuilt (docs/prd/otf-mtdfa-product.md)
-// --- EIGHT flags over five methods.  "dfa-product", "mtdfa-product", "nfa-product",
-// "mtnfa-product" and "otf-mtdfa-product" are wired
+// --- plus "otf-mtdfa-agg-product", Method 3.2's wired flag --- NINE flags over
+// five methods.  "dfa-product", "mtdfa-product", "nfa-product",
+// "mtnfa-product", "otf-mtdfa-product" and "otf-mtdfa-agg-product" are wired
 // (ltlf_ek::make_synthesis_method); the other three are not yet implemented.
 // This list is the SECOND site a new flag must be added to ---
 // make_synthesis_method (src/cli.cpp) alone is not enough, since ParseArgs
@@ -310,6 +311,21 @@ int ReportUnknown(const ltlf_ek::UnknownVerdict& u, bool realizable) {
   return kExitUnknown;
 }
 
+// Run `method` and store its answer in `result`.  An unknown answer is
+// reported (ReportUnknown) and its exit code returned; otherwise nullopt.
+std::optional<int> SynthesizeOrReportUnknown(
+    Synthesis& method, const spot::formula& phi,
+    const ltlf_ek::VariablePartition& partition,
+    const ltlf_ek::Transducer& t_in, const ltlf_ek::Transducer& t_out,
+    bool realizable, std::optional<Controller>& result) {
+  try {
+    result = method.synthesize(phi, partition, t_in, t_out);
+  } catch (const ltlf_ek::UnknownVerdict& u) {
+    return ReportUnknown(u, realizable);
+  }
+  return std::nullopt;
+}
+
 // RAII emit-guard (docs/prd/benchmarking.md "CLI" section, "Recommended
 // implementation"): writes the accumulated report to --benchmark=FILE on
 // every completion path uniformly --- realizable, unrealizable, or a thrown
@@ -426,10 +442,12 @@ int main(int argc, char** argv) {
             args.simplify_formula, args.project_dependent_outputs);
         if (!method) return 1;
         std::optional<Controller> result;
-        try {
-          result = method->synthesize(phi, partition, t_in, t_out);
-        } catch (const ltlf_ek::UnknownVerdict& u) {
-          return ReportUnknown(u, /*realizable=*/false);  // as UNREALIZABLE here.
+        // Like an unrealizable goal on this path, UNKNOWN goes to stderr,
+        // hence realizable=false.
+        if (const std::optional<int> unknown = SynthesizeOrReportUnknown(
+                *method, phi, partition, t_in, t_out,
+                /*realizable=*/false, result)) {
+          return *unknown;
         }
         // No controller to model-check when the spec is unrealizable: report
         // it with the standard unrealizable verdict (stderr / exit 20) rather
@@ -461,10 +479,9 @@ int main(int argc, char** argv) {
     if (!method) return 1;
 
     std::optional<Controller> result;
-    try {
-      result = method->synthesize(phi, partition, t_in, t_out);
-    } catch (const ltlf_ek::UnknownVerdict& u) {
-      return ReportUnknown(u, args.realizable);
+    if (const std::optional<int> unknown = SynthesizeOrReportUnknown(
+            *method, phi, partition, t_in, t_out, args.realizable, result)) {
+      return *unknown;
     }
 
     if (result) {
