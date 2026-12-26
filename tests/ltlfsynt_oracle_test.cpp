@@ -68,6 +68,7 @@
 #include "ltlf_ek/mtdfa_product.hpp"
 #include "ltlf_ek/nfa_product.hpp"
 #include "ltlf_ek/nfa_to_dfa.hpp"
+#include "ltlf_ek/otf_mtdfa_agg_product.hpp"
 #include "ltlf_ek/otf_mtdfa_product.hpp"
 #include "ltlf_ek/output_labeled_transducer.hpp"
 #include "ltlf_ek/product.hpp"
@@ -3141,6 +3142,31 @@ TEST(GeneratedCorpus, MetamorphicRoundTrip) {
   RecordProperty("levels_reached", static_cast<int>(stats.levels_reached));
   RecordProperty("cases_run", static_cast<int>(stats.cases_run));
   RecordProperty("cases_skipped", static_cast<int>(stats.cases_skipped));
+}
+
+// Method 3.2's merged product never has more states than Method 3.1's on the
+// same phi under trivial (one-state, all-letters) transducers: with those the
+// two keys differ only in the transducer-state half, which is constant.
+TEST(OtfAggProductBuild, NeverHasMoreStatesThanMethod31WithTrivialTransducersOnTheCorpus) {
+  const CorpusConfig base = corpus_config_from_env();
+  run_corpus(base, [](const GeneratedCase& c, const CorpusConfig& cfg,
+                      unsigned level, std::size_t i) {
+    std::ostringstream phi_os;
+    phi_os << c.phi;
+    SCOPED_TRACE("case " + std::to_string(i) + ": phi=" + phi_os.str() +
+                 ", partition=" + DescribeGeneratedPartition(c.partition) +
+                 ", level=" + std::to_string(level) + " " +
+                 DescribeCorpusConfig(cfg));
+    const VariablePartition vars = VariablePartition::split(
+        c.partition.inputs(), c.partition.outputs(), /*governed=*/{});
+    const spot::bdd_dict_ptr dict = c.t_in.dict();
+    const OutputLabeledTransducer t_in = trivial_transducer(vars, Role::t_in, dict);
+    const OutputLabeledTransducer t_out = trivial_transducer(vars, Role::t_out, dict);
+    const std::vector<const Transducer*> taus{&t_in, &t_out};
+    const spot::mtdfa_ptr plain = ltlf_ek::otf_product_to_mtdfa(c.phi, taus, vars, dict);
+    const spot::mtdfa_ptr agg = ltlf_ek::otf_agg_product_to_mtdfa(c.phi, taus, vars, dict);
+    EXPECT_LE(agg->states.size(), plain->states.size());
+  });
 }
 
 // BoundedTraceCheckGeneratedCorpus: the bounded trace check as an oracle on

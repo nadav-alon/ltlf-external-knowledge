@@ -86,9 +86,15 @@ using Pending = std::pmr::deque<Key>;
 // it is keyed on bdd::id(), and BuDDy recycles a node id once its last
 // handle is released, so a memo hoisted to member/loop scope to "amortize
 // across combinations" would be UNSOUND, not a perf tweak (F4 again).
+//
+// `aggregate` (Method 3.2, alg:otfdfa_agg_product): the index key is the row
+// alone, so a second transducer-state vector reaching a known [psi] reuses its
+// state; only the first vector to reach it is queued, and so is the only one
+// expanded.  The queued Key still carries `d`.
 bdd Relabel(const bdd& node, ForwardProgression& fp,
            const std::vector<unsigned>& d, StateIndex& state_index,
-           Pending& pending, std::unordered_map<int, bdd>& memo) {
+           Pending& pending, std::unordered_map<int, bdd>& memo,
+           bool aggregate) {
   if (auto it = memo.find(node.id()); it != memo.end()) return it->second;
 
   bdd result;
@@ -104,20 +110,23 @@ bdd Relabel(const bdd& node, ForwardProgression& fp,
   } else if (bdd_is_terminal(node)) {
     const auto [psi_prime, b] = fp.decode(bdd_get_terminal(node));
     Key key(fp.progress_row(psi_prime), d);
+    const Key index_key = aggregate ? Key(key.row, {}) : key;
     unsigned j;
-    if (auto found = state_index.find(key); found != state_index.end()) {
+    if (auto found = state_index.find(index_key); found != state_index.end()) {
       j = found->second;
     } else {
       j = static_cast<unsigned>(state_index.size());
-      state_index.emplace(key, j);
+      state_index.emplace(index_key, j);
       pending.push_back(std::move(key));
     }
     result = bdd_terminalpp(static_cast<int>(2 * j + (b ? 1 : 0)));
   } else {
     const int v = bdd_var(node);
     result = bdd_ite(bdd_ithvarpp(v),
-                     Relabel(bdd_high(node), fp, d, state_index, pending, memo),
-                     Relabel(bdd_low(node), fp, d, state_index, pending, memo));
+                     Relabel(bdd_high(node), fp, d, state_index, pending, memo,
+                             aggregate),
+                     Relabel(bdd_low(node), fp, d, state_index, pending, memo,
+                             aggregate));
   }
   memo.emplace(node.id(), result);
   return result;
@@ -327,7 +336,8 @@ static ProductBuild BuildProduct(const spot::formula& phi,
                                  const VariablePartition& vars,
                                  const spot::bdd_dict_ptr& dict,
                                  bool solve_online,
-                                 bool project_dependent_outputs) {
+                                 bool project_dependent_outputs,
+                                 bool aggregate = false) {
   // Reject before any work: Key holds at most kMaxTaus transducer states.
   if (taus.size() > kMaxTaus)
     throw std::invalid_argument("otf_product_to_mtdfa: at most " +
@@ -379,7 +389,7 @@ static ProductBuild BuildProduct(const spot::formula& phi,
   q0.reserve(taus.size());
   for (const Transducer* tau : taus) q0.push_back(tau->initial_state());
   const Key k0(fp.progress_row(phi), q0);
-  state_index.emplace(k0, 0u);
+  state_index.emplace(aggregate ? Key(k0.row, {}) : k0, 0u);
   pending.push_back(k0);
 
   while (!pending.empty()) {
@@ -426,7 +436,8 @@ static ProductBuild BuildProduct(const spot::formula& phi,
             // docs/prd/mtnfa-product.md, 2026-07-27).
             const bdd row_g = bdd_ite(g, row, bddfalse);
             std::unordered_map<int, bdd> memo;  // fresh per Relabel call (F4)
-            row_out = bdd_ite(g, Relabel(row_g, fp, d, state_index, pending, memo),
+            row_out = bdd_ite(g, Relabel(row_g, fp, d, state_index, pending, memo,
+                                     aggregate),
                               row_out);
           });
     }
@@ -438,7 +449,8 @@ static ProductBuild BuildProduct(const spot::formula& phi,
     // Step 7: BFS discovery order assigns output indices 0,1,2,... in
     // dequeue order, so `key`'s index always equals out->states.size() here.
     // Inlined into the assert so the lookup vanishes entirely under NDEBUG.
-    assert(state_index.at(key) == out->states.size());
+    assert(state_index.at(aggregate ? Key(key.row, {}) : key) ==
+           out->states.size());
     out->states.push_back(row_out);
 
     if (game) {
@@ -503,6 +515,15 @@ spot::mtdfa_ptr otf_product_to_mtdfa(const spot::formula& phi,
                                      bool project_dependent_outputs) {
   return BuildProduct(phi, taus, vars, dict, /*solve_online=*/false,
                       project_dependent_outputs)
+      .product;
+}
+
+spot::mtdfa_ptr otf_product_to_mtdfa_keyed(
+    const spot::formula& phi, const std::vector<const Transducer*>& taus,
+    const VariablePartition& vars, const spot::bdd_dict_ptr& dict,
+    bool aggregate) {
+  return BuildProduct(phi, taus, vars, dict, /*solve_online=*/false,
+                      /*project_dependent_outputs=*/false, aggregate)
       .product;
 }
 

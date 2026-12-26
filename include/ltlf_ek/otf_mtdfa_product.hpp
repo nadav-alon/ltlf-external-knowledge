@@ -61,6 +61,14 @@ spot::mtdfa_ptr otf_product_to_mtdfa(const spot::formula& phi,
                                      const spot::bdd_dict_ptr& dict,
                                      bool project_dependent_outputs = false);
 
+// The build behind otf_product_to_mtdfa and otf_agg_product_to_mtdfa: with
+// `aggregate` false, exactly otf_product_to_mtdfa; with it true, product states
+// are keyed on the row [psi] alone (Method 3.2).  Not for other callers.
+spot::mtdfa_ptr otf_product_to_mtdfa_keyed(
+    const spot::formula& phi, const std::vector<const Transducer*>& taus,
+    const VariablePartition& vars, const spot::bdd_dict_ptr& dict,
+    bool aggregate);
+
 // Free-form size metric label (docs/GLOSSARY.md) for the number of states whose
 // row was expanded; recorded by OtfMtdfaProduct::synthesize on both paths so
 // they are comparable.
