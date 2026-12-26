@@ -63,11 +63,13 @@ spot::mtdfa_ptr otf_product_to_mtdfa(const spot::formula& phi,
 
 // The build behind otf_product_to_mtdfa and otf_agg_product_to_mtdfa: with
 // `aggregate` false, exactly otf_product_to_mtdfa; with it true, product states
-// are keyed on the row [psi] alone (Method 3.2).  Not for other callers.
+// are keyed on the row [psi] alone (Method 3.2), and `*had_conflict`, if
+// non-null, receives whether a transducer-state vector reached a known [psi]
+// and differed from its representative.  Not for other callers.
 spot::mtdfa_ptr otf_product_to_mtdfa_keyed(
     const spot::formula& phi, const std::vector<const Transducer*>& taus,
     const VariablePartition& vars, const spot::bdd_dict_ptr& dict,
-    bool aggregate);
+    bool aggregate, bool* had_conflict = nullptr);
 
 // Free-form size metric label (docs/GLOSSARY.md) for the number of states whose
 // row was expanded; recorded by OtfMtdfaProduct::synthesize on both paths so

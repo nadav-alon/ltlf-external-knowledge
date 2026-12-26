@@ -200,4 +200,21 @@ TEST(OtfAggProductBuild, TwoBuildsOfTheSameInputGiveTheSameStatesInOrder) {
   EXPECT_EQ(first->states, second->states);
 }
 
+TEST(OtfAggProductBuild, ReportsAConflictWhenTwoVectorsMeetOnAKnownPsi) {
+  EchoKnowledge e;
+  bool had_conflict = false;
+  (void)otf_agg_product_to_mtdfa(Phi("X[!](X[!]tt & (o <-> X[!]k))"), e.taus, e.vars,
+                                 e.dict, &had_conflict);
+  EXPECT_TRUE(had_conflict);
+}
+
+TEST(OtfAggProductBuild, ReportsNoConflictWithOneStateTransducers) {
+  for (const char* text : {"G(a -> X b)", "a U b", "X[!](X[!]tt & (a <-> X[!]b))"}) {
+    OneStateKnowledge k;
+    bool had_conflict = true;
+    (void)otf_agg_product_to_mtdfa(Phi(text), k.taus, k.vars, k.dict, &had_conflict);
+    EXPECT_FALSE(had_conflict) << text;
+  }
+}
+
 }  // namespace
