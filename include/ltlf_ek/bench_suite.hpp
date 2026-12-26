@@ -110,6 +110,13 @@ inline constexpr const char* kVerdictMetric = "verdict_realizable";
 inline constexpr const char* kHadConflictMetric = "had_conflict";
 inline constexpr const char* kUnknownReasonMetric = "unknown_reason";
 
+// The one place the unknown-reason code (the kUnknownReasonMetric row's value)
+// and its report name are mapped: the subject encodes, the sweep decodes.
+enum class OtfAggUnknownReason;
+std::uint64_t unknown_reason_code(OtfAggUnknownReason reason);
+// "gate_failed" or "merged_game_lost"; throws std::invalid_argument on any other code.
+const char* unknown_reason_name(std::uint64_t code);
+
 const std::vector<std::unique_ptr<BenchFamily>>& bench_families();
 const std::vector<std::unique_ptr<BenchSubject>>& bench_subjects();
 

@@ -1406,8 +1406,7 @@ class OtfMtdfaAggProductSubject final : public BenchSubject {
     const OtfAggResult r = otf_agg_solve(c.phi, c.vars, c.t_in, c.t_out);
     record_size_metric(kHadConflictMetric, r.had_conflict ? 1 : 0);
     if (r.unknown_reason)
-      record_size_metric(kUnknownReasonMetric,
-                         *r.unknown_reason == OtfAggUnknownReason::gate_failed ? 1 : 2);
+      record_size_metric(kUnknownReasonMetric, unknown_reason_code(*r.unknown_reason));
     else
       record_verdict(r.controller.has_value());
     // The charge table's rule: controller_states iff a controller came back.
@@ -1618,6 +1617,22 @@ void flatten_spans(const std::vector<BenchSpan>& spans, const std::string& famil
 }
 
 }  // namespace
+
+std::uint64_t unknown_reason_code(OtfAggUnknownReason reason) {
+  switch (reason) {
+    case OtfAggUnknownReason::gate_failed: return 1;
+    case OtfAggUnknownReason::merged_game_lost: return 2;
+  }
+  throw std::invalid_argument("unknown OtfAggUnknownReason");
+}
+
+const char* unknown_reason_name(std::uint64_t code) {
+  switch (code) {
+    case 1: return "gate_failed";
+    case 2: return "merged_game_lost";
+  }
+  throw std::invalid_argument("unknown_reason code " + std::to_string(code));
+}
 
 std::uint64_t formula_node_count(const spot::formula& f) {
   std::uint64_t nodes = 1;

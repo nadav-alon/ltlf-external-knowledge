@@ -911,7 +911,7 @@ TEST(BenchSuiteAggSubject, AnUnknownCellRecordsItsReasonItsConflictAndItsTimings
   EXPECT_FALSE(RowValue(rows, ltlf_ek::kVerdictMetric).has_value());
   const auto reason = RowValue(rows, ltlf_ek::kUnknownReasonMetric);
   ASSERT_TRUE(reason.has_value());
-  EXPECT_TRUE(*reason == 1 || *reason == 2);
+  EXPECT_EQ(*reason, 1u);  // the gate ran (verification stage in the sweep test), and failed
   EXPECT_EQ(RowValue(rows, ltlf_ek::kHadConflictMetric), 1u);
   EXPECT_TRUE(RowValue(rows, "product_construction").has_value());
   EXPECT_TRUE(RowValue(rows, "game_solving").has_value());
@@ -922,5 +922,5 @@ TEST(BenchSuiteAggSubject, AnAnsweredCellRecordsAVerdictAndNoUnknownReason) {
   const auto rows = run_bench_case(c, SubjectNamed("otf-mtdfa-agg-product"));
   EXPECT_TRUE(RowValue(rows, ltlf_ek::kVerdictMetric).has_value());
   EXPECT_FALSE(RowValue(rows, ltlf_ek::kUnknownReasonMetric).has_value());
-  EXPECT_TRUE(RowValue(rows, ltlf_ek::kHadConflictMetric).has_value());
+  EXPECT_EQ(RowValue(rows, ltlf_ek::kHadConflictMetric), 0u);
 }
