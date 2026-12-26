@@ -210,6 +210,43 @@ TEST(OtfAggProductBuild, TwoBuildsOfTheSameInputGiveTheSameStatesInOrder) {
   EXPECT_EQ(first->states, second->states);
 }
 
+// The witness's exact rows.  Each entry is the terminal 2*j + accepting a
+// letter (bit 0 = a, bit 1 = k, bit 2 = o) leads to, or kF / kT for the sinks.
+// The representative of the step-1 [psi] is the a-branch (q1), the first vector
+// to reach it in breadth-first order, so k is announced at step 2: state 2
+// (needs k) is reached on o and state 3 (dead: o <-> k fails) on !o.  Keeping
+// the last vector instead would swap them.  Row 0 is F wherever k holds: the
+// representative's cons (T_in's q0 announces !k) filters those letters.
+constexpr int kF = -1, kT = -2;
+
+TEST(OtfAggProductBuild, TheWitnessRowsPinTheFirstRepresentativeAndTheCons) {
+  EchoKnowledge e;
+  const spot::mtdfa_ptr agg = otf_agg_product_to_mtdfa(
+      Phi("X[!](X[!]true & (o <-> X[!]k))"), e.taus, e.vars, e.dict);
+  const int a = e.dict->varnum(spot::formula::ap("a"));
+  const int k = e.dict->varnum(spot::formula::ap("k"));
+  const int o = e.dict->varnum(spot::formula::ap("o"));
+  const int want[4][8] = {{2, 2, kF, kF, 2, 2, kF, kF},
+                          {6, 6, kF, kF, 4, 4, kF, kF},
+                          {kF, kF, kT, kT, kF, kF, kT, kT},
+                          {kF, kF, kF, kF, kF, kF, kF, kF}};
+  ASSERT_EQ(agg->states.size(), 4u);
+  for (std::size_t s = 0; s < 4; ++s)
+    for (int bits = 0; bits < 8; ++bits) {
+      const bdd letter = ((bits & 1) ? bdd_ithvar(a) : bdd_nithvar(a)) &
+                         ((bits & 2) ? bdd_ithvar(k) : bdd_nithvar(k)) &
+                         ((bits & 4) ? bdd_ithvar(o) : bdd_nithvar(o));
+      bdd node = agg->states[s];
+      while (node != bddfalse && node != bddtrue && !bdd_is_terminal(node))
+        node = ((letter & bdd_ithvar(bdd_var(node))) != bddfalse) ? bdd_high(node)
+                                                                  : bdd_low(node);
+      const int got = node == bddfalse  ? kF
+                      : node == bddtrue ? kT
+                                        : bdd_get_terminal(node);
+      EXPECT_EQ(got, want[s][bits]) << "state " << s << " letter " << bits;
+    }
+}
+
 TEST(OtfAggProductBuild, ReportsAConflictWhenTwoVectorsMeetOnAKnownPsi) {
   EchoKnowledge e;
   bool had_conflict = false;

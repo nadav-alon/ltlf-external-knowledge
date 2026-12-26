@@ -3176,6 +3176,36 @@ TEST(OtfAggProductBuild, NeverHasMoreStatesThanMethod31WithTrivialTransducersOnT
   });
 }
 
+// With one-state transducers every vector is the same, so the merged build is
+// Method 3.1's: the same states, in the same breadth-first order, with the same
+// rows.  A depth-first merged build, or one that keeps another vector, numbers
+// or fills them differently.
+TEST(OtfAggProductBuild, OneStateTransducersGiveMethod31StatesAndRowsOnTheCorpus) {
+  const CorpusConfig base = corpus_config_from_env();
+  run_corpus(base, [](const GeneratedCase& c, const CorpusConfig& cfg,
+                      unsigned level, std::size_t i) {
+    std::ostringstream phi_os;
+    phi_os << c.phi;
+    SCOPED_TRACE("case " + std::to_string(i) + ": phi=" + phi_os.str() +
+                 ", partition=" + DescribeGeneratedPartition(c.partition) +
+                 ", level=" + std::to_string(level) + " " +
+                 DescribeCorpusConfig(cfg));
+    const spot::bdd_dict_ptr dict = c.t_in.dict();
+    const VariablePartition free_vars = VariablePartition::split(
+        c.partition.inputs(), c.partition.outputs(), /*governed=*/{});
+    const OutputLabeledTransducer t_in = trivial_transducer(free_vars, Role::t_in, dict);
+    const OutputLabeledTransducer t_out = trivial_transducer(free_vars, Role::t_out, dict);
+    const std::vector<const Transducer*> taus{&t_in, &t_out};
+    bool had_conflict = true;
+    const spot::mtdfa_ptr plain =
+        ltlf_ek::otf_product_to_mtdfa(c.phi, taus, free_vars, dict);
+    const spot::mtdfa_ptr agg =
+        ltlf_ek::otf_agg_product_to_mtdfa(c.phi, taus, free_vars, dict, &had_conflict);
+    EXPECT_EQ(agg->states, plain->states);
+    EXPECT_FALSE(had_conflict);
+  });
+}
+
 // OtfMtdfaAggProduct against Method 3.1 on the generated corpus: a controller
 // only where Method 3.1 says realizable (and it passes verify_controller and
 // bounded_trace_check), unrealizable only where Method 3.1 says unrealizable,
