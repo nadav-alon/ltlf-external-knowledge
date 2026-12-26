@@ -98,6 +98,7 @@ docs/GLOSSARY.md      ubiquitous language: math ↔ prose ↔ C++
 docs/project-standards.md   this repo's coding standards
 docs/grilling-contract.md   what a grilling here produces
 docs/prd/             finished and unfinished PRDs, kept as history
+docs/methods/         the developer's own statement of each method, and the brief log
 docs/walkthroughs/    as-built guides for finished methods
 scripts/              notation-macro sync for the Markdown docs (see scripts/README.md)
 latex/                the theory (git submodule → Overleaf); main.tex is the
@@ -118,6 +119,7 @@ Claude Code skills are interactive tools. Trigger them with a slash:
 | Skill | Use |
 |---|---|
 | `/theory-review` | code↔math faithfulness &/or LaTeX soundness; may edit `main.tex` under `\cl` notes |
+| `/brief` | conversational update on finished work, or before a decision → `docs/methods/` |
 | `/walkthrough` | code-first guided tour of a finished method → `docs/walkthroughs/` |
 | `/glossary` | maintain the 3-column glossary |
 | `/grill-debug` | reproduce → localize → root-cause a bug, interactively |

@@ -3,6 +3,12 @@
 What a grilling in this repo produces. A feature is a supertask and its sub-issues; no PRD file is
 written. `docs/prd/` is history.
 
+## Before the first choice
+
+A grilling that will ask the developer to choose between approaches runs the `brief` skill first, on
+what the choice depends on. The options come after the developer has said back what the choice is
+about. If they can't yet, the decision waits.
+
 ## The supertask
 
 Its body carries what every ticket under it builds against:

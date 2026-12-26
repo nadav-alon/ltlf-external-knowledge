@@ -1,14 +1,15 @@
 ---
 name: walkthrough
-description: After a PRD is implemented, give a live, code-first guided tour of how it was built — walk the major code components with file:line anchors, summarize the tests written, then save an as-built guide under docs/walkthroughs/. Minimal theory (the user wrote main.tex). Use to get familiar with a finished method's implementation.
+description: After a PRD is implemented, give a live, code-first guided tour of how it was built — walk the major code components with file:line anchors, summarize the tests written, then save an as-built guide under docs/walkthroughs/. Theory is for `/brief`. Use to get familiar with a finished method's implementation.
 ---
 
 # Walkthrough (as-built code tour)
 
 Familiarize the user with **how a finished PRD was actually implemented**. This
-is a **live, interactive, code-first tour**, not a math lecture — the user wrote
-`main.tex` and knows the theory. "Major concepts" here means the **major code
-components** (key structs, functions, control flow), not the math behind them.
+is a **live, interactive, code-first tour**: "major concepts" here means the
+**major code components** (key structs, functions, control flow). Give
+each component its purpose in plain words before its code, and switch to `/brief`
+when the idea itself is what's unclear.
 The tour ends by saving a condensed **as-built guide** for later reference.
 
 Runs **inline on the main (Opus) session** — it is interactive, so it is *not*
@@ -42,8 +43,8 @@ identifiers. Prefer `file:line` anchors over paraphrase.
 
 Walk the **major components in dependency order**, one section at a time, pausing
 between sections so the user can ask "why", "show me that function", "what
-happens if…", or say "next". Keep theory to a one-line orientation per component
-(cite the `main.tex` symbol, don't re-derive it).
+happens if…", or say "next". Open each component with a one-line, plain-word
+orientation, and cite the `main.tex` symbol.
 
 For each major component:
 

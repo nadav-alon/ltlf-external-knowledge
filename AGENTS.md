@@ -13,6 +13,12 @@ Two files, both binding on an implementation run and on the review's standards a
 
 What a grilling here must produce — frozen interfaces, a green checkpoint per composing ticket, the Stop-list, the `main.tex` ref, the ticket shape, the launch gate. See `docs/grilling-contract.md`.
 
+## Method pages
+
+`docs/methods/<method>.md` is the developer's own statement of a method: the idea, what they accept
+about it, what is open. Read it before proposing a change to that method or designing work on it. A
+proposal that goes against an **Accepted** line opens by saying so. Only a `/brief` rewrites a page.
+
 ## Issue tracker
 
 Where this repo's issues live and how to drive them. See `docs/agents/issue-tracker.md`.

@@ -1420,8 +1420,9 @@ on the same test. The unbuilt explicit cell keeps the reserved `--otf-agg-produc
   as assumption); a **T_out flip** is REALIZABLE → UNREALIZABLE once $\psiout$ is
   guaranteed (knowledge as guarantee: it only removes controller choice).
   Benchmark selection counts the T_in flip, the second kind of case it selects
-  for beside the pruning cases of the [prune ratio](#prune-ratio); whether it also
-  counts T_out flips is #423's decision, pending. A case's size is measured by the
+  for beside the pruning cases of the [prune ratio](#prune-ratio). A T_out flip
+  does not count by itself (#423): a new family needs both kinds of knowledge, and
+  the input knowledge decides who wins. A case's size is measured by the
   number of states of the [T_in Moore quotient](#t_in-moore-quotient) of the
   case's `t_in`, because the world model lives in $\Tin$ here, as in the FOND
   domains. Knowledge counts toward either kind of case (pruning or T_in flip)
