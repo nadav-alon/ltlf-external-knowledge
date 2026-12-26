@@ -581,3 +581,44 @@ TEST(BenchSweepRepetitions, AnExhaustedBudgetStopsBeforeTheFirstRepetition) {
   EXPECT_NE(r.json.find("\"stopped_early\":true"), std::string::npos);
   EXPECT_EQ(r.json.find("wall_total"), std::string::npos);
 }
+
+// An unknown cell of otf-mtdfa-agg-product is an outcome of its own: the sweep
+// exits 0 (RunSweep asserts it), counts no failure and no verdict mismatch,
+// and the verdicts row carries the reason and the conflict beside the timings.
+TEST(BenchSweep, AnUnknownCellIsAnOutcomeNotAFailureOrAMismatch) {
+  const std::string json = RunSweep(
+      "bench_sweep_unknown",
+      "--families=hidden-counter --subjects=otf-mtdfa-agg-product --n-min=1 "
+      "--n-max=1 --repeat=1 --timeout=20 --ltlfsynt=/nonexistent");
+  EXPECT_NE(json.find("\"outcome\":\"unknown\",\"unknown_reason\":\""),
+            std::string::npos) << json;
+  EXPECT_NE(json.find("\"had_conflict\":true"), std::string::npos) << json;
+  EXPECT_NE(json.find("\"verdict\":null"), std::string::npos) << json;
+  EXPECT_EQ(json.find("FAILED"), std::string::npos) << json;
+  EXPECT_NE(json.find("\"failed_fail_count\":0"), std::string::npos) << json;
+  EXPECT_NE(json.find("\"failed_mem_count\":0"), std::string::npos) << json;
+  EXPECT_NE(json.find("\"declared_verdict_mismatch_count\":0"), std::string::npos) << json;
+  EXPECT_NE(json.find("\"stage\":\"product_construction\""), std::string::npos) << json;
+  EXPECT_NE(json.find("\"stage\":\"game_solving\""), std::string::npos) << json;
+}
+
+// The verification stage is in the stage sum of a cell that ran it.
+TEST(BenchSweep, WallTotalOfAnAggCellIncludesItsVerificationStage) {
+  const std::string json = RunSweep(
+      "bench_sweep_verification",
+      "--families=hidden-counter --subjects=otf-mtdfa-agg-product --n-min=1 "
+      "--n-max=1 --repeat=1 --timeout=20 --ltlfsynt=/nonexistent");
+  const std::regex row("\"stage\":\"([a-z_]+)\",\"ns\":([0-9]+)");
+  std::uint64_t sum = 0, total = 0;
+  bool saw_verification = false;
+  for (auto it = std::sregex_iterator(json.begin(), json.end(), row);
+       it != std::sregex_iterator(); ++it) {
+    const std::string stage = (*it)[1];
+    const std::uint64_t ns = std::stoull((*it)[2]);
+    if (stage == "wall_total") total += ns;
+    else sum += ns;
+    if (stage == "verification") saw_verification = true;
+  }
+  EXPECT_TRUE(saw_verification) << "hidden-counter's conflict runs the gate";
+  EXPECT_EQ(total, sum) << json;
+}
