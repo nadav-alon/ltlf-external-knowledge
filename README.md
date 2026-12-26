@@ -46,9 +46,10 @@ oracle in the tests; a clean box without it still builds and tests green
 
 `ltlf-ek-synth` is a thin command-line front end over `Synthesis::synthesize`
 (`docs/prd/cli-wrapper.md`) — no new synthesis semantics, just argument
-assembly and output formatting. Eight method flags over the five methods:
+assembly and output formatting. Nine method flags over the five methods (`--otf-agg-product` is the reserved
+name of Method 3.2's unbuilt explicit cell):
 `--dfa-product`, `--mtdfa-product`, `--nfa-product`, `--mtnfa-product` and
-`--otf-mtdfa-product` are wired; the remaining three (`--otf-dfa-product`,
+`--otf-mtdfa-product` and `--otf-mtdfa-agg-product` are wired; the remaining three (`--otf-dfa-product`,
 `--otf-agg-product`, `--otf-dyn-agg-product`) are recognised but report "not
 yet implemented". The `--nfa-product` / `--mtnfa-product` routes additionally
 need `mona` on `PATH`.
@@ -85,7 +86,9 @@ the Trivial transducer automatically.
 (`docs/prd/benchmarking.md`); it is observability only — the controller and
 verdict are byte-identical whether timing is on or off.
 
-Exit codes: `0` realizable, `20` unrealizable, `2` usage error, `1` internal /
+Exit codes: `0` realizable, `20` unrealizable, `30` unknown (only
+`--otf-mtdfa-agg-product`: prints `UNKNOWN` where it would print `UNREALIZABLE`,
+the reason on stderr), `2` usage error, `1` internal /
 not-yet-implemented.
 
 ## Layout

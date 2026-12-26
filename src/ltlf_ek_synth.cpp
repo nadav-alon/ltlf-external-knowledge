@@ -5,7 +5,8 @@
 // synthesis semantics live here --- see include/ltlf_ek/cli.hpp for the
 // library-level (unit-testable) pieces this file wires together.
 //
-// Exit codes: 0 realizable, 20 unrealizable, 2 usage error, 1 internal /
+// Exit codes: 0 realizable, 20 unrealizable, 30 unknown (Method 3.2,
+// --otf-mtdfa-agg-product only), 2 usage error, 1 internal /
 // not-yet-implemented (PRD "Behaviour" #6, "Edge cases").
 
 #include <algorithm>
@@ -29,6 +30,7 @@
 #include "ltlf_ek/bench.hpp"
 #include "ltlf_ek/cli.hpp"
 #include "ltlf_ek/detail/util.hpp"
+#include "ltlf_ek/otf_mtdfa_agg_product.hpp"
 #include "ltlf_ek/output_labeled_transducer.hpp"
 #include "ltlf_ek/synthesis.hpp"
 #include "ltlf_ek/transducer_io.hpp"
@@ -61,7 +63,7 @@ using ltlf_ek::Witness;
 const std::vector<std::string> kMethodFlags = {
     "dfa-product",       "mtdfa-product",      "nfa-product",
     "mtnfa-product",     "otf-mtdfa-product",  "otf-dfa-product",
-    "otf-agg-product",   "otf-dyn-agg-product"};
+    "otf-agg-product",   "otf-dyn-agg-product", "otf-mtdfa-agg-product"};
 
 // A usage mistake (bad/missing/conflicting flags, malformed input the user
 // supplied) --- distinct from an internal/not-yet-implemented error.  Maps to
@@ -297,6 +299,17 @@ std::unique_ptr<Synthesis> BuildMethodOrNull(const std::string& flag,
   }
 }
 
+// The exit code of an unknown answer (Method 3.2, docs/GLOSSARY.md).
+constexpr int kExitUnknown = 30;
+
+// Report an unknown answer where an unrealizable one would be reported (stdout
+// under --realizable, else stderr), the reason always on stderr.
+int ReportUnknown(const ltlf_ek::UnknownVerdict& u, bool realizable) {
+  (realizable ? std::cout : std::cerr) << "UNKNOWN\n";
+  std::cerr << u.what() << "\n";
+  return kExitUnknown;
+}
+
 // RAII emit-guard (docs/prd/benchmarking.md "CLI" section, "Recommended
 // implementation"): writes the accumulated report to --benchmark=FILE on
 // every completion path uniformly --- realizable, unrealizable, or a thrown
@@ -412,8 +425,12 @@ int main(int argc, char** argv) {
             args.method_flags.front(), args.minimize_mtdfa, args.otf_solve,
             args.simplify_formula, args.project_dependent_outputs);
         if (!method) return 1;
-        const std::optional<Controller> result =
-            method->synthesize(phi, partition, t_in, t_out);
+        std::optional<Controller> result;
+        try {
+          result = method->synthesize(phi, partition, t_in, t_out);
+        } catch (const ltlf_ek::UnknownVerdict& u) {
+          return ReportUnknown(u, /*realizable=*/false);  // as UNREALIZABLE here.
+        }
         // No controller to model-check when the spec is unrealizable: report
         // it with the standard unrealizable verdict (stderr / exit 20) rather
         // than dereferencing an empty optional.  (The PRD's CLI sketch used
@@ -443,8 +460,12 @@ int main(int argc, char** argv) {
                           args.project_dependent_outputs);
     if (!method) return 1;
 
-    const std::optional<Controller> result =
-        method->synthesize(phi, partition, t_in, t_out);
+    std::optional<Controller> result;
+    try {
+      result = method->synthesize(phi, partition, t_in, t_out);
+    } catch (const ltlf_ek::UnknownVerdict& u) {
+      return ReportUnknown(u, args.realizable);
+    }
 
     if (result) {
       if (args.realizable) {

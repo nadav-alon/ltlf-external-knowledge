@@ -9,6 +9,7 @@
 #include <spot/twa/bdddict.hh>
 #include <spot/twa/twagraph.hh>
 
+#include "ltlf_ek/otf_mtdfa_agg_product.hpp"
 #include "ltlf_ek/cli.hpp"
 #include "ltlf_ek/consistency.hpp"
 #include "ltlf_ek/dfa_product.hpp"
@@ -241,6 +242,13 @@ TEST(MakeSynthesisMethod, MtdfaProductFlagBuildsAnMtdfaProduct) {
   std::unique_ptr<Synthesis> method = make_synthesis_method("mtdfa-product");
   ASSERT_NE(method, nullptr);
   EXPECT_NE(dynamic_cast<MtdfaProduct*>(method.get()), nullptr);
+}
+
+TEST(MakeSynthesisMethod, OtfMtdfaAggProductFlagBuildsAnOtfMtdfaAggProduct) {
+  std::unique_ptr<Synthesis> method =
+      make_synthesis_method("otf-mtdfa-agg-product");
+  ASSERT_NE(method, nullptr);
+  EXPECT_NE(dynamic_cast<ltlf_ek::OtfMtdfaAggProduct*>(method.get()), nullptr);
 }
 
 TEST(MakeSynthesisMethod, UnwiredMethodsThrowLogicError) {

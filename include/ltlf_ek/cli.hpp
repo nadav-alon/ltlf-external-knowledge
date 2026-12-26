@@ -58,7 +58,9 @@ void print_partition_file(std::ostream& out, const VariablePartition& p);
 // "otf-mtdfa-product" are wired today (-> DfaProduct, MtdfaProduct,
 // NfaProduct, MtnfaProduct, OtfMtdfaProduct respectively,
 // docs/prd/nfa-product.md / docs/prd/mtnfa-product.md /
-// docs/prd/otf-mtdfa-product.md); the other three recognised method names
+// docs/prd/otf-mtdfa-product.md); "otf-mtdfa-agg-product" is wired too
+// (-> OtfMtdfaAggProduct, Method 3.2, which takes none of the knobs below);
+// the other three recognised method names
 // throw std::logic_error("... not yet implemented"); any other name throws
 // std::invalid_argument("unrecognised method").
 //

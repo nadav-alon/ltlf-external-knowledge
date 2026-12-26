@@ -10,6 +10,7 @@
 #include "ltlf_ek/mtdfa_product.hpp"
 #include "ltlf_ek/mtnfa_product.hpp"
 #include "ltlf_ek/nfa_product.hpp"
+#include "ltlf_ek/otf_mtdfa_agg_product.hpp"
 #include "ltlf_ek/otf_mtdfa_product.hpp"
 
 namespace ltlf_ek {
@@ -105,6 +106,9 @@ std::unique_ptr<Synthesis> make_synthesis_method(
   if (method_flag == "otf-mtdfa-product")
     return std::make_unique<OtfMtdfaProduct>(otf_solve, simplify_formula,
                                               project_dependent_outputs);
+  // Method 3.2's mtdfa cell has no knobs: the flags above do not reach it.
+  if (method_flag == "otf-mtdfa-agg-product")
+    return std::make_unique<OtfMtdfaAggProduct>();
 
   static const std::set<std::string> kRecognisedNotWired = {
       "otf-dfa-product", "otf-agg-product", "otf-dyn-agg-product"};

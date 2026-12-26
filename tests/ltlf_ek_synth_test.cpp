@@ -429,6 +429,93 @@ TEST(LtlfEkSynthExitCodes, PartialKnownTransducerFileIsRejectedAtSolveEntry) {
   }
 }
 
+// --- --otf-mtdfa-agg-product (Method 3.2) and the UNKNOWN answer -------------
+
+// T_in of the echo fixture (tests/otf_mtdfa_agg_product_test.cpp): reads a at
+// step 0 and announces k at step 2 equal to it.
+const char kEchoPartFile[] =
+    "input_free: a\n"
+    "input_known: k\n"
+    "output_free: o\n"
+    "output_known:\n";
+const char kEchoTin[] =
+    "HOA: v1\n"
+    "States: 5\n"
+    "Start: 0\n"
+    "AP: 3 \"a\" \"k\" \"o\"\n"
+    "acc-name: all\n"
+    "Acceptance: 0 t\n"
+    "--BODY--\n"
+    "State: 0\n  [0] 1\n  [!0] 2\n"
+    "State: 1\n  [t] 3\n"
+    "State: 2\n  [t] 4\n"
+    "State: 3\n  [t] 3\n"
+    "State: 4\n  [t] 4\n"
+    "--END--\n"
+    "%%LAMBDA\n"
+    "state 0: !k\nstate 1: !k\nstate 2: !k\nstate 3: k\nstate 4: !k\n";
+// A conflict whose merged game is won but whose controller verify rejects.
+const char kEchoUnknownPhi[] = "X[!](X[!]true & (o <-> X[!]k))";
+
+CliResult RunEchoAgg(const std::string& phi, bool realizable,
+                     bool model_check = false) {
+  const ScopedTempFile part(kEchoPartFile);
+  const ScopedTempFile tin(kEchoTin);
+  std::vector<std::string> args{"--otf-mtdfa-agg-product", "--formula=" + phi,
+                                "--part-file", part.path(),
+                                "--known-input-transducer", tin.path()};
+  if (realizable) args.push_back("--realizable");
+  if (model_check) args.push_back("--model-check");
+  return RunCli(args);
+}
+
+TEST(LtlfEkSynth, OtfMtdfaAggProductFlagIsAcceptedEndToEnd) {
+  ExpectMethodFlagReachesItsMethod("--otf-mtdfa-agg-product");
+}
+
+TEST(LtlfEkSynth, OtfMtdfaAggProductUnrealizableExitsTwenty) {
+  const CliResult r = RunEchoAgg("a & !a", /*realizable=*/true);
+  EXPECT_EQ(r.exit_code, 20) << r.stderr_text;
+  EXPECT_EQ(r.stdout_text, "UNREALIZABLE\n");
+}
+
+TEST(LtlfEkSynth, OtfMtdfaAggProductUnknownExitsThirtyWithTheReasonOnStderr) {
+  const CliResult on_stdout = RunEchoAgg(kEchoUnknownPhi, /*realizable=*/true);
+  EXPECT_EQ(on_stdout.exit_code, 30) << on_stdout.stderr_text;
+  EXPECT_EQ(on_stdout.stdout_text, "UNKNOWN\n");
+  EXPECT_NE(on_stdout.stderr_text.find("verify_controller"), std::string::npos);
+
+  const CliResult on_stderr = RunEchoAgg(kEchoUnknownPhi, /*realizable=*/false);
+  EXPECT_EQ(on_stderr.exit_code, 30);
+  EXPECT_EQ(on_stderr.stdout_text, "");
+  EXPECT_NE(on_stderr.stderr_text.find("UNKNOWN\n"), std::string::npos);
+  EXPECT_NE(on_stderr.stderr_text.find("verify_controller"), std::string::npos);
+}
+
+TEST(LtlfEkSynth, OtfMtdfaAggProductModelCheckOfARealizableGoalIsSafe) {
+  const CliResult r = RunEchoAgg("a -> X[!] true", false, /*model_check=*/true);
+  EXPECT_EQ(r.exit_code, 0) << r.stderr_text;
+  EXPECT_NE(r.stdout_text.find("SAFE"), std::string::npos);
+}
+
+TEST(LtlfEkSynth, OtfMtdfaAggProductModelCheckOfAnUnknownGoalExitsThirty) {
+  const CliResult r = RunEchoAgg(kEchoUnknownPhi, false, /*model_check=*/true);
+  EXPECT_EQ(r.exit_code, 30) << r.stderr_text;
+  EXPECT_NE(r.stderr_text.find("UNKNOWN"), std::string::npos);
+}
+
+TEST(LtlfEkSynth, OtfMtdfaAggProductIgnoresTheKnobsOfOtherMethods) {
+  const ScopedTempFile part(kEchoPartFile);
+  const ScopedTempFile tin(kEchoTin);
+  const CliResult r = RunCli(
+      {"--otf-mtdfa-agg-product", "--formula=a -> X[!] true", "--part-file",
+       part.path(), "--known-input-transducer", tin.path(), "--otf-solve",
+       "--simplify-formula", "--project-dependent-outputs", "--minimize-mtdfa",
+       "--realizable"});
+  EXPECT_EQ(r.exit_code, 0) << r.stderr_text;
+  EXPECT_EQ(r.stdout_text, "REALIZABLE\n");
+}
+
 // --- not-yet-implemented deferrals -> exit 1 --------------------------------
 
 TEST(LtlfEkSynthExitCodes, UnwiredMethodFlagExitsOne) {
