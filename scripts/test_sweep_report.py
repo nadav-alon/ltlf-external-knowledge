@@ -114,6 +114,25 @@ class MarkersInReport(unittest.TestCase):
         self.assertIn("| EK unfinished |", md)
         self.assertIn("`t/o` timed out (20 s), `mem` ran out of memory, `fail` crashed", md)
 
+    def test_an_unknown_cell_is_unk_apart_from_the_failures_and_has_no_figure(self):
+        s = sweep(timings=[timing("fam", 2, True, EK, 10, 10), timing("fam", 2, False, EK, 10, 10),
+                           timing("fam", 3, True, EK, 0, None, stage="FAILED_fail")])
+        s["verdicts"] = [{"family": "fam", "n": 2, "realizable": True, "subject": EK, "verdict": None,
+                          "declared_verdict": "REALIZABLE", "declared_mismatch": False,
+                          "repetition_disagreement": False, "outcome": "unknown",
+                          "unknown_reason": "gate_failed", "had_conflict": True}]
+        rows = sr.build_rows(s)["fam"]
+        self.assertEqual(rows[2]["ek_unfinished"], "1 unk")
+        self.assertEqual(rows[2]["cells"], 1)
+        self.assertEqual(rows[3]["ek_unfinished"], "1 fail")
+        text = sr.render(s)
+        self.assertIn("`unk` gave no verdict", text)
+        self.assertIn("verdict none, declared REALIZABLE; unk (gate_failed), conflict", text)
+
+    def test_unk_ranks_below_every_failure(self):
+        self.assertEqual(sr.worst_marker(["unk", "t/o"]), "t/o")
+        self.assertEqual(sr.worst_marker(["unk"]), "unk")
+
     def test_a_cell_that_finished_has_no_unfinished_note(self):
         s = sweep(timings=[timing("fam", 2, True, EK, 10, 10)])
         self.assertEqual(sr.build_rows(s)["fam"][2]["ek_unfinished"], "-")
