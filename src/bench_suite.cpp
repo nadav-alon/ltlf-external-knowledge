@@ -18,6 +18,7 @@
 #include "ltlf_ek/mtdfa_product.hpp"
 #include "ltlf_ek/mtnfa_product.hpp"
 #include "ltlf_ek/nfa_product.hpp"
+#include "ltlf_ek/otf_mtdfa_agg_product.hpp"
 #include "ltlf_ek/otf_mtdfa_product.hpp"
 #include "ltlf_ek/role.hpp"
 #include "ltlf_ek/transducer_io.hpp"
@@ -1394,6 +1395,28 @@ class OtfMtdfaProductSubject final : public BenchSubject {
   bool simplify_formula_;
 };
 
+// Method 3.2.  Runs otf_agg_solve, the call OtfMtdfaAggProduct::synthesize
+// wraps, because the row also needs `had_conflict`, which the exception that
+// reports an unknown answer does not carry.  An unknown answer records
+// kUnknownReasonMetric and no verdict: it is an outcome, not a failure.
+class OtfMtdfaAggProductSubject final : public BenchSubject {
+ public:
+  std::string name() const override { return "otf-mtdfa-agg-product"; }
+  void run(const BenchCase& c) const override {
+    const OtfAggResult r = otf_agg_solve(c.phi, c.vars, c.t_in, c.t_out);
+    record_size_metric(kHadConflictMetric, r.had_conflict ? 1 : 0);
+    if (r.unknown_reason)
+      record_size_metric(kUnknownReasonMetric,
+                         *r.unknown_reason == OtfAggUnknownReason::gate_failed ? 1 : 2);
+    else
+      record_verdict(r.controller.has_value());
+    // The charge table's rule: controller_states iff a controller came back.
+    if (r.controller)
+      record_size_metric(SizeMetric::controller_states,
+                         r.controller->strategy->num_states());
+  }
+};
+
 // ---------------------------------------------------------------------------
 // The knowledge-as-formula column (PRD "engineered-domain-families.md" D7): five
 // `<method>-as-formula` subjects that run the same five methods on the SAME case but
@@ -1632,6 +1655,7 @@ const std::vector<std::unique_ptr<BenchSubject>>& bench_subjects() {
     v.push_back(std::make_unique<OtfMtdfaProductSubject>("otf-mtdfa-product", false));
     v.push_back(std::make_unique<OtfMtdfaProductSubject>("otf-mtdfa-product-otfsolve", true));
     v.push_back(std::make_unique<OtfMtdfaProductSubject>("otf-mtdfa-product-otfsolve-simp", /*otf_solve=*/true, /*simplify_formula=*/true));
+    v.push_back(std::make_unique<OtfMtdfaAggProductSubject>());
     v.push_back(std::make_unique<DfaProductAsFormulaSubject>());
     v.push_back(std::make_unique<NfaProductAsFormulaSubject>());
     v.push_back(std::make_unique<MtdfaProductAsFormulaSubject>());

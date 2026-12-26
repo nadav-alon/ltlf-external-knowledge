@@ -121,6 +121,8 @@ std::map<std::string, std::uint64_t> StructuralRows(
 // actually returned a Controller).
 std::optional<bool> RealizabilityVerdict(const std::vector<BenchRow>& rows) {
   if (rows.empty()) return std::nullopt;
+  // An unknown answer (otf-mtdfa-agg-product after a conflict) is no verdict.
+  if (RowValue(rows, ltlf_ek::kUnknownReasonMetric)) return std::nullopt;
   return RowValue(rows, MetricKey(SizeMetric::controller_states)).has_value();
 }
 
@@ -899,4 +901,26 @@ TEST(BenchSubjectRegistry, RetiredSuffixNamesAreNotRegistered) {
   for (const char* new_name : {"dfa-product-as-formula",
                                "otf-mtdfa-product-as-formula-otfsolve-simp"})
     EXPECT_NO_THROW(SubjectNamed(new_name)) << new_name;
+}
+
+// otf-mtdfa-agg-product: an unknown answer is a row of its own, with the
+// conflict flag and the timings, and no verdict.
+TEST(BenchSuiteAggSubject, AnUnknownCellRecordsItsReasonItsConflictAndItsTimingsButNoVerdict) {
+  const BenchCase c = FamilyNamed("hidden-counter").instantiate(Params(1, true));
+  const auto rows = run_bench_case(c, SubjectNamed("otf-mtdfa-agg-product"));
+  EXPECT_FALSE(RowValue(rows, ltlf_ek::kVerdictMetric).has_value());
+  const auto reason = RowValue(rows, ltlf_ek::kUnknownReasonMetric);
+  ASSERT_TRUE(reason.has_value());
+  EXPECT_TRUE(*reason == 1 || *reason == 2);
+  EXPECT_EQ(RowValue(rows, ltlf_ek::kHadConflictMetric), 1u);
+  EXPECT_TRUE(RowValue(rows, "product_construction").has_value());
+  EXPECT_TRUE(RowValue(rows, "game_solving").has_value());
+}
+
+TEST(BenchSuiteAggSubject, AnAnsweredCellRecordsAVerdictAndNoUnknownReason) {
+  const BenchCase c = FamilyNamed("cons-prunes").instantiate(Params(2, true));
+  const auto rows = run_bench_case(c, SubjectNamed("otf-mtdfa-agg-product"));
+  EXPECT_TRUE(RowValue(rows, ltlf_ek::kVerdictMetric).has_value());
+  EXPECT_FALSE(RowValue(rows, ltlf_ek::kUnknownReasonMetric).has_value());
+  EXPECT_TRUE(RowValue(rows, ltlf_ek::kHadConflictMetric).has_value());
 }
