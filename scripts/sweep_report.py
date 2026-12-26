@@ -21,6 +21,27 @@ PRODUCT_STATES_MIN = "product_states_min"
 PRODUCT_MTDFA_ROOTS = "product_mtdfa_roots"
 
 
+_RECORDED_NK = re.compile(r"-nk(?=$|-otfsolve)")
+
+
+def read_recorded_subjects(sweep):
+    """Rename, in place, each recorded `<method>-nk[-otfsolve[-simp]]` subject id to `<method>-as-formula[...]`.
+
+    Sweeps recorded before the -nk subjects were renamed keep the old ids; ids already renamed are left alone, so a
+    sweep that mixes the two reads uniformly."""
+    for rows in sweep.values():
+        if isinstance(rows, list):
+            for row in rows:
+                if isinstance(row, dict) and isinstance(row.get("subject"), str):
+                    row["subject"] = _RECORDED_NK.sub("-as-formula", row["subject"])
+    return sweep
+
+
+def load_sweep(path):
+    with open(path) as f:
+        return read_recorded_subjects(json.load(f))
+
+
 def family_group(name):
     return "slippery" if name.startswith("slippery-") else name
 
@@ -378,8 +399,7 @@ def main(argv=None):
     ap.add_argument("sweep")
     ap.add_argument("--subject", default=EK_SUBJECT)
     args = ap.parse_args(argv)
-    with open(args.sweep) as f:
-        sweep = json.load(f)
+    sweep = load_sweep(args.sweep)
     sys.stdout.write(render(sweep, args.subject) + "\n")
 
 

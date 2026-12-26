@@ -417,5 +417,30 @@ class LtlfsyntVerboseColumns(unittest.TestCase):
         self.assertIn("3.00x", report)
 
 
+class RecordedSubjectIds(unittest.TestCase):
+    OLD = ["dfa-product-nk", "mtnfa-product-nk", "otf-mtdfa-product-nk",
+           "otf-mtdfa-product-nk-otfsolve", "otf-mtdfa-product-nk-otfsolve-simp"]
+    NEW = ["dfa-product-as-formula", "mtnfa-product-as-formula", "otf-mtdfa-product-as-formula",
+           "otf-mtdfa-product-as-formula-otfsolve", "otf-mtdfa-product-as-formula-otfsolve-simp"]
+
+    def _read(self, subjects):
+        rows = [timing("fam", 2, True, x, 1, 1) for x in subjects]
+        got = sr.read_recorded_subjects({"timings": rows, "structural": [structural("f", 1, True, x, 1) for x in subjects],
+                                         "provenance": {}})
+        return [r["subject"] for r in got["timings"]], [r["subject"] for r in got["structural"]]
+
+    def test_old_ids_are_read_as_as_formula(self):
+        self.assertEqual(self._read(self.OLD), (self.NEW, self.NEW))
+
+    def test_new_ids_are_unchanged(self):
+        self.assertEqual(self._read(self.NEW), (self.NEW, self.NEW))
+
+    def test_a_sweep_mixing_old_and_new_reads_uniformly(self):
+        self.assertEqual(self._read(self.OLD[:2] + self.NEW[2:]), (self.NEW, self.NEW))
+
+    def test_other_subjects_are_untouched(self):
+        self.assertEqual(self._read(["dfa-product", "ltlfsynt-nkx"])[0], ["dfa-product", "ltlfsynt-nkx"])
+
+
 if __name__ == "__main__":
     unittest.main()
