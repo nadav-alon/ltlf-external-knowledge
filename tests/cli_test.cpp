@@ -14,6 +14,7 @@
 #include "ltlf_ek/dfa_product.hpp"
 #include "ltlf_ek/mtdfa_product.hpp"
 #include "ltlf_ek/nfa_product.hpp"
+#include "ltlf_ek/otf_mtdfa_agg_product.hpp"
 #include "ltlf_ek/output_labeled_transducer.hpp"
 #include "ltlf_ek/role.hpp"
 #include "ltlf_ek/synthesis.hpp"
@@ -32,6 +33,7 @@ using ltlf_ek::DfaProduct;
 using ltlf_ek::make_synthesis_method;
 using ltlf_ek::MtdfaProduct;
 using ltlf_ek::NfaProduct;
+using ltlf_ek::OtfMtdfaAggProduct;
 using ltlf_ek::OutputLabeledTransducer;
 using ltlf_ek::parse_partition_file;
 using ltlf_ek::Role;
@@ -241,6 +243,13 @@ TEST(MakeSynthesisMethod, MtdfaProductFlagBuildsAnMtdfaProduct) {
   std::unique_ptr<Synthesis> method = make_synthesis_method("mtdfa-product");
   ASSERT_NE(method, nullptr);
   EXPECT_NE(dynamic_cast<MtdfaProduct*>(method.get()), nullptr);
+}
+
+TEST(MakeSynthesisMethod, OtfMtdfaAggProductFlagBuildsAnOtfMtdfaAggProduct) {
+  std::unique_ptr<Synthesis> method =
+      make_synthesis_method("otf-mtdfa-agg-product");
+  ASSERT_NE(method, nullptr);
+  EXPECT_NE(dynamic_cast<OtfMtdfaAggProduct*>(method.get()), nullptr);
 }
 
 TEST(MakeSynthesisMethod, UnwiredMethodsThrowLogicError) {

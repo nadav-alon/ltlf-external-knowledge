@@ -45,7 +45,7 @@ void print_partition_file(std::ostream& out, const VariablePartition& p);
 
 // Construct the Synthesis method named by a CLI method flag with its leading
 // `--` stripped, e.g. "dfa-product" (docs/GLOSSARY.md "The five methods").
-// Eight flags over five methods: a flag names a method x Representation CELL,
+// Nine flags over five methods: a flag names a method x Representation CELL,
 // never a method.  "mtdfa-product" and "mtnfa-product" are SECOND
 // implementations of Methods 2 and 1 (the mtdfa Representation,
 // docs/prd/mtdfa-product.md / docs/prd/mtnfa-product.md), not sixth/seventh
@@ -58,7 +58,9 @@ void print_partition_file(std::ostream& out, const VariablePartition& p);
 // "otf-mtdfa-product" are wired today (-> DfaProduct, MtdfaProduct,
 // NfaProduct, MtnfaProduct, OtfMtdfaProduct respectively,
 // docs/prd/nfa-product.md / docs/prd/mtnfa-product.md /
-// docs/prd/otf-mtdfa-product.md); the other three recognised method names
+// docs/prd/otf-mtdfa-product.md); "otf-mtdfa-agg-product" is wired too
+// (-> OtfMtdfaAggProduct, Method 3.2, which takes none of the knobs below);
+// the other three recognised method names
 // throw std::logic_error("... not yet implemented"); any other name throws
 // std::invalid_argument("unrecognised method").
 //
