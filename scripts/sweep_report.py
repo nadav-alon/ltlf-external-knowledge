@@ -60,9 +60,10 @@ def finished_wall(timings):
     return out
 
 
-TIMEOUT_MARKER, MEM_MARKER, FAIL_MARKER = "t/o", "mem", "fail"
-# Worst last: a table cell covering several sweep cells shows the highest.
-_SEVERITY = {TIMEOUT_MARKER: 0, MEM_MARKER: 1, FAIL_MARKER: 2}
+TIMEOUT_MARKER, MEM_MARKER, FAIL_MARKER, UNKNOWN_MARKER = "t/o", "mem", "fail", "unk"
+# Worst last: a table cell covering several sweep cells shows the highest. `unk` is an answer, not a
+# failure (the method gave no verdict), so it ranks below every failure.
+_SEVERITY = {UNKNOWN_MARKER: -1, TIMEOUT_MARKER: 0, MEM_MARKER: 1, FAIL_MARKER: 2}
 _MEM_MESSAGE = re.compile(r"bad_alloc|out of memory|out-of-memory|\boom\b|memory", re.IGNORECASE)
 
 
@@ -87,6 +88,12 @@ def row_marker(row):
 def worst_marker(markers):
     """The worst of the markers (`fail` > `mem` > `t/o`), None when there are none."""
     return max((m for m in markers if m), key=_SEVERITY.__getitem__, default=None)
+
+
+def unknown_cells(sweep):
+    """The (family, n, realizable, subject) cells whose answer was unknown (`outcome` "unknown" in a verdicts row)."""
+    return {(r["family"], r["n"], r["realizable"], r["subject"])
+            for r in sweep.get("verdicts", []) if r.get("outcome") == "unknown"}
 
 
 def cell_markers(timings):
@@ -158,6 +165,7 @@ def build_rows(sweep, subject=EK_SUBJECT):
     }
 
     markers = cell_markers(sweep["timings"])
+    unknown = unknown_cells(sweep)
     cells = defaultdict(lambda: defaultdict(lambda: defaultdict(list)))
     keys = {(r["family"], r["n"], r["realizable"]) for r in sweep["timings"]}
     for fam, n, real in sorted(keys):
@@ -168,6 +176,9 @@ def build_rows(sweep, subject=EK_SUBJECT):
         _ratio(c, "prune_as_formula", with_k, as_formula_k, key)
         _ratio(c, "as_formula_ratio_min", with_k_min, as_formula_k_min, key)
         ek = wall.get(key + (subject,))
+        if key + (subject,) in unknown:
+            ek = None  # an unknown cell has timings but no answer: it gets no figure
+            markers[key + (subject,)] = UNKNOWN_MARKER
         row = lt.get(key)
         otf_as_formula = wall.get(key + (OTF_AS_FORMULA,))
         otf = wall.get(key + (EK_SUBJECT,))
@@ -303,8 +314,13 @@ def _headline(by_n, timeout_s):
 
 def verdict_flags(row):
     """The flags a verdicts row carries, as words."""
-    return [name for key, name in (("declared_mismatch", "differs from declared"),
-                                   ("repetition_disagreement", "repetitions disagree")) if row.get(key)]
+    flags = [name for key, name in (("declared_mismatch", "differs from declared"),
+                                    ("repetition_disagreement", "repetitions disagree")) if row.get(key)]
+    if row.get("outcome") == "unknown":
+        flags.append(f"unk ({row['unknown_reason']})")
+    if row.get("had_conflict") is not None:
+        flags.append("conflict" if row["had_conflict"] else "no conflict")
+    return flags
 
 
 def verdict_lines(sweep):
@@ -351,7 +367,7 @@ def render(sweep, subject=EK_SUBJECT):
         f"`{OTF_AS_FORMULA}`, whatever --subject says; n/a for a family without a psi_in",
         "- a family's figure at N is the median over its cells (arm x realizable); "
         "all slippery-* arms are one family",
-        f"- markers: `t/o` timed out ({prov['timeout_seconds']} s), `mem` ran out of memory, `fail` crashed; "
+        f"- markers: `t/o` timed out ({prov['timeout_seconds']} s), `mem` ran out of memory, `fail` crashed, `unk` gave no verdict (otf-mtdfa-agg-product after a conflict); "
         "a column that covers several cells shows the worst (`fail` > `mem` > `t/o`)",
         "- a cell with any timed-out or failed repeat, on either side, is left out "
         "(its median would cover the surviving repeats only)",

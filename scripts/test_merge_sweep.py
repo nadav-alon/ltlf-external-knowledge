@@ -64,6 +64,16 @@ class MergeSweep(unittest.TestCase):
         self.assertEqual(m["verdicts"], [row_a, row_b])
         self.assertEqual(m["cross_method_disagreements"], [dis])
 
+    def test_an_unknown_verdict_row_is_kept_and_counts_as_no_failure_or_mismatch(self):
+        a, b = part("a", failed_mem_count=0, failed_fail_count=0), part("b", failed_mem_count=0, failed_fail_count=0)
+        unk = {"family": "a", "n": 1, "realizable": True, "subject": "otf-mtdfa-agg-product", "verdict": None,
+               "declared_verdict": "REALIZABLE", "declared_mismatch": False, "repetition_disagreement": False,
+               "outcome": "unknown", "unknown_reason": "gate_failed", "had_conflict": True}
+        a["verdicts"] = [unk]
+        m = ms.merge([a, b])
+        self.assertEqual(m["verdicts"], [unk])
+        self.assertEqual((m["provenance"]["failed_mem_count"], m["provenance"]["failed_fail_count"]), (0, 0))
+
     def test_verdict_counts_are_missing_not_zero_when_a_part_lacks_them(self):
         old = part("a")
         new = part("b", declared_verdict_mismatch_count=1, cross_method_disagreement_count=1,

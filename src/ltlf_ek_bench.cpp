@@ -697,6 +697,7 @@ const std::set<std::string>& CanonicalStageNames() {
       std::string(stage_name(Stage::game_solving)),
       std::string(stage_name(Stage::aggregation)),
       std::string(stage_name(Stage::simplification)),
+      std::string(stage_name(Stage::verification)),
   };
   return names;
 }
@@ -732,6 +733,8 @@ struct RepeatedResult {
   std::vector<std::uint64_t> wall_totals;  // every success's stage sum, in repetition order
   std::map<std::string, std::vector<std::uint64_t>> samples;  // key -> value per success
   std::vector<bool> verdicts;  // one per success that computed one: realizable?
+  std::vector<std::uint64_t> unknown_reasons;  // one per success whose answer was unknown (kUnknownReasonMetric)
+  std::vector<bool> conflicts;       // one per success that reported whether the build had a conflict
   int successes = 0;
   int timeouts = 0;
   int failures = 0;               // `fail` or `mem` failures: died by signal,
@@ -784,6 +787,14 @@ void AddRepetition(RepeatedResult& result, const BenchCase* case_ptr,
   for (const BenchRow& row : tr.rows) {
     if (row.key == ltlf_ek::kVerdictMetric) {
       result.verdicts.push_back(row.value != 0);  // a verdict, not a measurement
+      continue;
+    }
+    if (row.key == ltlf_ek::kUnknownReasonMetric) {
+      result.unknown_reasons.push_back(row.value);
+      continue;
+    }
+    if (row.key == ltlf_ek::kHadConflictMetric) {
+      result.conflicts.push_back(row.value != 0);
       continue;
     }
     result.samples[row.key].push_back(row.value);
@@ -846,6 +857,10 @@ struct VerdictRow {
   std::string declared_verdict;   // the family's expected_realizable
   bool declared_mismatch = false;       // some repetition differs from the declared verdict
   bool repetition_disagreement = false; // the repetitions differ from each other
+  // Only the otf-mtdfa-agg-product subject sets these; other rows omit them.
+  std::optional<std::string> outcome;         // "realizable" | "unrealizable" | "unknown"
+  std::optional<std::string> unknown_reason;  // set iff outcome is "unknown"
+  std::optional<bool> had_conflict;
 };
 
 // An instance on which finished methods computed different verdicts.
@@ -1378,10 +1393,24 @@ int main(int argc, char** argv) {
               continue;
             }
 
-            if (!rr.verdicts.empty()) {
+            // The answers a subject can also give: unknown, an outcome of its
+            // own (neither a failure nor a verdict mismatch).  The reason is
+            // that of the first repetition; the repetitions are deterministic.
+            // A cell is unknown only when no repetition answered; unknown beside
+            // an answer is a repetition disagreement, like two different answers.
+            const bool unknown_cell = !rr.unknown_reasons.empty() && rr.verdicts.empty();
+            if (unknown_cell) {
+              VerdictRow vr{family->name(), n, realizable, subject->name(),
+                            std::nullopt, VerdictWord(c->expected_realizable)};
+              vr.outcome = "unknown";
+              vr.unknown_reason = ltlf_ek::unknown_reason_name(rr.unknown_reasons.front());
+              vr.had_conflict = !rr.conflicts.empty() && rr.conflicts.front();
+              verdict_rows.push_back(std::move(vr));
+            } else if (!rr.verdicts.empty()) {
               VerdictRow vr{family->name(), n, realizable, subject->name(),
                             std::nullopt, VerdictWord(c->expected_realizable)};
               const bool first = rr.verdicts.front();
+              if (!rr.unknown_reasons.empty()) vr.repetition_disagreement = true;
               // The unpruned baseline ignores knowledge and decides a different
               // game, so the declared (knowledge-game) verdict does not apply.
               const bool own_game = subject->name() != kUnprunedSubject;
@@ -1391,6 +1420,11 @@ int main(int argc, char** argv) {
                   vr.declared_mismatch = true;
               }
               if (!vr.repetition_disagreement) vr.verdict = VerdictWord(first);
+              if (!rr.conflicts.empty()) {
+                if (!vr.repetition_disagreement)
+                  vr.outcome = first ? "realizable" : "unrealizable";
+                vr.had_conflict = rr.conflicts.front();
+              }
               if (vr.repetition_disagreement) {
                 ++repetition_disagreement_count;
                 std::cerr << "*** repetition verdict disagreement (Stop-list "
@@ -1467,7 +1501,7 @@ int main(int argc, char** argv) {
             // --- cross-method summary bookkeeping (only the historical
             // headline polarity, realizable=1; see this PRD's Developer
             // comments for the rationale) ---
-            if (realizable && !rr.min_values.empty()) {
+            if (realizable && !rr.min_values.empty() && !unknown_cell) {
               SubjectProgress& p = progress[{family->name(), subject->name()}];
               if (n >= p.largest_n) {
                 p.completed_any = true;
@@ -1686,6 +1720,11 @@ int main(int argc, char** argv) {
       json << ",\"declared_verdict\":"; WriteJsonString(json, r.declared_verdict);
       json << ",\"declared_mismatch\":" << (r.declared_mismatch ? "true" : "false");
       json << ",\"repetition_disagreement\":" << (r.repetition_disagreement ? "true" : "false");
+      if (r.outcome) {
+        json << ",\"outcome\":"; WriteJsonString(json, *r.outcome);
+        json << ",\"unknown_reason\":"; WriteJsonOptStr(json, r.unknown_reason);
+        json << ",\"had_conflict\":" << (*r.had_conflict ? "true" : "false");
+      }
       json << "}";
     }
     json << "]";

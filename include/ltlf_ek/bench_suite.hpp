@@ -101,6 +101,22 @@ inline constexpr const char* kPsiInSizeMetric = "psi_in_size";
 // or runs no method) records nothing.
 inline constexpr const char* kVerdictMetric = "verdict_realizable";
 
+// The otf-mtdfa-agg-product subject's two extra rows.  kHadConflictMetric is 1
+// iff the merged build saw a conflict, recorded for every answer.
+// kUnknownReasonMetric is recorded INSTEAD of kVerdictMetric when the answer is
+// unknown: 1 = OtfAggUnknownReason::gate_failed, 2 = merged_game_lost.  Like
+// kVerdictMetric they cross the fork as rows and are read back by the sweep,
+// never bucketed as a structural metric or a timing.
+inline constexpr const char* kHadConflictMetric = "had_conflict";
+inline constexpr const char* kUnknownReasonMetric = "unknown_reason";
+
+// The one place the unknown-reason code (the kUnknownReasonMetric row's value)
+// and its report name are mapped: the subject encodes, the sweep decodes.
+enum class OtfAggUnknownReason;
+std::uint64_t unknown_reason_code(OtfAggUnknownReason reason);
+// "gate_failed" or "merged_game_lost"; throws std::invalid_argument on any other code.
+const char* unknown_reason_name(std::uint64_t code);
+
 const std::vector<std::unique_ptr<BenchFamily>>& bench_families();
 const std::vector<std::unique_ptr<BenchSubject>>& bench_subjects();
 

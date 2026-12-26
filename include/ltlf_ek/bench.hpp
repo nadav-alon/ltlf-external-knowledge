@@ -26,6 +26,7 @@ enum class Stage {
   game_solving,              // SolveDfa
   aggregation,               // Methods 3.2/3.3 aggregate (reserved; unused here)
   simplification,            // Spot's LTLf simplifier on phi (only subjects that simplify)
+  verification,              // verify_controller as part of the method (Method 3.2's gate, after a conflict)
 };
 
 // Stable key string for a canonical stage (the JSON "label").

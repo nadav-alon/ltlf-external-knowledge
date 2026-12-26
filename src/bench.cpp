@@ -22,6 +22,8 @@ std::string_view stage_name(Stage s) {
       return "aggregation";
     case Stage::simplification:
       return "simplification";
+    case Stage::verification:
+      return "verification";
   }
   return "unknown_stage";
 }

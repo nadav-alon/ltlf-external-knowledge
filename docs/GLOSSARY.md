@@ -1538,15 +1538,23 @@ states](#minimized-product-states), the *minimized as-formula product ratio*.
 ### Subject verdict
 - **`main.tex`:** none (implementation-only: a benchmark quantity).
 - **Definition:** whether a sweep subject found its instance realizable: `synthesize` returned a
-  controller. Missing for a subject that skipped, timed out or failed. The sweep checks it against
+  controller. Missing for a subject that skipped, timed out or failed. A subject may instead answer
+  **unknown** (`otf-mtdfa-agg-product` only: the merged game was lost, or the verification gate
+  failed): an outcome of its own, recorded with its reason, neither a failure nor a mismatch, and
+  not changing the exit status. Unknown beside an answer in one cell's repetitions is a
+  `repetition_disagreement`. The sweep checks it against
   the family's declared verdict, against every other finished method's on the same instance
   (`dfa-product-unpruned` excluded: it ignores the knowledge and decides a different game, so its
   verdict is recorded, never compared) and against the cell's other repetitions; a disagreement is
   recorded in the report, printed on stderr and ends the run with exit status 3 (a finished sweep with only a `fail`-kind cell exits 4).
 - **C++:** `kVerdictMetric` (`"verdict_realizable"`, `include/ltlf_ek/bench_suite.hpp`), the row a
   subject reports it under; the report's `verdicts` array, whose entries carry `declared_verdict`,
-  `declared_mismatch` (the verdict differs from the declared one) and `repetition_disagreement` (the
-  cell's repetitions disagree); the `cross_method_disagreements` array; and the counts
+  `declared_mismatch` (the verdict differs from the declared one), `repetition_disagreement` (the
+  cell's repetitions disagree), and, for `otf-mtdfa-agg-product`, `outcome` (`realizable`,
+  `unrealizable` or `unknown`; absent when the repetitions disagree), `unknown_reason`
+  (`gate_failed` or `merged_game_lost`) and `had_conflict` (the merged build saw a conflict). Their
+  rows are `kHadConflictMetric` (`"had_conflict"`) and `kUnknownReasonMetric` (`"unknown_reason"`,
+  recorded instead of `kVerdictMetric`; coded by `unknown_reason_code` / `unknown_reason_name`); the `cross_method_disagreements` array; and the counts
   `declared_verdict_mismatch_count`, `cross_method_disagreement_count` and
   `repetition_disagreement_count`.
 - **Do not call it:** [ltlfsynt verdict](#ltlfsynt-verdict), which is ltlfsynt's alone. Nor

@@ -18,6 +18,7 @@
 #include "ltlf_ek/mtdfa_product.hpp"
 #include "ltlf_ek/mtnfa_product.hpp"
 #include "ltlf_ek/nfa_product.hpp"
+#include "ltlf_ek/otf_mtdfa_agg_product.hpp"
 #include "ltlf_ek/otf_mtdfa_product.hpp"
 #include "ltlf_ek/role.hpp"
 #include "ltlf_ek/transducer_io.hpp"
@@ -1394,6 +1395,27 @@ class OtfMtdfaProductSubject final : public BenchSubject {
   bool simplify_formula_;
 };
 
+// Method 3.2.  Runs otf_agg_solve, the call OtfMtdfaAggProduct::synthesize
+// wraps, because the row also needs `had_conflict`, which the exception that
+// reports an unknown answer does not carry.  An unknown answer records
+// kUnknownReasonMetric and no verdict: it is an outcome, not a failure.
+class OtfMtdfaAggProductSubject final : public BenchSubject {
+ public:
+  std::string name() const override { return "otf-mtdfa-agg-product"; }
+  void run(const BenchCase& c) const override {
+    const OtfAggResult r = otf_agg_solve(c.phi, c.vars, c.t_in, c.t_out);
+    record_size_metric(kHadConflictMetric, r.had_conflict ? 1 : 0);
+    if (r.unknown_reason)
+      record_size_metric(kUnknownReasonMetric, unknown_reason_code(*r.unknown_reason));
+    else
+      record_verdict(r.controller.has_value());
+    // The charge table's rule: controller_states iff a controller came back.
+    if (r.controller)
+      record_size_metric(SizeMetric::controller_states,
+                         r.controller->strategy->num_states());
+  }
+};
+
 // ---------------------------------------------------------------------------
 // The knowledge-as-formula column (PRD "engineered-domain-families.md" D7): five
 // `<method>-as-formula` subjects that run the same five methods on the SAME case but
@@ -1596,6 +1618,22 @@ void flatten_spans(const std::vector<BenchSpan>& spans, const std::string& famil
 
 }  // namespace
 
+std::uint64_t unknown_reason_code(OtfAggUnknownReason reason) {
+  switch (reason) {
+    case OtfAggUnknownReason::gate_failed: return 1;
+    case OtfAggUnknownReason::merged_game_lost: return 2;
+  }
+  throw std::invalid_argument("unknown OtfAggUnknownReason");
+}
+
+const char* unknown_reason_name(std::uint64_t code) {
+  switch (code) {
+    case 1: return "gate_failed";
+    case 2: return "merged_game_lost";
+  }
+  throw std::invalid_argument("unknown_reason code " + std::to_string(code));
+}
+
 std::uint64_t formula_node_count(const spot::formula& f) {
   std::uint64_t nodes = 1;
   for (const spot::formula child : f) nodes += formula_node_count(child);
@@ -1632,6 +1670,7 @@ const std::vector<std::unique_ptr<BenchSubject>>& bench_subjects() {
     v.push_back(std::make_unique<OtfMtdfaProductSubject>("otf-mtdfa-product", false));
     v.push_back(std::make_unique<OtfMtdfaProductSubject>("otf-mtdfa-product-otfsolve", true));
     v.push_back(std::make_unique<OtfMtdfaProductSubject>("otf-mtdfa-product-otfsolve-simp", /*otf_solve=*/true, /*simplify_formula=*/true));
+    v.push_back(std::make_unique<OtfMtdfaAggProductSubject>());
     v.push_back(std::make_unique<DfaProductAsFormulaSubject>());
     v.push_back(std::make_unique<NfaProductAsFormulaSubject>());
     v.push_back(std::make_unique<MtdfaProductAsFormulaSubject>());
