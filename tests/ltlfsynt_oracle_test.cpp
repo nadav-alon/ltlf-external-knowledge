@@ -3153,9 +3153,10 @@ TEST(GeneratedCorpus, MetamorphicRoundTrip) {
   RecordProperty("cases_skipped", static_cast<int>(stats.cases_skipped));
 }
 
-// Method 3.2's merged product never has more states than Method 3.1's on the
-// same phi under trivial (one-state, all-letters) transducers: with those the
-// two keys differ only in the transducer-state half, which is constant.
+// Method 3.2's merged product, built with the case's real transducers, never
+// has more states than Method 3.1's on the same phi under trivial (one-state,
+// all-letters) transducers: the merged states are distinct [psi] rows, and the
+// real knowledge only removes letters from the trivial game.
 TEST(OtfAggProductBuild, NeverHasMoreStatesThanMethod31WithTrivialTransducersOnTheCorpus) {
   const CorpusConfig base = corpus_config_from_env();
   run_corpus(base, [](const GeneratedCase& c, const CorpusConfig& cfg,
@@ -3166,16 +3167,125 @@ TEST(OtfAggProductBuild, NeverHasMoreStatesThanMethod31WithTrivialTransducersOnT
                  ", partition=" + DescribeGeneratedPartition(c.partition) +
                  ", level=" + std::to_string(level) + " " +
                  DescribeCorpusConfig(cfg));
-    const VariablePartition vars = VariablePartition::split(
-        c.partition.inputs(), c.partition.outputs(), /*governed=*/{});
     const spot::bdd_dict_ptr dict = c.t_in.dict();
-    const OutputLabeledTransducer t_in = trivial_transducer(vars, Role::t_in, dict);
-    const OutputLabeledTransducer t_out = trivial_transducer(vars, Role::t_out, dict);
-    const std::vector<const Transducer*> taus{&t_in, &t_out};
-    const spot::mtdfa_ptr plain = ltlf_ek::otf_product_to_mtdfa(c.phi, taus, vars, dict);
-    const spot::mtdfa_ptr agg = ltlf_ek::otf_agg_product_to_mtdfa(c.phi, taus, vars, dict);
+    // Method 3.1's trivial knowledge is over the same APs with nothing known.
+    const VariablePartition free_vars = VariablePartition::split(
+        c.partition.inputs(), c.partition.outputs(), /*governed=*/{});
+    const OutputLabeledTransducer trivial_in =
+        trivial_transducer(free_vars, Role::t_in, dict);
+    const OutputLabeledTransducer trivial_out =
+        trivial_transducer(free_vars, Role::t_out, dict);
+    const std::vector<const Transducer*> trivial{&trivial_in, &trivial_out};
+    const std::vector<const Transducer*> real{&c.t_in, &c.t_out};
+    const spot::mtdfa_ptr plain =
+        ltlf_ek::otf_product_to_mtdfa(c.phi, trivial, free_vars, dict);
+    const spot::mtdfa_ptr agg =
+        ltlf_ek::otf_agg_product_to_mtdfa(c.phi, real, c.partition, dict);
     EXPECT_LE(agg->states.size(), plain->states.size());
   });
+}
+
+// With one-state transducers every vector is the same, so the merged build is
+// Method 3.1's: the same states, in the same breadth-first order, with the same
+// rows.  A depth-first merged build, or one that keeps another vector, numbers
+// or fills them differently.
+TEST(OtfAggProductBuild, OneStateTransducersGiveMethod31StatesAndRowsOnTheCorpus) {
+  const CorpusConfig base = corpus_config_from_env();
+  run_corpus(base, [](const GeneratedCase& c, const CorpusConfig& cfg,
+                      unsigned level, std::size_t i) {
+    std::ostringstream phi_os;
+    phi_os << c.phi;
+    SCOPED_TRACE("case " + std::to_string(i) + ": phi=" + phi_os.str() +
+                 ", partition=" + DescribeGeneratedPartition(c.partition) +
+                 ", level=" + std::to_string(level) + " " +
+                 DescribeCorpusConfig(cfg));
+    const spot::bdd_dict_ptr dict = c.t_in.dict();
+    const VariablePartition free_vars = VariablePartition::split(
+        c.partition.inputs(), c.partition.outputs(), /*governed=*/{});
+    const OutputLabeledTransducer t_in = trivial_transducer(free_vars, Role::t_in, dict);
+    const OutputLabeledTransducer t_out = trivial_transducer(free_vars, Role::t_out, dict);
+    const std::vector<const Transducer*> taus{&t_in, &t_out};
+    bool had_conflict = true;
+    const spot::mtdfa_ptr plain =
+        ltlf_ek::otf_product_to_mtdfa(c.phi, taus, free_vars, dict);
+    const spot::mtdfa_ptr agg =
+        ltlf_ek::otf_agg_product_to_mtdfa(c.phi, taus, free_vars, dict, &had_conflict);
+    EXPECT_EQ(agg->states, plain->states);
+    EXPECT_FALSE(had_conflict);
+  });
+}
+
+// OtfMtdfaAggProduct against Method 3.1 on the generated corpus: a controller
+// only where Method 3.1 says realizable (and it passes verify_controller and
+// bounded_trace_check), unrealizable only where Method 3.1 says unrealizable,
+// and never unknown without a conflict.  An inconclusive bounded check is
+// counted, not failed.
+TEST(OtfMtdfaAggProduct, AgreesWithMethod31OnTheGeneratedCorpus) {
+  constexpr std::size_t kBudget = 1000000;
+  const CorpusConfig base = corpus_config_from_env();
+  int cases = 0, conflict = 0, realizable = 0, unrealizable = 0, gate_failed = 0,
+      merged_game_lost = 0, method31_realizable = 0, bounded_inconclusive = 0;
+  run_corpus(base, [&](const GeneratedCase& c, const CorpusConfig& cfg,
+                       unsigned level, std::size_t i) {
+    std::ostringstream phi_os;
+    phi_os << c.phi;
+    SCOPED_TRACE("case " + std::to_string(i) + ": phi=" + phi_os.str() +
+                 ", partition=" + DescribeGeneratedPartition(c.partition) +
+                 ", level=" + std::to_string(level) + " " +
+                 DescribeCorpusConfig(cfg));
+    ++cases;
+    OtfMtdfaProduct method31;
+    const bool m31 = method31.synthesize(c.phi, c.partition, c.t_in, c.t_out)
+                         .has_value();
+    const ltlf_ek::OtfAggResult r =
+        ltlf_ek::otf_agg_solve(c.phi, c.partition, c.t_in, c.t_out);
+    const std::string replay = DumpTinForReplay(c.t_in, c.partition) +
+                               DumpToutForReplay(c.t_out, c.partition);
+    if (m31) ++method31_realizable;
+    if (r.had_conflict) ++conflict;
+    EXPECT_FALSE(r.controller && r.unknown_reason);
+    if (r.controller) {
+      ++realizable;
+      EXPECT_TRUE(m31) << "controller while Method 3.1 says unrealizable "
+                          "(stop-list: one of them is wrong)\n" << replay;
+      const ltlf_ek::VerifyResult v = verify_controller(
+          c.phi, c.partition, c.t_in, c.t_out, *r.controller);
+      EXPECT_TRUE(v.ok) << replay;
+      const ltlf_ek::BoundedTraceResult b = ltlf_ek::bounded_trace_check(
+          c.phi, c.partition, c.t_in, c.t_out, *r.controller, kBudget);
+      EXPECT_NE(b.outcome, ltlf_ek::BoundedOutcome::fail)
+          << "verify_controller and bounded_trace_check disagree (stop-list)\n"
+          << replay;
+      if (b.outcome == ltlf_ek::BoundedOutcome::inconclusive) ++bounded_inconclusive;
+    } else if (r.unknown_reason) {
+      EXPECT_TRUE(r.had_conflict) << "unknown without a conflict\n" << replay;
+      if (*r.unknown_reason == ltlf_ek::OtfAggUnknownReason::gate_failed)
+        ++gate_failed;
+      else
+        ++merged_game_lost;
+    } else {
+      ++unrealizable;
+      EXPECT_FALSE(m31) << "unrealizable while Method 3.1 says realizable\n"
+                        << replay;
+    }
+    if (!r.had_conflict)
+      EXPECT_EQ(r.controller.has_value(), m31)
+          << "no conflict, but the verdict differs from Method 3.1's "
+             "(stop-list)\n" << replay;
+  });
+  std::cout << "OtfMtdfaAggProduct corpus: cases=" << cases
+            << " conflict=" << conflict << " realizable=" << realizable
+            << " unrealizable=" << unrealizable << " gate_failed=" << gate_failed
+            << " merged_game_lost=" << merged_game_lost
+            << " method31_realizable=" << method31_realizable
+            << " bounded_inconclusive=" << bounded_inconclusive << std::endl;
+  RecordProperty("conflict", conflict);
+  RecordProperty("realizable", realizable);
+  RecordProperty("unrealizable", unrealizable);
+  RecordProperty("gate_failed", gate_failed);
+  RecordProperty("merged_game_lost", merged_game_lost);
+  RecordProperty("method31_realizable", method31_realizable);
+  RecordProperty("bounded_inconclusive", bounded_inconclusive);
 }
 
 // BoundedTraceCheckGeneratedCorpus: the bounded trace check as an oracle on

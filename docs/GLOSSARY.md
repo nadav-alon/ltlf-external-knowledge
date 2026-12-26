@@ -888,19 +888,23 @@ the existing term or update this file via `/glossary` — do not let drift happe
   the original DFA but **loses knowledge**. The rule is Alg 3.2's **first-rep merge**:
   the first transducer-state pair to reach $[\psi]$, in Method 3.1's breadth-first
   order, is its **representative**, and the representative's `cons` filters the letters
-  for every history that ends at $[\psi]$. The merged game can therefore be wrong in
-  **both** directions, so its controller counts only after the **gate**:
-  `verify_controller` against the real T_in/T_out. The outcome is *realizable* (the
-  gate passed) or **unknown** (the gate failed, or the merged game has no winning
-  strategy), never "unrealizable".
-- **C++:** `otf_agg_product_to_mtdfa(phi, taus, vars, dict)` → `spot::mtdfa_ptr` (the
-  merged product); `otf_agg_solve(phi, vars, t_in, t_out)` → `OtfAggResult`
+  for every history that ends at $[\psi]$.
+  A **conflict** is a transducer-state vector that reaches a known $[\psi]$ and differs
+  from its representative (compared directly, no equivalence classes); the build reports it
+  as `had_conflict`. With no conflict the merged game is Method 3.1's product, so its verdict
+  and controller are exact. After a conflict the merged game can be wrong in **both**
+  directions. The three answers: **realizable** (a controller: no conflict and the merged game
+  won, or a conflict and `verify_controller` against the real T_in/T_out, the **gate**,
+  passed); **unrealizable** (no conflict and the merged game lost); **unknown** (a conflict and
+  either the gate failed, `gate_failed`, or the merged game lost, `merged_game_lost`).
+- **C++:** `otf_agg_product_to_mtdfa(phi, taus, vars, dict, had_conflict)` → `spot::mtdfa_ptr`
+  (the merged product); `otf_agg_solve(phi, vars, t_in, t_out)` → `OtfAggResult`
   (`std::optional<Controller> controller`, set iff realizable;
-  `std::optional<OtfAggUnknownReason> unknown_reason`, set iff unknown);
+  `std::optional<OtfAggUnknownReason> unknown_reason`, set iff unknown; `had_conflict`);
   `enum class OtfAggUnknownReason { gate_failed, merged_game_lost }`;
   `UnknownVerdict`, the exception `OtfMtdfaAggProduct::synthesize` throws on unknown,
   because its `std::nullopt` means unrealizable. All in
-  `include/ltlf_ek/otf_mtdfa_agg_product.hpp` (not built yet).
+  `include/ltlf_ek/otf_mtdfa_agg_product.hpp`.
 - **Do not call it:** minimization, dedup, quotient.
 
 ### T_in Moore quotient
@@ -1201,7 +1205,7 @@ adapted from *On Dependent Variables in Reactive Synthesis* (arXiv:2401.11290, t
 | NFA product | Method 1 (§nfa) | `NfaProduct` | `MtnfaProduct` |
 | DFA product | Method 2 (§fulldfa) | `DfaProduct` | `MtdfaProduct` |
 | On-the-fly DFA product | Method 3.1 (§otfdfa) | `OtfDfaProduct` (unbuilt) | `OtfMtdfaProduct` |
-| On-the-fly aggregated | Method 3.2 (§otfagg) | `OtfAggProduct` (unbuilt) | `OtfMtdfaAggProduct` (not built yet) |
+| On-the-fly aggregated | Method 3.2 (§otfagg) | `OtfAggProduct` (unbuilt) | `OtfMtdfaAggProduct` |
 | Dynamic aggregation | Method 3.3 (§dynamicagg) | `OtfDynAggProduct` | — |
 
 Common interface: `Synthesis::synthesize(phi, vars, t_in, t_out)`.

@@ -53,9 +53,12 @@ invariants that have been got wrong before:
 - Method 2 sends `¬cons` to the self-looping ⊥ sink. The on-the-fly methods skip an inconsistent or
   undefined letter; they route it nowhere.
 - A state is final by the progression bit.
-- Aggregation is keyed on `[psi]` alone, and loses knowledge: the merged game can be wrong in both
-  directions. A returned controller has always passed `verify_controller`; anything else is
-  "unknown", never "unrealizable".
+- Aggregation is keyed on `[psi]` alone, and loses knowledge. A **conflict** is a transducer-state
+  vector that reaches a known `[psi]` and differs from its representative. With no conflict the
+  merged game is Method 3.1's product and its verdict is exact: a won game is *realizable*
+  (`verify_controller` is not run), a lost one *unrealizable*. After a conflict the merged game
+  can be wrong in both directions: *realizable* only if `verify_controller` passes, else
+  *unknown* (`gate_failed` or `merged_game_lost`).
 
 The review checks every semantic diff against the paper and gives each mismatch one verdict:
 

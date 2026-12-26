@@ -1,3 +1,4 @@
+#include <cstdio>
 #include <memory>
 #include <stdexcept>
 #include <vector>
@@ -11,8 +12,11 @@
 
 #include "ltlf_ek/otf_mtdfa_agg_product.hpp"
 #include "ltlf_ek/otf_mtdfa_product.hpp"
+#include "ltlf_ek/bench_suite.hpp"
 #include "ltlf_ek/output_labeled_transducer.hpp"
 #include "ltlf_ek/role.hpp"
+#include "ltlf_ek/turn_order.hpp"
+#include "ltlf_ek/verify_controller.hpp"
 #include "ltlf_ek/transducer.hpp"
 #include "ltlf_ek/variables.hpp"
 
@@ -22,7 +26,13 @@
 // \cref{otfagg}): Method 3.1's build loop keyed on [psi] alone.
 namespace {
 
+using ltlf_ek::OtfAggUnknownReason;
 using ltlf_ek::otf_agg_product_to_mtdfa;
+using ltlf_ek::otf_agg_solve;
+using ltlf_ek::OtfMtdfaAggProduct;
+using ltlf_ek::OtfMtdfaProduct;
+using ltlf_ek::UnknownVerdict;
+using ltlf_ek::verify_controller;
 using ltlf_ek::otf_product_to_mtdfa;
 using ltlf_ek::OutputLabeledTransducer;
 using ltlf_ek::Role;
@@ -198,6 +208,179 @@ TEST(OtfAggProductBuild, TwoBuildsOfTheSameInputGiveTheSameStatesInOrder) {
   const spot::mtdfa_ptr first = otf_agg_product_to_mtdfa(phi, e.taus, e.vars, e.dict);
   const spot::mtdfa_ptr second = otf_agg_product_to_mtdfa(phi, e.taus, e.vars, e.dict);
   EXPECT_EQ(first->states, second->states);
+}
+
+// The witness's exact rows.  Each entry is the terminal 2*j + accepting a
+// letter (bit 0 = a, bit 1 = k, bit 2 = o) leads to, or kF / kT for the sinks.
+// The representative of the step-1 [psi] is the a-branch (q1), the first vector
+// to reach it in breadth-first order, so k is announced at step 2: state 2
+// (needs k) is reached on o and state 3 (dead: o <-> k fails) on !o.  Keeping
+// the last vector instead would swap them.  Row 0 is F wherever k holds: the
+// representative's cons (T_in's q0 announces !k) filters those letters.
+constexpr int kF = -1, kT = -2;
+
+TEST(OtfAggProductBuild, TheWitnessRowsPinTheFirstRepresentativeAndTheCons) {
+  EchoKnowledge e;
+  const spot::mtdfa_ptr agg = otf_agg_product_to_mtdfa(
+      Phi("X[!](X[!]true & (o <-> X[!]k))"), e.taus, e.vars, e.dict);
+  const int a = e.dict->varnum(spot::formula::ap("a"));
+  const int k = e.dict->varnum(spot::formula::ap("k"));
+  const int o = e.dict->varnum(spot::formula::ap("o"));
+  const int want[4][8] = {{2, 2, kF, kF, 2, 2, kF, kF},
+                          {6, 6, kF, kF, 4, 4, kF, kF},
+                          {kF, kF, kT, kT, kF, kF, kT, kT},
+                          {kF, kF, kF, kF, kF, kF, kF, kF}};
+  ASSERT_EQ(agg->states.size(), 4u);
+  for (std::size_t s = 0; s < 4; ++s)
+    for (int bits = 0; bits < 8; ++bits) {
+      const bdd letter = ((bits & 1) ? bdd_ithvar(a) : bdd_nithvar(a)) &
+                         ((bits & 2) ? bdd_ithvar(k) : bdd_nithvar(k)) &
+                         ((bits & 4) ? bdd_ithvar(o) : bdd_nithvar(o));
+      bdd node = agg->states[s];
+      while (node != bddfalse && node != bddtrue && !bdd_is_terminal(node))
+        node = ((letter & bdd_ithvar(bdd_var(node))) != bddfalse) ? bdd_high(node)
+                                                                  : bdd_low(node);
+      const int got = node == bddfalse  ? kF
+                      : node == bddtrue ? kT
+                                        : bdd_get_terminal(node);
+      EXPECT_EQ(got, want[s][bits]) << "state " << s << " letter " << bits;
+    }
+}
+
+TEST(OtfAggProductBuild, ReportsAConflictWhenTwoVectorsMeetOnAKnownPsi) {
+  EchoKnowledge e;
+  bool had_conflict = false;
+  (void)otf_agg_product_to_mtdfa(Phi("X[!](X[!]tt & (o <-> X[!]k))"), e.taus, e.vars,
+                                 e.dict, &had_conflict);
+  EXPECT_TRUE(had_conflict);
+}
+
+TEST(OtfAggProductBuild, ReportsNoConflictWithOneStateTransducers) {
+  for (const char* text : {"G(a -> X b)", "a U b", "X[!](X[!]tt & (a <-> X[!]b))"}) {
+    OneStateKnowledge k;
+    bool had_conflict = true;
+    (void)otf_agg_product_to_mtdfa(Phi(text), k.taus, k.vars, k.dict, &had_conflict);
+    EXPECT_FALSE(had_conflict) << text;
+  }
+}
+
+}  // namespace
+
+namespace {
+
+// o is the system's choice and the knowledge fixes k at step 2.
+struct EchoSolve : EchoKnowledge {
+  EchoSolve() { ltlf_ek::register_turn_order_aps(vars, dict); }
+};
+
+TEST(OtfMtdfaAggProduct, ASolvedWitnessIsRealizableByMethod31AndGateFailedHere) {
+  EchoSolve e;
+  const spot::formula phi = Phi("X[!](X[!]true & (o <-> X[!]k))");
+  OtfMtdfaProduct method31;
+  const auto m31 = method31.synthesize(phi, e.vars, *e.t_in, *e.t_out);
+  ASSERT_TRUE(m31.has_value());
+  EXPECT_TRUE(verify_controller(phi, e.vars, *e.t_in, *e.t_out, *m31).ok);
+
+  const auto r = otf_agg_solve(phi, e.vars, *e.t_in, *e.t_out);
+  EXPECT_TRUE(r.had_conflict);
+  EXPECT_FALSE(r.controller.has_value());
+  ASSERT_TRUE(r.unknown_reason.has_value());
+  EXPECT_EQ(*r.unknown_reason, OtfAggUnknownReason::gate_failed);
+}
+
+TEST(OtfMtdfaAggProduct, AConflictWithALostMergedGameIsMergedGameLost) {
+  EchoSolve e;
+  // The representative announces k at step 2, so the merged game cannot make
+  // !k hold.
+  const auto r = otf_agg_solve(Phi("X[!](X[!]true & !X[!]k)"), e.vars, *e.t_in, *e.t_out);
+  EXPECT_TRUE(r.had_conflict);
+  EXPECT_FALSE(r.controller.has_value());
+  ASSERT_TRUE(r.unknown_reason.has_value());
+  EXPECT_EQ(*r.unknown_reason, OtfAggUnknownReason::merged_game_lost);
+}
+
+TEST(OtfMtdfaAggProduct, NoConflictAndAWonGameIsTheController) {
+  EchoSolve e;
+  // Step 0 only: the histories never meet on a known [psi].
+  const spot::formula phi = Phi("a -> X[!] true");
+  const auto r = otf_agg_solve(phi, e.vars, *e.t_in, *e.t_out);
+  EXPECT_FALSE(r.had_conflict);
+  EXPECT_FALSE(r.unknown_reason.has_value());
+  ASSERT_TRUE(r.controller.has_value());
+  EXPECT_TRUE(verify_controller(phi, e.vars, *e.t_in, *e.t_out, *r.controller).ok);
+}
+
+TEST(OtfMtdfaAggProduct, NoConflictAndALostGameIsUnrealizableNotUnknown) {
+  EchoSolve e;
+  const auto r = otf_agg_solve(Phi("a & !a"), e.vars, *e.t_in, *e.t_out);
+  EXPECT_FALSE(r.had_conflict);
+  EXPECT_FALSE(r.controller.has_value());
+  EXPECT_FALSE(r.unknown_reason.has_value());
+}
+
+TEST(OtfMtdfaAggProduct, SynthesizeReturnsTheControllerNulloptOrThrowsUnknownVerdict) {
+  EchoSolve e;
+  OtfMtdfaAggProduct method;
+  EXPECT_TRUE(method.synthesize(Phi("a -> X[!] true"), e.vars, *e.t_in, *e.t_out)
+                  .has_value());
+  EXPECT_FALSE(method.synthesize(Phi("a & !a"), e.vars, *e.t_in, *e.t_out)
+                   .has_value());
+  try {
+    method.synthesize(Phi("X[!](X[!]true & (o <-> X[!]k))"), e.vars, *e.t_in, *e.t_out);
+    FAIL() << "expected UnknownVerdict";
+  } catch (const UnknownVerdict& u) {
+    EXPECT_EQ(u.reason(), OtfAggUnknownReason::gate_failed);
+    EXPECT_NE(std::string(u.what()).find("verify_controller"), std::string::npos);
+  }
+}
+
+TEST(OtfMtdfaAggProduct, PartialKnowledgeIsRejectedAsInTheOtherMethods) {
+  EchoSolve e;
+  auto g = spot::make_twa_graph(e.dict);
+  const int a = g->register_ap("a");
+  g->register_ap("k");
+  g->register_ap("o");
+  g->new_states(1);
+  g->set_init_state(0);
+  g->new_edge(0, 0, bdd_ithvar(a));  // delta undefined where !a
+  const OutputLabeledTransducer partial(g, {bddtrue}, bdd_ithvar(a), bddtrue);
+  try {
+    otf_agg_solve(Phi("a"), e.vars, partial, *e.t_out);
+    FAIL() << "expected a rejection";
+  } catch (const std::invalid_argument& err) {
+    EXPECT_NE(std::string(err.what()).find("partial"), std::string::npos);
+  }
+}
+
+TEST(OtfMtdfaAggProduct, HiddenCounterAnswersAreControllersThatVerifyOrUnknown) {
+  const ltlf_ek::BenchFamily* family = nullptr;
+  for (const auto& f : ltlf_ek::bench_families())
+    if (f->name() == "hidden-counter") family = f.get();
+  ASSERT_NE(family, nullptr);
+  int controllers = 0, unrealizable = 0, unknown = 0;
+  for (std::int64_t n = 1; n <= 3; ++n) {
+    for (int realizable : {0, 1}) {
+      const ltlf_ek::BenchCase c =
+          family->instantiate(ltlf_ek::BenchParams{{"n", n}, {"realizable", realizable}});
+      SCOPED_TRACE("n=" + std::to_string(n) + " realizable=" + std::to_string(realizable));
+      const auto r = otf_agg_solve(c.phi, c.vars, c.t_in, c.t_out);
+      EXPECT_FALSE(r.controller && r.unknown_reason);
+      if (r.controller) {
+        ++controllers;
+        EXPECT_TRUE(verify_controller(c.phi, c.vars, c.t_in, c.t_out, *r.controller).ok);
+      } else if (r.unknown_reason) {
+        ++unknown;
+      } else {
+        ++unrealizable;
+        EXPECT_FALSE(r.had_conflict);
+      }
+    }
+  }
+  std::printf("hidden-counter n<=3: %d controllers, %d unrealizable, %d unknown\n",
+              controllers, unrealizable, unknown);
+  RecordProperty("controllers", controllers);
+  RecordProperty("unrealizable", unrealizable);
+  RecordProperty("unknown", unknown);
 }
 
 }  // namespace

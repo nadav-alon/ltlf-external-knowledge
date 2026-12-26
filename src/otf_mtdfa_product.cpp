@@ -94,7 +94,8 @@ using Pending = std::pmr::deque<Key>;
 bdd Relabel(const bdd& node, ForwardProgression& fp,
            const std::vector<unsigned>& d, StateIndex& state_index,
            Pending& pending, std::unordered_map<int, bdd>& memo,
-           bool aggregate) {
+           bool aggregate, std::vector<Key>& representatives,
+           bool& had_conflict) {
   if (auto it = memo.find(node.id()); it != memo.end()) return it->second;
 
   bdd result;
@@ -114,19 +115,30 @@ bdd Relabel(const bdd& node, ForwardProgression& fp,
     unsigned j;
     if (auto found = state_index.find(index_key); found != state_index.end()) {
       j = found->second;
+      // A conflict: a vector reaching a known [psi] that differs from its
+      // representative (compared directly, no equivalence classes).
+      if (aggregate) {
+        const Key& rep = representatives[j];
+        if (rep.size != key.size ||
+            !std::equal(key.q.begin(), key.q.begin() + key.size, rep.q.begin()))
+          had_conflict = true;
+      }
     } else {
       j = static_cast<unsigned>(state_index.size());
       state_index.emplace(index_key, j);
+      if (aggregate) representatives.push_back(key);
       pending.push_back(std::move(key));
     }
     result = bdd_terminalpp(static_cast<int>(2 * j + (b ? 1 : 0)));
   } else {
     const int v = bdd_var(node);
-    result = bdd_ite(bdd_ithvarpp(v),
-                     Relabel(bdd_high(node), fp, d, state_index, pending, memo,
-                             aggregate),
-                     Relabel(bdd_low(node), fp, d, state_index, pending, memo,
-                             aggregate));
+    // Sequenced: C++ leaves the order of a call's arguments unspecified, and
+    // the order decides which vector reaches a new [psi] first.
+    const bdd high = Relabel(bdd_high(node), fp, d, state_index, pending, memo,
+                             aggregate, representatives, had_conflict);
+    const bdd low = Relabel(bdd_low(node), fp, d, state_index, pending, memo,
+                            aggregate, representatives, had_conflict);
+    result = bdd_ite(bdd_ithvarpp(v), high, low);
   }
   memo.emplace(node.id(), result);
   return result;
@@ -324,6 +336,9 @@ struct ProductBuild {
   // Set only when `solve_online` decided the initial state before the
   // product was fully built: true = realizable.
   std::optional<bool> decided;
+  // Aggregation only: a vector reached a known [psi] and differed from its
+  // representative.
+  bool had_conflict = false;
 };
 
 }  // namespace
@@ -391,6 +406,8 @@ static ProductBuild BuildProduct(const spot::formula& phi,
   const Key k0(fp.progress_row(phi), q0);
   state_index.emplace(aggregate ? Key(k0.row, {}) : k0, 0u);
   pending.push_back(k0);
+  std::vector<Key> representatives;  // aggregation: the vector of state j
+  if (aggregate) representatives.push_back(k0);
 
   while (!pending.empty()) {
     const Key key = std::move(pending.front());
@@ -436,9 +453,10 @@ static ProductBuild BuildProduct(const spot::formula& phi,
             // docs/prd/mtnfa-product.md, 2026-07-27).
             const bdd row_g = bdd_ite(g, row, bddfalse);
             std::unordered_map<int, bdd> memo;  // fresh per Relabel call (F4)
-            row_out = bdd_ite(g, Relabel(row_g, fp, d, state_index, pending, memo,
-                                     aggregate),
-                              row_out);
+            const bdd relabeled =
+                Relabel(row_g, fp, d, state_index, pending, memo, aggregate,
+                        representatives, build.had_conflict);
+            row_out = bdd_ite(g, relabeled, row_out);
           });
     }
 
@@ -521,10 +539,12 @@ spot::mtdfa_ptr otf_product_to_mtdfa(const spot::formula& phi,
 spot::mtdfa_ptr otf_product_to_mtdfa_keyed(
     const spot::formula& phi, const std::vector<const Transducer*>& taus,
     const VariablePartition& vars, const spot::bdd_dict_ptr& dict,
-    bool aggregate) {
-  return BuildProduct(phi, taus, vars, dict, /*solve_online=*/false,
-                      /*project_dependent_outputs=*/false, aggregate)
-      .product;
+    bool aggregate, bool* had_conflict) {
+  ProductBuild build =
+      BuildProduct(phi, taus, vars, dict, /*solve_online=*/false,
+                   /*project_dependent_outputs=*/false, aggregate);
+  if (had_conflict) *had_conflict = build.had_conflict;
+  return build.product;
 }
 
 std::optional<Controller> otf_solve_fused(
