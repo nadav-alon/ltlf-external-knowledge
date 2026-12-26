@@ -697,6 +697,7 @@ const std::set<std::string>& CanonicalStageNames() {
       std::string(stage_name(Stage::game_solving)),
       std::string(stage_name(Stage::aggregation)),
       std::string(stage_name(Stage::simplification)),
+      std::string(stage_name(Stage::verification)),
   };
   return names;
 }

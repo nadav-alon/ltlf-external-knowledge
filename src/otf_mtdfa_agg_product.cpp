@@ -45,10 +45,12 @@ OtfAggResult otf_agg_solve(const spot::formula& phi, const VariablePartition& va
       result.unknown_reason = OtfAggUnknownReason::merged_game_lost;
     return result;
   }
-  if (result.had_conflict &&
-      !verify_controller(phi, vars, t_in, t_out, *controller).ok) {
-    result.unknown_reason = OtfAggUnknownReason::gate_failed;
-    return result;
+  if (result.had_conflict) {
+    BenchTimer t(Stage::verification);
+    if (!verify_controller(phi, vars, t_in, t_out, *controller).ok) {
+      result.unknown_reason = OtfAggUnknownReason::gate_failed;
+      return result;
+    }
   }
   result.controller = std::move(controller);
   return result;

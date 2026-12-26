@@ -1,6 +1,7 @@
 #include <cstdio>
 #include <memory>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 #include <bddx.h>
@@ -10,6 +11,7 @@
 #include <spot/twa/twagraph.hh>
 #include <spot/twaalgos/ltlf2dfa.hh>
 
+#include "ltlf_ek/bench.hpp"
 #include "ltlf_ek/otf_mtdfa_agg_product.hpp"
 #include "ltlf_ek/otf_mtdfa_product.hpp"
 #include "ltlf_ek/bench_suite.hpp"
@@ -316,6 +318,35 @@ TEST(OtfMtdfaAggProduct, NoConflictAndALostGameIsUnrealizableNotUnknown) {
   EXPECT_FALSE(r.had_conflict);
   EXPECT_FALSE(r.controller.has_value());
   EXPECT_FALSE(r.unknown_reason.has_value());
+}
+
+std::vector<std::string> SpanLabels(const ltlf_ek::BenchScope& scope) {
+  std::vector<std::string> labels;
+  for (const auto& s : scope.report().roots) labels.push_back(s.label);
+  return labels;
+}
+
+TEST(OtfMtdfaAggProduct, VerificationIsTimedOnlyWhenAConflictRunsTheGate) {
+  EchoSolve e;
+  const std::vector<std::string> gated = {"product_construction", "game_solving",
+                                          "verification"};
+  {
+    ltlf_ek::BenchScope scope;
+    otf_agg_solve(Phi("X[!](X[!]true & (o <-> X[!]k))"), e.vars, *e.t_in, *e.t_out);
+    EXPECT_EQ(SpanLabels(scope), gated);
+  }
+  {
+    ltlf_ek::BenchScope scope;  // a conflict, merged game lost: no controller to verify
+    otf_agg_solve(Phi("X[!](X[!]true & !X[!]k)"), e.vars, *e.t_in, *e.t_out);
+    EXPECT_EQ(SpanLabels(scope),
+              (std::vector<std::string>{"product_construction", "game_solving"}));
+  }
+  {
+    ltlf_ek::BenchScope scope;  // no conflict: the gate does not run
+    otf_agg_solve(Phi("a -> X[!] true"), e.vars, *e.t_in, *e.t_out);
+    EXPECT_EQ(SpanLabels(scope),
+              (std::vector<std::string>{"product_construction", "game_solving"}));
+  }
 }
 
 TEST(OtfMtdfaAggProduct, SynthesizeReturnsTheControllerNulloptOrThrowsUnknownVerdict) {
