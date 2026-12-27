@@ -41,7 +41,7 @@ SHEET_COLUMNS = {
     # Each subject's own verdict per cell, with its declared verdict and flags.
     "verdicts": [
         "family", "n", "realizable", "subject", "verdict", "declared_verdict",
-        "declared_mismatch", "repetition_disagreement",
+        "declared_mismatch", "repetition_disagreement", "outcome", "unknown_reason", "had_conflict",
     ],
     "cross_method_disagreements": ["family", "n", "realizable", "realizable_by", "unrealizable_by"],
 }
