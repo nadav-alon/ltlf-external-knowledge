@@ -35,8 +35,8 @@ and theorem statements; tables, formulas, algorithms and layout are exempt.
 - Keep the trailer through an amend and a rebase. Never squash-merge a pull request that changes the
   paper: a squash mixes the developer's commits with yours.
 
-`make highlights` in `summary-paper/` builds a PDF with the sentences left to rephrase or check in
-colour. CI and a Claude Code hook enforce the trailer; CI also enforces the verdicts.
+`make highlights` in `summary-paper/` builds a PDF with the sentences left to rephrase or check
+highlighted. CI and a Claude Code hook enforce the trailer; CI also enforces the verdicts.
 
 ## Issue tracker
 

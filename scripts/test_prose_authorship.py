@@ -215,11 +215,10 @@ class Reading(Repo):
     def test_counts_are_per_section(self):
         self.assertEqual(dict(pa.count(self.root)["Introduction"]), {"claude": 1, "human": 1})
 
-    def test_only_sentences_that_are_not_human_are_coloured(self):
+    def test_only_sentences_that_are_not_human_are_highlighted(self):
         pa.highlight(self.root, self.root / "out")
         out = (self.root / "out" / INTRO).read_text()
-        self.assertIn(r"{\color{proseclaude}The machine wrote this first line.}", out)
-        self.assertIn("\n", out)
+        self.assertIn(r"{\prose{1}The machine wrote this first line.}", out)
         self.assertNotIn(r"}The person", out)
 
 

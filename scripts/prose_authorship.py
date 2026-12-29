@@ -8,7 +8,7 @@ The rule it serves is in AGENTS.md, "Paper prose".
   answer ID human|claude   record what the developer said about a sentence
   list [--unconfirmed]     print sentences with their ids
   count                    sentences per section: Claude's, unconfirmed, human
-  highlight DIR            write a copy of the paper's sources with the sentences coloured
+  highlight DIR            write a copy of the paper's sources with the sentences highlighted
   check [--base REV]       fail on a missing trailer, a stale verdict or an unbacked human one
   hook                     Claude Code PreToolUse hook: block a prose commit with no trailer
 """
@@ -367,7 +367,8 @@ def count_lines(table):
         yield f"{name:{width}}  {c['claude']:6}  {c['unconfirmed']:11}  {c['human']:5}"
 
 
-COLOURS = {"claude": "red!80!black", "unconfirmed": "blue!80!cyan"}
+# The colours of prose-highlight.lua, by the number it knows them by.
+MARKS = {"claude": 1, "unconfirmed": 2}
 
 
 def highlight(root, target):
@@ -375,6 +376,7 @@ def highlight(root, target):
     target = pathlib.Path(target)
     shutil.copytree(source, target, dirs_exist_ok=True,
                     ignore=shutil.ignore_patterns(target.name, "*.pdf", "*.aux", "*.jsonl"))
+    shutil.copy(pathlib.Path(__file__).with_name("prose-highlight.lua"), target)
     verdicts = by_key(read_verdicts(root))
     for name, src in files_at(root, None).items():
         inserts = []
@@ -382,14 +384,19 @@ def highlight(root, target):
             found = verdicts[s.file, s.text]
             kind = status(found[0]) if found else "unconfirmed"
             if kind != "human":
-                inserts += [(s.start, r"\leavevmode{\color{prose%s}" % kind), (s.end, "}")]
+                inserts += [(s.start, r"\leavevmode{\prose{%d}" % MARKS[kind]), (s.end, "}")]
         for at, text in sorted(inserts, key=lambda x: x[0], reverse=True):
             src = src[:at] + text + src[at:]
         if name == "main.tex":
-            colours = "".join(r"\colorlet{prose%s}{%s}" % kv for kv in COLOURS.items())
-            legend = (r"\begin{center}\small{\color{proseclaude}Claude's: rephrase}\quad"
-                      r"{\color{proseunconfirmed}Unconfirmed: check}\quad Human: plain\end{center}")
-            src = src.replace(r"\begin{document}", colours + "\n" + r"\begin{document}", 1)
+            setup = (r"\newattribute\prosemark" "\n"
+                     r"\protected\def\prose#1{\setattribute\prosemark{#1}}" "\n"
+                     r"\directlua{dofile('prose-highlight.lua')}" "\n"
+                     # A page can break inside a marked sentence; its header and footer are not in it.
+                     r"\output\expandafter{\expandafter\unsetattribute\expandafter\prosemark\the\output}"
+                     "\n")
+            legend = (r"\begin{center}\small{\prose{1}Claude's: rephrase}\quad"
+                      r"{\prose{2}Unconfirmed: check}\quad Human: plain\end{center}")
+            src = src.replace(r"\begin{document}", setup + r"\begin{document}", 1)
             src = src.replace(r"\maketitle", r"\maketitle" + "\n" + legend, 1)
         (target / name).write_text(src)
 
