@@ -57,6 +57,23 @@ If `latex/main.tex` is absent the script exits 0 in silence — agent worktrees 
 an uninitialised submodule, and a commit there must not be blocked by a file that
 was never checked out.
 
+## Who wrote the paper: `prose_authorship.py`
+
+Keeps `summary-paper/authorship.jsonl`, one verdict per sentence of the summary paper: who wrote it
+(`author`), whether that is settled (`confirmed`), and on what evidence (`source`, `why`). The rule is
+in `AGENTS.md`, **Paper prose**.
+
+```sh
+python3 scripts/prose_authorship.py sync --by claude       # after an edit; prints what changed
+python3 scripts/prose_authorship.py list --unconfirmed     # sentences waiting for the developer
+python3 scripts/prose_authorship.py answer 3e1e4050 human  # record the developer's answer
+python3 scripts/prose_authorship.py count                  # per section
+python3 scripts/prose_authorship.py check --base origin/master   # what CI runs
+```
+
+A sentence is matched by its text, so a changed sentence has no verdict until `sync` gives it one.
+The check cannot tell whether a `human` trailer or a recorded answer is truthful.
+
 ## Git hook (one-time setup per clone)
 
 A fast `pre-commit` hook runs both checks. It is committed under `.githooks/`;
