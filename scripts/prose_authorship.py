@@ -339,7 +339,7 @@ def answer(root, ids, author, note):
             raise SystemExit(f"no sentence with id {wanted}")
         for r in hits:
             r.update(author=author, confirmed=True, source="developer",
-                     why=note or f"developer's answer, {today}")
+                     why=f"developer's answer, {today}; {note or r['why']}")
     write_verdicts(root, records)
 
 
