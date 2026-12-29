@@ -19,6 +19,25 @@ What a grilling here must produce — frozen interfaces, a green checkpoint per 
 about it, what is open. Read it before proposing a change to that method or designing work on it. A
 proposal that goes against an **Accepted** line opens by saying so. Only a `/brief` rewrites a page.
 
+## Paper prose
+
+The summary paper (`summary-paper/`) is to end up entirely human-written, so the repo records who
+wrote each sentence, in `summary-paper/authorship.jsonl`. Prose is running text, captions, footnotes
+and theorem statements; tables, formulas, algorithms and layout are exempt.
+
+- Every commit that changes the paper's prose ends with one trailer: `Prose-by: human` or
+  `Prose-by: claude`. `human` only when the developer said they wrote the text. Not sure: ask them.
+- The developer's text goes in its own commit, apart from yours.
+- After an edit, run `python3 scripts/prose_authorship.py sync --by human|claude` and commit the
+  verdicts with the text. Spelling, small grammar, LaTeX, labels and updated numbers keep a
+  sentence's verdict; once an AI changes its structure, it is Claude's. A small grammar fix that
+  `sync` marks as new needs the developer's answer: `prose_authorship.py answer ID human`.
+- Keep the trailer through an amend and a rebase. Never squash-merge a pull request that changes the
+  paper: a squash mixes the developer's commits with yours.
+
+`make highlights` in `summary-paper/` builds a PDF with the sentences left to rephrase or check in
+colour. CI and a Claude Code hook enforce the trailer; CI also enforces the verdicts.
+
 ## Issue tracker
 
 Where this repo's issues live and how to drive them. See `docs/agents/issue-tracker.md`.
